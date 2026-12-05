@@ -41,3 +41,11 @@ Packages are built with debhelper (standard, small), the apt repo is managed by
 reprepro (keeps one version per suite, signs Release files, copies between
 suites for promote), and the acceptance test runs in rootless podman with the
 official `ubuntu:26.04` image so every release is installed on a clean system.
+
+## 0009: Settings as /usr/lib drop-ins; hardware packages as Recommends
+`beslintu-base` ships zram, sysctl and journald settings in `/usr/lib/...d/`, so
+dpkg never asks about changed config files on unattended machines, and a
+machine can still override them in `/etc`. Hardware packages are Recommends,
+not Depends, so a machine can drop one (an Intel driver on an AMD box) without
+losing Beslintu; the container test checks they exist instead of installing
+them.

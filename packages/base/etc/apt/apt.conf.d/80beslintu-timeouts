@@ -1,0 +1,5 @@
+// Beslintu: fail fast when a repo is unreachable (school, hotel, captive
+// portal networks) instead of hanging updates for minutes.
+Acquire::http::Timeout "15";
+Acquire::https::Timeout "15";
+Acquire::Retries "1";

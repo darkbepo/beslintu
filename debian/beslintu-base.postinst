@@ -4,6 +4,10 @@ if [ "$1" = configure ]; then
   mkdir -p /etc/beslintu
   [ -e /etc/beslintu/beslintu.conf ] || printf '# Beslintu machine settings\nCHANNEL=stable\n' > /etc/beslintu/beslintu.conf
   /usr/lib/beslintu/write-sources
+  # Apply the sysctl settings now; zram and the journal cap apply at next boot.
+  if [ -d /run/systemd/system ]; then
+    systemctl restart systemd-sysctl.service >/dev/null 2>&1 || true
+  fi
 fi
 #DEBHELPER#
 exit 0

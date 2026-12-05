@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # test — run the acceptance test in a fresh Ubuntu 26.04 container (rootless podman).
-#   scripts/test REPO_DIR [testing|stable]   against a local repo directory
+#   scripts/test REPO_DIR [testing|stable] [PREV_DIR]   against a local repo directory;
+#       PREV_DIR (the published repo) adds the upgrade-from-published test
 #   scripts/test --live [testing|stable]     against the published GitHub Pages repo
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -10,6 +11,7 @@ if [[ ${1:?usage: scripts/test REPO_DIR|--live [channel]} == --live ]]; then
   ARGS+=(-e LIVE=1)
 else
   ARGS+=(-v "$(realpath "$1")":/repo:ro,Z)
+  if [[ -n ${3:-} ]]; then ARGS+=(-v "$(realpath "$3")":/prev:ro,Z); fi
 fi
 ARGS+=(-e "CHANNEL=${2:-testing}")
 podman pull -q "$IMAGE" >/dev/null   # always test on the current Ubuntu image

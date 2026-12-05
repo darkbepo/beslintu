@@ -9,7 +9,14 @@ Rules-Requires-Root: no
 
 Package: beslintu-base
 Architecture: all
-Depends: ${misc:Depends}, apt (>= 2.4)
+Depends: ${misc:Depends}, apt (>= 2.4), systemd-zram-generator
+Recommends: linux-firmware, amd64-microcode, intel-microcode,
+ mesa-vulkan-drivers, mesa-va-drivers, intel-media-va-driver-non-free,
+ i965-va-driver, thermald, power-profiles-daemon, switcheroo-control
 Description: Beslintu base system
  Core of every Beslintu machine: the Beslintu apt repository and its
  signing key, so Beslintu changes arrive as ordinary system updates.
+ .
+ It also sets the system defaults every Beslintu machine shares: zram swap,
+ memory and journal limits, short apt timeouts, and the firmware and drivers
+ for Intel, AMD and NVIDIA (open driver) hardware.

@@ -14,7 +14,7 @@ echo "==> Promoting $TESTING to stable (stable has: ${STABLE:-nothing})"
 CAND=$(mktemp -d); trap 'rm -rf "$CAND"' EXIT; chmod 755 "$CAND"
 cp -a public/. "$CAND"/; rm -rf "$CAND/.git"
 reprepro -b "$CAND" copysrc resolute-stable resolute-testing beslintu
-scripts/test "$CAND" stable || { echo "Test failed: nothing promoted." >&2; exit 1; }
+scripts/test "$CAND" stable public || { echo "Test failed: nothing promoted." >&2; exit 1; }
 
 reprepro -b public copysrc resolute-stable resolute-testing beslintu
 scripts/publish "Promote beslintu $TESTING to resolute-stable"

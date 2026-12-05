@@ -8,6 +8,11 @@ receives them as ordinary system updates.
 ## Packages
 - `beslintu-base` (every machine): branding, system tweaks (apt timeouts, zram,
   journal cap), the Beslintu apt source and signing key, unattended updates.
+  Hardware support (firmware, microcode, Mesa/Intel video drivers, thermald,
+  power profiles, GPU switching) comes in as Recommends.
+- Settings ship as drop-ins under `/usr/lib` wherever the system reads them
+  from there (zram, sysctl, journald), so upgrades never prompt and a machine
+  overrides them in `/etc`. Only apt config has to live in `/etc`.
 - `beslintu-apps` (recommended, removable): Brave, AnyDesk, a helper that
   downloads Discord and Parsec from their vendors, Firefox removed.
 - `beslintu-portable` (USB-disk installs only): generic initramfs, removable

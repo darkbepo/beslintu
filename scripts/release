@@ -15,7 +15,7 @@ chmod 755 "$CAND"   # apt in the container reads the repo as its sandbox user
 if [[ -d public/conf ]]; then cp -a public/. "$CAND"/; rm -rf "$CAND/.git"; else scripts/repo init "$CAND"; fi
 scripts/repo add "$CAND" resolute-testing out/*.deb
 echo "==> Testing $VERSION in a fresh Ubuntu 26.04 container"
-scripts/test "$CAND" || { echo "Test failed: nothing published." >&2; exit 1; }
+scripts/test "$CAND" testing $([[ -d public/dists ]] && echo public) || { echo "Test failed: nothing published." >&2; exit 1; }
 
 [[ -d public/conf ]] || scripts/repo init public
 scripts/repo add public resolute-testing out/*.deb
