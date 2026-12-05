@@ -1,8 +1,7 @@
 # 01: Signed repo working end to end on this PC
 
-Status: in-progress
+Status: done
 Blocked by: None
-Claimed by: Claude Code · manly-nvme · 2026-12-05 10:37
 Milestone: M1
 Goals: G1, G2
 
@@ -16,7 +15,7 @@ verified by the container test.
 
 ## Acceptance criteria
 - [x] Build tools (`debhelper`, `reprepro`, `podman`) installed by the owner; decision 0008 logged
-- [ ] Beslintu signing key (RSA 4096, no expiry) exists on the PC; backup instructions written and the owner has made the backup
+- [x] Beslintu signing key (RSA 4096, no expiry) exists on the PC; backup instructions written and the owner has made the backup
 - [x] `build` produces a date-versioned `beslintu-base` from a single `beslintu` source package
 - [x] A local signed repo with `resolute-testing` and `resolute-stable` suites
 - [x] `bootstrap.sh --channel testing|stable` installs base, refreshes apt and installs the rest, non-interactively
@@ -25,3 +24,4 @@ verified by the container test.
 
 ## Comments
 - 2026-12-05: Key `51AFDFB50C8E1CDF0C5A8FC4CB68921A059E002C` created; `2026.12.05.2` released to local `resolute-testing`, all 12 container checks pass with the real key (`.1` was stopped by the test: candidate repo dir was not readable by apt's sandbox user). Waiting only on the owner's off-disk key backup.
+- 2026-12-05: Key backed up to a dedicated USB stick (label BESLINTU-KEY): private key, revocation certificate, public key, README. Verified readable. Ticket closed.
