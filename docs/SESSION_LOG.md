@@ -4,8 +4,8 @@ Newest at the top.
 
 ## 2026-12-06: beslintu-portable; dev disk now runs Beslintu (tickets 05, 06)
 - By: Claude Code · manly-nvme
-- Done: beslintu-portable released. The dev disk is migrated onto the packages (testing channel), passes its post-reboot checks, and received 2026.12.05.7 through Software Updater. Bootstrap can now run on a machine that already has Beslintu. Old setup scripts deleted; README describes the release loop.
-- Next: Boot the dev disk on a second machine, then close ticket 06 and mark M1 done. Promote to stable when ready (stable is still 2026.12.05.2). Then M2, possibly starting with the Ventoy auto-install.
+- Done: beslintu-portable released. The dev disk is migrated onto the packages (testing channel), passes its post-reboot checks, and received 2026.12.05.7 through Software Updater. Bootstrap can now run on a machine that already has Beslintu. Old setup scripts deleted; README describes the release loop. 2026.12.05.7 promoted to stable; the live stable test passes.
+- Next: Boot the dev disk on a second machine, then close ticket 06 and mark M1 done. Then M2, possibly starting with the Ventoy auto-install.
 - Blockers: None.
 - Spec status: 001 in-progress; tickets 01-05 done, 06 in-progress (second-machine boot left).
 
