@@ -64,7 +64,7 @@ cat <<EOF
    Channel:       $(grep ^Suites: /etc/apt/sources.list.d/beslintu.sources)
    fstab same:    $FSTAB_SAME
    Boot menu:     $(grep -c "menuentry 'Safe graphics\|menuentry 'Ventoy" /boot/grub/grub.cfg) Beslintu entries (expect 2)
-   Initramfs:     $(lsinitrd /boot/initrd.img 2>/dev/null | grep -oE '/(xhci-pci|uas|usb-storage|nvme|thunderbolt)\.ko' | sort -u | wc -l) of 5 boot drivers
+   Initramfs:     $(lsinitrd /boot/initrd.img 2>/dev/null | grep -oE '/(uas|usb-storage|nvme|thunderbolt)\.ko' | sort -u | wc -l) of 4 boot modules (xhci-pci is built into the kernel)
    NVIDIA module: $(modinfo -F signer nvidia 2>/dev/null || echo 'not installed')
 Backups: $BK
 
