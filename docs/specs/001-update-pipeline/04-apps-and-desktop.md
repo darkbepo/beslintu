@@ -1,7 +1,8 @@
 # 04: beslintu-apps and beslintu-desktop
 
-Status: ready-for-agent
-Blocked by: 01
+Status: in-progress
+Blocked by: None
+Claimed by: Claude Code · manly-nvme · 2026-12-05 20:45
 Milestone: M1
 Goals: G1, G4
 
