@@ -21,11 +21,17 @@ trademark of Canonical Ltd.
 ```
 scripts/keygen      # once: creates the signing key, prints how to back it up
 scripts/build       # packages into out/ (version YYYY.MM.DD.N)
-scripts/release     # build, container test, publish to resolute-testing
+scripts/release     # build, container test, publish to resolute-testing, push
+scripts/promote     # test on stable, copy testing to resolute-stable, push
 ```
 
-`scripts/test DIR` runs the acceptance test (`tests/acceptance.sh`) against any
-repo directory in a fresh Ubuntu 26.04 container.
+The apt repo lives on the `gh-pages` branch, checked out as a worktree in
+`public/` (`git worktree add public gh-pages` on a fresh clone) and served at
+https://darkbepo.github.io/beslintu/.
+
+`scripts/test DIR [channel]` runs the acceptance test (`tests/acceptance.sh`)
+against a repo directory in a fresh Ubuntu 26.04 container;
+`scripts/test --live [channel]` runs it against the published site.
 
 **Signing key backup.** The private key must also live somewhere that is not
 the dev disk (separate USB stick, or the password manager):

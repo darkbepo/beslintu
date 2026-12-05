@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# publish — commit the local repo (public/, the gh-pages worktree) and push it,
+# together with main, so every published version matches a pushed commit.
+#   scripts/publish "commit message"
+set -euo pipefail
+cd "$(dirname "$0")/.."
+git push -q origin main
+git -C public add -A
+git -C public commit -qm "$1"
+git -C public push -q origin gh-pages
+echo "==> Pushed. GitHub Pages updates in about a minute: https://darkbepo.github.io/beslintu/"

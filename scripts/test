@@ -1,10 +1,16 @@
 #!/usr/bin/env bash
-# test — run the acceptance test against a Beslintu repo directory, in a fresh
-# Ubuntu 26.04 container (podman, rootless).  Usage: scripts/test REPO_DIR
+# test — run the acceptance test in a fresh Ubuntu 26.04 container (rootless podman).
+#   scripts/test REPO_DIR [testing|stable]   against a local repo directory
+#   scripts/test --live [testing|stable]     against the published GitHub Pages repo
 set -euo pipefail
 cd "$(dirname "$0")/.."
-REPO=$(realpath "${1:?usage: scripts/test REPO_DIR}")
 IMAGE=docker.io/library/ubuntu:26.04
-podman run --rm --network=host \
-  -v "$REPO":/repo:ro,Z -v "$PWD/tests":/tests:ro,Z \
-  "$IMAGE" bash /tests/acceptance.sh
+ARGS=(--rm --network=host -v "$PWD/tests":/tests:ro,Z)
+if [[ ${1:?usage: scripts/test REPO_DIR|--live [channel]} == --live ]]; then
+  ARGS+=(-e LIVE=1)
+else
+  ARGS+=(-v "$(realpath "$1")":/repo:ro,Z)
+fi
+ARGS+=(-e "CHANNEL=${2:-testing}")
+podman pull -q "$IMAGE" >/dev/null   # always test on the current Ubuntu image
+podman run "${ARGS[@]}" "$IMAGE" bash /tests/acceptance.sh

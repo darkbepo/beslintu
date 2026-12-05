@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# promote — copy what is in resolute-testing to resolute-stable, after the
+# acceptance test passes on the stable channel. Then push.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+[[ -z $(git status --porcelain) ]] || { echo "Uncommitted changes; commit first." >&2; exit 1; }
+[[ -d public/conf ]] || { echo "No published repo in public/." >&2; exit 1; }
+ver(){ reprepro -b public -T deb listfilter "$1" 'Package (== beslintu-base)' 2>/dev/null | awk '{print $3}'; }
+TESTING=$(ver resolute-testing); STABLE=$(ver resolute-stable)
+[[ -n $TESTING ]] || { echo "Nothing in resolute-testing." >&2; exit 1; }
+[[ $TESTING != "$STABLE" ]] || { echo "Stable already has $TESTING." >&2; exit 0; }
+echo "==> Promoting $TESTING to stable (stable has: ${STABLE:-nothing})"
+
+CAND=$(mktemp -d); trap 'rm -rf "$CAND"' EXIT; chmod 755 "$CAND"
+cp -a public/. "$CAND"/; rm -rf "$CAND/.git"
+reprepro -b "$CAND" copysrc resolute-stable resolute-testing beslintu
+scripts/test "$CAND" stable || { echo "Test failed: nothing promoted." >&2; exit 1; }
+
+reprepro -b public copysrc resolute-stable resolute-testing beslintu
+scripts/publish "Promote beslintu $TESTING to resolute-stable"
