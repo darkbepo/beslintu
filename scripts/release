@@ -11,6 +11,7 @@ echo "==> Built $VERSION"
 
 # Candidate repo = published repo + new build, in a throwaway copy
 CAND=$(mktemp -d); trap 'rm -rf "$CAND"' EXIT
+chmod 755 "$CAND"   # apt in the container reads the repo as its sandbox user
 if [[ -d public/conf ]]; then cp -a public/. "$CAND"/; else scripts/repo init "$CAND"; fi
 scripts/repo add "$CAND" resolute-testing out/*.deb
 echo "==> Testing $VERSION in a fresh Ubuntu 26.04 container"

@@ -25,7 +25,7 @@ check "keyring installed" test -s /usr/share/keyrings/beslintu-archive-keyring.a
 check "no bootstrap leftovers" bash -c '! ls /etc/apt/sources.list.d/beslintu-bootstrap.sources /etc/apt/keyrings/beslintu-bootstrap.asc'
 OUT=$(apt-get update 2>&1); RC=$?
 REPO_MSGS=$(grep -E '^(W|E):' <<<"$OUT" | grep -E 'file:/repo|beslintu' || true)
-if [ $RC -eq 0 ] && [ -z "$REPO_MSGS" ]; then pass "apt update verifies the Beslintu signature"
+if [ $RC -eq 0 ] && [ -z "$REPO_MSGS" ] && [ -f /etc/apt/sources.list.d/beslintu.sources ]; then pass "apt update verifies the Beslintu signature"
 else fail "apt update had problems with the Beslintu repo"; echo "$REPO_MSGS"; fi
 
 section "Tampered repo is rejected"
