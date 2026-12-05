@@ -15,6 +15,11 @@ set -euo pipefail
 [[ $EUID -eq 0 ]] || { echo "Run with sudo." >&2; exit 1; }
 cd "$(dirname "$0")/.."
 export DEBIAN_FRONTEND=noninteractive
+# Keep apt and dpkg away from the terminal: under sudo with output piped they
+# can otherwise be stopped by it (state T) and hang forever.
+exec </dev/null
+APT_CONFIG=$(mktemp); trap 'rm -f "$APT_CONFIG"' EXIT
+printf 'Dpkg::Use-Pty "0";\nDpkg::Progress-Fancy "0";\n' > "$APT_CONFIG"; export APT_CONFIG
 say(){ printf '\n\e[1;36m==> %s\e[0m\n' "$*"; }
 
 # Old file -> what replaces it.
