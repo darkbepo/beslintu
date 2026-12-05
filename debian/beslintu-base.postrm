@@ -1,0 +1,8 @@
+#!/bin/sh
+set -e
+case "$1" in
+  remove) rm -f /etc/apt/sources.list.d/beslintu.sources ;;
+  purge)  rm -f /etc/apt/sources.list.d/beslintu.sources; rm -rf /etc/beslintu ;;
+esac
+#DEBHELPER#
+exit 0

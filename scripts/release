@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# release — build, test in a container, and publish to resolute-testing.
+# Refuses to run with uncommitted changes. Publishes nothing if the test fails.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+if [[ -n $(git status --porcelain) ]]; then
+  echo "Uncommitted changes; commit first:" >&2; git status --short >&2; exit 1
+fi
+VERSION=$(scripts/build | tail -1)
+echo "==> Built $VERSION"
+
+# Candidate repo = published repo + new build, in a throwaway copy
+CAND=$(mktemp -d); trap 'rm -rf "$CAND"' EXIT
+if [[ -d public/conf ]]; then cp -a public/. "$CAND"/; else scripts/repo init "$CAND"; fi
+scripts/repo add "$CAND" resolute-testing out/*.deb
+echo "==> Testing $VERSION in a fresh Ubuntu 26.04 container"
+scripts/test "$CAND" || { echo "Test failed: nothing published." >&2; exit 1; }
+
+[[ -d public/conf ]] || scripts/repo init public
+scripts/repo add public resolute-testing out/*.deb
+echo "==> Published $VERSION to resolute-testing (local: public/)"

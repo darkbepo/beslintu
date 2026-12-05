@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# build — build every Beslintu package into out/, with a date version
+# YYYY.MM.DD.N (N counts builds per day, continuing from the newest published
+# or built version). Prints the version on the last line.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+ROOT=$PWD
+[[ -s keys/beslintu.asc ]] || { echo "keys/beslintu.asc missing: run scripts/keygen first." >&2; exit 1; }
+
+TODAY=$(date +%Y.%m.%d)
+newest(){  # newest known version: published testing, then last local build
+  { [[ -d public/db ]] && reprepro -b public --confdir +b/conf -T deb listfilter resolute-testing 'Package (== beslintu-base)' 2>/dev/null | awk '{print $3}'
+    cat out/last-version 2>/dev/null; } | sort -V | tail -1; }
+LAST=$(newest || true)
+if [[ $LAST == "$TODAY".* ]]; then N=$(( ${LAST##*.} + 1 )); else N=1; fi
+VERSION=$TODAY.$N
+
+rm -rf out/build && mkdir -p out/build/src
+git ls-files -z --cached --others --exclude-standard | grep -zv '^\.claude/' \
+  | xargs -0 cp --parents -t out/build/src
+cd out/build/src
+printf '%s\n' "$VERSION" > packages/base/usr/lib/beslintu/version
+cat > debian/changelog <<CL
+beslintu ($VERSION) resolute; urgency=medium
+
+  * Release $VERSION ($(git -C "$ROOT" rev-parse --short HEAD)$(git -C "$ROOT" diff --quiet HEAD -- || echo -dirty)).
+
+ -- Manly <13454055+darkbepo@users.noreply.github.com>  $(date -R)
+CL
+dpkg-buildpackage -b -us -uc >../build.log 2>&1 || { tail -30 ../build.log; exit 1; }
+cd "$ROOT"
+rm -f out/*.deb; mv out/build/*.deb out/
+echo "$VERSION" > out/last-version
+ls out/*.deb
+echo "$VERSION"

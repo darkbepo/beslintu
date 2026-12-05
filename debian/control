@@ -1,0 +1,15 @@
+Source: beslintu
+Section: misc
+Priority: optional
+Maintainer: Manly <13454055+darkbepo@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.0
+Homepage: https://github.com/darkbepo/beslintu
+Rules-Requires-Root: no
+
+Package: beslintu-base
+Architecture: all
+Depends: ${misc:Depends}, apt (>= 2.4)
+Description: Beslintu base system
+ Core of every Beslintu machine: the Beslintu apt repository and its
+ signing key, so Beslintu changes arrive as ordinary system updates.

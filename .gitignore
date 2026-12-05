@@ -1,2 +1,10 @@
 *.log
 ssd-health.txt
+/public/
+/out/
+/debian/.debhelper/
+/debian/beslintu-*/
+/debian/files
+/debian/*.substvars
+/debian/debhelper-build-stamp
+/debian/changelog

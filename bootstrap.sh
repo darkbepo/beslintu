@@ -1,0 +1,48 @@
+#!/bin/sh
+# Beslintu bootstrap: turn a plain Ubuntu 26.04 into Beslintu.
+#   wget -qO- https://darkbepo.github.io/beslintu/bootstrap.sh | sudo sh
+#   ... | sudo sh -s -- --channel testing
+# Options: --channel stable|testing (default stable), --repo URL (testing only).
+set -eu
+CHANNEL=stable
+REPO=https://darkbepo.github.io/beslintu
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --channel) CHANNEL=$2; shift 2 ;;
+    --repo)    REPO=$2; shift 2 ;;
+    *) echo "Unknown option: $1" >&2; exit 1 ;;
+  esac
+done
+case "$CHANNEL" in stable|testing) ;; *) echo "--channel must be stable or testing" >&2; exit 1 ;; esac
+[ "$(id -u)" -eq 0 ] || { echo "Run as root (sudo)." >&2; exit 1; }
+. /etc/os-release
+[ "${VERSION_CODENAME:-}" = resolute ] || { echo "Beslintu needs Ubuntu 26.04 (resolute); this is ${PRETTY_NAME:-unknown}." >&2; exit 1; }
+export DEBIAN_FRONTEND=noninteractive
+
+# The public key is built into this script when it is published.
+KEY=/etc/apt/keyrings/beslintu-bootstrap.asc
+SRC=/etc/apt/sources.list.d/beslintu-bootstrap.sources
+mkdir -p /etc/apt/keyrings /etc/beslintu
+cat > "$KEY" <<'KEYEOF'
+__BESLINTU_KEY__
+KEYEOF
+cleanup(){ rm -f "$KEY" "$SRC"; }
+trap cleanup EXIT
+
+{ echo "# Beslintu machine settings"
+  echo "CHANNEL=$CHANNEL"
+  [ "$REPO" = https://darkbepo.github.io/beslintu ] || echo "REPO=$REPO"
+} > /etc/beslintu/beslintu.conf
+
+printf 'Types: deb\nURIs: %s\nSuites: resolute-%s\nComponents: main\nSigned-By: %s\n' \
+  "$REPO" "$CHANNEL" "$KEY" > "$SRC"
+echo "==> Adding the Beslintu repository ($CHANNEL)"
+apt-get update -o Dir::Etc::sourcelist=- -o Dir::Etc::sourceparts=- \
+  -o "Dir::Etc::sourcelist=$SRC" -o APT::Get::List-Cleanup=0
+apt-get install -y beslintu-base
+cleanup
+
+echo "==> Installing Beslintu"
+apt-get update
+if apt-cache show beslintu-desktop >/dev/null 2>&1; then apt-get install -y beslintu-desktop; fi
+echo "Beslintu $(cat /usr/lib/beslintu/version) installed ($CHANNEL channel)."

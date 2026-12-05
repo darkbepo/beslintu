@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# repo — manage a Beslintu apt repo directory with reprepro.
+#   scripts/repo init DIR                 create DIR/conf from repo-conf/ (signed with keys/fingerprint)
+#   scripts/repo add  DIR SUITE DEB...    add packages to a suite (resolute-testing|resolute-stable)
+# DIR also gets the public key (beslintu.asc) and a bootstrap.sh with the key built in.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+cmd=$1 dir=$2; shift 2
+FPR=$(cat keys/fingerprint)
+case $cmd in
+  init)
+    mkdir -p "$dir/conf"
+    sed "s/FINGERPRINT/$FPR/" repo-conf/distributions > "$dir/conf/distributions"
+    cp repo-conf/options "$dir/conf/options"
+    reprepro -b "$dir" export >/dev/null ;;
+  add)
+    suite=$1; shift
+    reprepro -b "$dir" includedeb "$suite" "$@" ;;
+  *) echo "usage: repo init|add DIR ..." >&2; exit 1 ;;
+esac
+cp keys/beslintu.asc "$dir/beslintu.asc"
+awk -v keyfile=keys/beslintu.asc '
+  /^__BESLINTU_KEY__$/ { while ((getline l < keyfile) > 0) print l; next } { print }
+' bootstrap.sh > "$dir/bootstrap.sh"

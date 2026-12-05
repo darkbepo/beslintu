@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# test — run the acceptance test against a Beslintu repo directory, in a fresh
+# Ubuntu 26.04 container (podman, rootless).  Usage: scripts/test REPO_DIR
+set -euo pipefail
+cd "$(dirname "$0")/.."
+REPO=$(realpath "${1:?usage: scripts/test REPO_DIR}")
+IMAGE=docker.io/library/ubuntu:26.04
+podman run --rm --network=host \
+  -v "$REPO":/repo:ro,Z -v "$PWD/tests":/tests:ro,Z \
+  "$IMAGE" bash /tests/acceptance.sh

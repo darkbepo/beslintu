@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# keygen — create the Beslintu archive signing key (run once, by the owner).
+# Asks for a passphrase; gpg-agent caches it while you build and release.
+# Writes the public key to keys/beslintu.asc and prints how to back up the
+# private key. Refuses to run if a Beslintu key already exists.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+UID_NAME="Beslintu Archive Signing Key"
+
+if gpg --list-secret-keys "$UID_NAME" &>/dev/null; then
+  echo "A '$UID_NAME' already exists:"; gpg --list-secret-keys "$UID_NAME"; exit 1
+fi
+gpg --pinentry-mode loopback --quick-gen-key "$UID_NAME" rsa4096 sign never
+FPR=$(gpg --with-colons --list-secret-keys "$UID_NAME" | awk -F: '/^fpr/{print $10; exit}')
+gpg --armor --export "$FPR" > keys/beslintu.asc
+echo "$FPR" > keys/fingerprint
+
+cat <<MSG
+
+Key created: $FPR
+Public key written to keys/beslintu.asc (commit it).
+
+BACK UP THE PRIVATE KEY NOW, somewhere that is NOT this NVMe disk
+(a separate USB stick, or as an attachment in your password manager):
+
+  gpg --armor --export-secret-keys $FPR > /path/to/usb/beslintu-signing-key.asc
+
+If it is lost, no Beslintu machine can verify new updates until you visit each one.
+MSG

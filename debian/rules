@@ -1,0 +1,8 @@
+#!/usr/bin/make -f
+%:
+	dh $@
+
+override_dh_install:
+	dh_install
+	install -D -m 0644 keys/beslintu.asc \
+	  debian/beslintu-base/usr/share/keyrings/beslintu-archive-keyring.asc
