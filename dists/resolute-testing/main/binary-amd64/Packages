@@ -1,20 +1,20 @@
 Package: beslintu-apps
 Source: beslintu
-Version: 2026.12.05.4
+Version: 2026.12.05.5
 Architecture: all
 Maintainer: Manly <13454055+darkbepo@users.noreply.github.com>
 Installed-Size: 48
-Depends: dconf-gsettings-backend | gsettings-backend, beslintu-base (= 2026.12.05.4), curl, ca-certificates
+Depends: dconf-gsettings-backend | gsettings-backend, beslintu-base (= 2026.12.05.5), curl, ca-certificates
 Recommends: brave-browser, anydesk
 Conflicts: firefox
 Homepage: https://github.com/darkbepo/beslintu
 Priority: optional
 Section: misc
-Filename: pool/main/b/beslintu/beslintu-apps_2026.12.05.4_all.deb
-Size: 11898
-SHA256: cac8bf0a844f5026fbdd10301af3bc6fd6e3092c7c899629c1a0826a653797c7
-SHA1: eb615e80820dd00d39aabeddbcff7fa9ee0c650a
-MD5sum: 18b9e9f7949695ff06140606770d22a2
+Filename: pool/main/b/beslintu/beslintu-apps_2026.12.05.5_all.deb
+Size: 11896
+SHA256: 3565289f9540dbd626ad7c2e5e004e9aa73fa80316570e17e36f15a1e80420d2
+SHA1: 6cd62fd3e431a9896be14128ba7aeacf3405cc20
+MD5sum: a1e11e0ad2b22db1a4f18f683058dfa1
 Description: Beslintu apps: Brave, AnyDesk, Discord and Parsec
  Sets up Brave's and AnyDesk's official apt repositories and installs them,
  replaces Firefox with Brave (default browser and dock), and keeps Discord
@@ -24,7 +24,7 @@ Description: Beslintu apps: Brave, AnyDesk, Discord and Parsec
 
 Package: beslintu-base
 Source: beslintu
-Version: 2026.12.05.4
+Version: 2026.12.05.5
 Architecture: all
 Maintainer: Manly <13454055+darkbepo@users.noreply.github.com>
 Installed-Size: 29
@@ -33,11 +33,11 @@ Recommends: linux-firmware, amd64-microcode, intel-microcode, mesa-vulkan-driver
 Homepage: https://github.com/darkbepo/beslintu
 Priority: optional
 Section: misc
-Filename: pool/main/b/beslintu/beslintu-base_2026.12.05.4_all.deb
-Size: 4556
-SHA256: 58cd1e78b3d2bcbbe557b9d9afbc2cfd7c1df279e24a0710a47a4d1fb08abda0
-SHA1: a8bbe68376601b6337e079406aec7eadb22b72dd
-MD5sum: 323d88a60424643dc36fc59dbec665e8
+Filename: pool/main/b/beslintu/beslintu-base_2026.12.05.5_all.deb
+Size: 4566
+SHA256: 0331080d02fb13d646c304e690348145d95fe4c8bc7778d039dceb7d77f725e9
+SHA1: 3fbac46d7ebfd9776528a9e69f179ed3b0062ec5
+MD5sum: 5d45c41d43c1fb58f25ee5a1301feb9b
 Description: Beslintu base system
  Core of every Beslintu machine: the Beslintu apt repository and its
  signing key, so Beslintu changes arrive as ordinary system updates.
@@ -48,20 +48,44 @@ Description: Beslintu base system
 
 Package: beslintu-desktop
 Source: beslintu
-Version: 2026.12.05.4
+Version: 2026.12.05.5
 Architecture: all
 Maintainer: Manly <13454055+darkbepo@users.noreply.github.com>
 Installed-Size: 8
-Depends: beslintu-base (= 2026.12.05.4), beslintu-apps (= 2026.12.05.4)
+Depends: beslintu-base (= 2026.12.05.5), beslintu-apps (= 2026.12.05.5)
 Homepage: https://github.com/darkbepo/beslintu
 Priority: optional
 Section: misc
-Filename: pool/main/b/beslintu/beslintu-desktop_2026.12.05.4_all.deb
-Size: 1260
-SHA256: e370e72ae5b9661f3925cadad8801d2c68bffac12395ceb55bb3b3d5df302b04
-SHA1: 65f1f126cea269fb6449d93607efd745b5f8beac
-MD5sum: d0ebdb6a21b953dda969ae79aca3f0d3
+Filename: pool/main/b/beslintu/beslintu-desktop_2026.12.05.5_all.deb
+Size: 1268
+SHA256: 0ba9f43db9ab0ba978514a232e8da1c952cd8c20718d6517f4b765b732b0272e
+SHA1: bec46cc53b9bc3371d9cf0a778aa329e306fbb17
+MD5sum: c835caeeed03d8f8fc178dab9bcb7006
 Description: Beslintu desktop (metapackage)
  Installs everything a normal Beslintu machine has. USB-disk installs add
  beslintu-portable on top.
+
+Package: beslintu-portable
+Source: beslintu
+Version: 2026.12.05.5
+Architecture: all
+Maintainer: Manly <13454055+darkbepo@users.noreply.github.com>
+Installed-Size: 34
+Depends: beslintu-base (= 2026.12.05.5)
+Homepage: https://github.com/darkbepo/beslintu
+Priority: optional
+Section: misc
+Filename: pool/main/b/beslintu/beslintu-portable_2026.12.05.5_all.deb
+Size: 4522
+SHA256: 3e318b949e9e9ba5bd24591dd92ba129b2a4535b155e5be3843d319a7027d71a
+SHA1: 53f5693304f852a697ea205cdc562594acbb6754
+MD5sum: c222facc829512f254662d778d06e867
+Description: Beslintu for USB-disk installs
+ For a Beslintu system that runs from an external disk and boots on many
+ machines: a generic initramfs with every USB/NVMe/Thunderbolt storage driver,
+ a visible boot menu with safe-graphics and Ventoy entries, the
+ removable-media EFI boot path kept current, hibernation off, USB autosuspend
+ off, and TRIM plus the 'none' I/O scheduler on known USB-NVMe bridges.
+ .
+ Internal-disk machines should not install this.
 
