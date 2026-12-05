@@ -82,6 +82,8 @@ check "apt source points at $CHANNEL" grep -qx "Suites: resolute-$CHANNEL" /etc/
 check "apt source uses the shipped keyring" grep -qx 'Signed-By: /usr/share/keyrings/beslintu-archive-keyring.asc' /etc/apt/sources.list.d/beslintu.sources
 check "keyring installed" test -s /usr/share/keyrings/beslintu-archive-keyring.asc
 check "no bootstrap leftovers" bash -c '! ls /etc/apt/sources.list.d/beslintu-bootstrap.sources /etc/apt/keyrings/beslintu-bootstrap.asc'
+if sh /tmp/bootstrap.sh "$@" >/tmp/bootstrap2.log 2>&1; then pass "bootstrap can be run again"
+else fail "bootstrap fails when run again"; tail -5 /tmp/bootstrap2.log; fi
 OUT=$(apt-get update 2>&1); RC=$?
 REPO_MSGS=$(grep -E '^(W|E):' <<<"$OUT" | grep -E 'file:/repo|beslintu|darkbepo' || true)
 if [ $RC -eq 0 ] && [ -z "$REPO_MSGS" ] && [ -f /etc/apt/sources.list.d/beslintu.sources ]; then pass "apt update verifies the Beslintu signature"
