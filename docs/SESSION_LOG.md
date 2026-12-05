@@ -2,6 +2,13 @@
 
 Newest at the top.
 
+## 2026-12-05: Apt repo live on GitHub Pages (ticket 02)
+- By: Claude Code · manly-nvme
+- Done: Public repo darkbepo/beslintu pushed, apt repo served from gh-pages at darkbepo.github.io/beslintu. Release now publishes and pushes; new promote command. 2026.12.05.2 is in both testing and stable, and the live container test passes on both.
+- Next: Ticket 03, base system tweaks and hardware packages.
+- Blockers: None.
+- Spec status: 001 in-progress; tickets 01-02 done, 03-06 ready-for-agent.
+
 ## 2026-12-05: Signed update pipeline works locally (ticket 01)
 - By: Claude Code · manly-nvme
 - Done: Build tools installed, signing key created and backed up to a dedicated USB stick. `beslintu-base`, build/repo/release scripts, `bootstrap.sh` and the container test are in place. Release 2026.12.05.2 passed all checks and is in the local testing channel. Internal disk made the default target (decision 0007).
