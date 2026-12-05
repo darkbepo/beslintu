@@ -1,1 +1,30 @@
-No design yet; vision in `README.md`.
+# Design
+
+Beslintu is a rebranded layer on Ubuntu 26.04 LTS, not a fork. Ubuntu's own
+archives keep delivering Ubuntu packages and security updates; Beslintu changes
+ship as Debian packages from Beslintu's own signed apt repo, so every machine
+receives them as ordinary system updates.
+
+## Packages
+- `beslintu-base` (every machine): branding, system tweaks (apt timeouts, zram,
+  journal cap), the Beslintu apt source and signing key, unattended updates.
+- `beslintu-apps` (recommended, removable): Brave, AnyDesk, a helper that
+  downloads Discord and Parsec from their vendors, Firefox removed.
+- `beslintu-portable` (USB-disk installs only): generic initramfs, removable
+  boot path, hibernation off, TRIM, USB autosuspend off.
+- `beslintu-desktop`: metapackage for a normal machine (base + apps).
+- NVIDIA is not packaged; set up per machine with `ubuntu-drivers`.
+
+## Repo and channels
+- Apt repo on GitHub Pages of `darkbepo/beslintu`, suites per Ubuntu release:
+  `resolute-testing` (dev disk) and `resolute-stable` (everyone else).
+- Packages are built and signed locally; the key never leaves the PC (backup
+  off the dev disk). Promote testing → stable by hand.
+- Package versions are dates (`2026.12.05.1`); the system reads as
+  "Beslintu 26.04".
+
+## Rules
+- Every change that should reach other machines goes through this repo.
+- Only visible branding is renamed; package names, Ubuntu servers and tools
+  stay Ubuntu's. `/etc/os-release` keeps `ID_LIKE` pointing at Ubuntu.
+- No secrets (Ubuntu Pro tokens etc.) in any package.

@@ -9,3 +9,23 @@ GitHub/GitLab issues, so every AI tool and the progress board can read it.
 ## 0002: Decision log replaces ADRs
 Decisions are appended here instead of separate files in `docs/adr/`, to keep
 one short, readable log.
+
+## 0003: Beslintu is a package layer on Ubuntu LTS, not a fork
+To turn the portable dev disk into an OS whose changes reach other machines as
+system updates, Beslintu ships its changes as packages from its own signed apt
+repo on top of Ubuntu 26.04 LTS. Ubuntu keeps doing security updates; image-based
+updates were rejected as too much custom work on Ubuntu desktop.
+
+## 0004: Public apt repo on GitHub Pages, testing and stable channels
+The apt repo is served from GitHub Pages of a public `darkbepo/beslintu` (no
+secrets in packages), signed with a key kept only on the PC. The dev disk runs
+`testing`; other machines run `stable`, promoted by hand.
+
+## 0005: Rebrand visible parts only
+Everything a user sees says Beslintu; package names, archives and tools stay
+Ubuntu's so updates keep working. Required anyway by Canonical's trademark
+policy for a modified, shared system.
+
+## 0006: Discord and Parsec are downloaded, not redistributed
+Their licences don't allow redistribution and they have no apt repo, so
+`beslintu-apps` ships a helper that fetches them from the vendors.

@@ -1,9 +1,11 @@
-# ubuntu-setup
+# Beslintu
 
-Scripts that turn a stock Ubuntu 26.04 install on a portable external NVMe
-(Samsung 960 EVO in a JMicron JMS583 USB enclosure, with Ventoy alongside) into
-a system that boots and runs well on any Intel / AMD / NVIDIA machine.
+Beslintu is a personal OS built on Ubuntu 26.04 LTS. The portable NVMe disk is
+the development machine; changes made here are packaged, published to Beslintu's
+own apt repo, and arrive on every other Beslintu machine as ordinary system
+updates. See `docs/DESIGN.md` and `docs/MILESTONES.md`.
 
+Until M1 moves them into packages, the original setup scripts live here:
 - `portable-optimize.sh`: drivers, generic initramfs, GRUB menu, removable-media
   boot path, TRIM, zram, NVIDIA (signed modules).
 - `portable-fixes.sh`: apt timeouts, SSD health, hibernation off, then runs
@@ -11,4 +13,5 @@ a system that boots and runs well on any Intel / AMD / NVIDIA machine.
 - `install-apps.sh`: Brave, Discord, Parsec, AnyDesk; Firefox removed.
 - `wallpaper.py`, `wallpaper_v2.py`: generated black-and-red eclipse wallpaper.
 
-Vision: _TBD_ (see `docs/GOALS.md`).
+Beslintu is not affiliated with or endorsed by Canonical. Ubuntu is a
+trademark of Canonical Ltd.

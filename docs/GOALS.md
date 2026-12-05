@@ -2,4 +2,7 @@
 
 | ID | Goal | Metric | Target |
 |----|------|--------|--------|
-| G1 | _TBD_ | _TBD_ | _TBD_ |
+| G1 | A good change reaches every machine as a normal update | Time from promote-to-stable until installed on an online machine | ≤ 24 h, no clicks |
+| G2 | Updates never break a machine | Machines that fail to boot or log in after a Beslintu update | 0 |
+| G3 | It looks like Beslintu, not Ubuntu | Visible spots on the branding checklist still saying Ubuntu | 0 |
+| G4 | New machines are easy to set up | Steps after a plain Ubuntu 26.04 install | 1 command, ≤ 30 min |
