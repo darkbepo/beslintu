@@ -1,0 +1,17 @@
+Origin: Beslintu
+Label: Beslintu
+Codename: resolute-testing
+Suite: resolute-testing
+Architectures: amd64
+Components: main
+Description: Beslintu packages for Ubuntu 26.04, testing channel
+SignWith: 51AFDFB50C8E1CDF0C5A8FC4CB68921A059E002C
+
+Origin: Beslintu
+Label: Beslintu
+Codename: resolute-stable
+Suite: resolute-stable
+Architectures: amd64
+Components: main
+Description: Beslintu packages for Ubuntu 26.04, stable channel
+SignWith: 51AFDFB50C8E1CDF0C5A8FC4CB68921A059E002C
