@@ -2,6 +2,13 @@
 
 Newest at the top.
 
+## 2026-12-05: beslintu-apps and beslintu-desktop (ticket 04)
+- By: Claude Code · manly-nvme
+- Done: beslintu-apps (Brave and AnyDesk repos, the vendor-apps helper and timer for Discord and Parsec, Firefox pinned away, Brave as default browser and in the dock) and the beslintu-desktop metapackage. 2026.12.05.4 is in testing and passes the live test.
+- Next: Owner to choose how installing from the Ventoy partition should work (Ubuntu ISO plus bootstrap, or a Ventoy auto-install). Then ticket 05 (beslintu-portable). Stable is still on 2026.12.05.2; promote when ready.
+- Blockers: None.
+- Spec status: 001 in-progress; tickets 01-04 done, 05-06 ready-for-agent.
+
 ## 2026-12-05: beslintu-base system settings (ticket 03)
 - By: Claude Code · manly-nvme
 - Done: beslintu-base now ships apt timeouts, zram, sysctl and journal settings, and recommends firmware and drivers for Intel, AMD and NVIDIA (open driver). The container test now also checks upgrading from the published version. 2026.12.05.3 is in testing and the live test passes.
