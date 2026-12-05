@@ -5,13 +5,45 @@ the development machine; changes made here are packaged, published to Beslintu's
 own apt repo, and arrive on every other Beslintu machine as ordinary system
 updates. See `docs/DESIGN.md` and `docs/MILESTONES.md`.
 
-Until M1 moves them into packages, the original setup scripts live here:
-- `portable-optimize.sh`: drivers, generic initramfs, GRUB menu, removable-media
-  boot path, TRIM, zram, NVIDIA (signed modules).
-- `portable-fixes.sh`: apt timeouts, SSD health, hibernation off, then runs
-  `install-apps.sh`.
-- `install-apps.sh`: Brave, Discord, Parsec, AnyDesk; Firefox removed.
-- `wallpaper.py`, `wallpaper_v2.py`: generated black-and-red eclipse wallpaper.
+## Packages
+- `beslintu-base`: the Beslintu apt source and key, zram swap, memory and
+  journal limits, short apt timeouts; recommends firmware and drivers.
+- `beslintu-apps`: Brave and AnyDesk from their repos, Discord and Parsec kept
+  current by a daily helper, Firefox removed, Brave as default browser.
+- `beslintu-desktop`: base + apps. What a normal machine installs.
+- `beslintu-portable`: only for a system running from a USB disk (the dev
+  disk): generic initramfs, boot menu with safe-graphics and Ventoy entries,
+  removable-media EFI path, hibernation and USB autosuspend off, TRIM.
+
+Package files live in `packages/<name>/` laid out as on the target system;
+`debian/` says which files go where.
+
+## A new machine
+Install Ubuntu 26.04, then:
+
+```
+wget -qO- https://darkbepo.github.io/beslintu/bootstrap.sh | sudo sh
+```
+
+Stable channel by default; add `-s -- --channel testing` after `sh` for testing.
+For a USB-disk install also run `sudo apt install beslintu-portable`. NVIDIA is
+per machine: `sudo ubuntu-drivers install`.
+
+## Changing Beslintu
+1. Edit files under `packages/` (and `debian/` for new files or packages),
+   with a check in `tests/acceptance.sh`. Commit.
+2. `scripts/release`: build, container test, publish to testing. The dev disk
+   (on testing) gets it through Software Updater.
+3. Once it has proved itself: `scripts/promote` to send it to every machine on
+   stable.
+
+Never change the dev disk by hand for something other machines should get:
+only what is in this repo reaches them.
+
+`wallpaper.py`, `wallpaper_v2.py`: generated black-and-red eclipse wallpaper
+(branding is M3). `scripts/migrate-dev-disk` is the one-off move of the dev
+disk from the old setup scripts (now deleted; see git history) onto the
+packages.
 
 Beslintu is not affiliated with or endorsed by Canonical. Ubuntu is a
 trademark of Canonical Ltd.
