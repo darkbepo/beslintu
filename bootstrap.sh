@@ -61,12 +61,20 @@ trap cleanup EXIT
   [ "$REPO" = https://darkbepo.github.io/beslintu ] || echo "REPO=$REPO"
 } > /etc/beslintu/beslintu.conf
 
-printf 'Types: deb\nURIs: %s\nSuites: resolute-%s\nComponents: main\nSigned-By: %s\n' \
-  "$REPO" "$CHANNEL" "$KEY" > "$SRC"
-echo "==> Adding the Beslintu repository ($CHANNEL)"
-apt-get update -o Dir::Etc::sourcelist=- -o Dir::Etc::sourceparts=- \
-  -o "Dir::Etc::sourcelist=$SRC" -o APT::Get::List-Cleanup=0
-apt-get install -y beslintu-base
+if dpkg -s beslintu-base 2>/dev/null | grep -q '^Status: install ok installed' \
+   && [ -x /usr/lib/beslintu/write-sources ]; then
+  # Already Beslintu: a second, temporary source for the same repo would clash
+  # with the installed one, so just apply the (possibly new) settings.
+  echo "==> Beslintu repository already set up; switching to $CHANNEL"
+  /usr/lib/beslintu/write-sources
+else
+  printf 'Types: deb\nURIs: %s\nSuites: resolute-%s\nComponents: main\nSigned-By: %s\n' \
+    "$REPO" "$CHANNEL" "$KEY" > "$SRC"
+  echo "==> Adding the Beslintu repository ($CHANNEL)"
+  apt-get update -o Dir::Etc::sourcelist=- -o Dir::Etc::sourceparts=- \
+    -o "Dir::Etc::sourcelist=$SRC" -o APT::Get::List-Cleanup=0
+  apt-get install -y beslintu-base
+fi
 cleanup
 
 echo "==> Installing Beslintu"
