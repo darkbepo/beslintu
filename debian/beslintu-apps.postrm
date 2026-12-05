@@ -1,0 +1,8 @@
+#!/bin/sh
+set -e
+if [ "$1" = purge ]; then
+  rm -rf /var/lib/beslintu/vendor-apps /var/lib/beslintu/replaced-sources
+  rmdir /var/lib/beslintu 2>/dev/null || true
+fi
+#DEBHELPER#
+exit 0

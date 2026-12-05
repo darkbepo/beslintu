@@ -1,0 +1,95 @@
+#!/bin/bash
+# vendor-apps: run as root by beslintu-vendor-apps.timer (daily and after boot)
+# and once by the bootstrap.
+#  - Installs Brave, AnyDesk, Discord and Parsec the first time. An app the
+#    user removes later is not reinstalled.
+#  - Removes the Firefox snap once, only after Brave is installed.
+#  - Keeps Discord and Parsec current from their vendors' download URLs
+#    (Brave and AnyDesk update through apt).
+# Never fails: when offline or blocked it logs and tries again next time.
+set -u
+STATE=/var/lib/beslintu/vendor-apps
+DISCORD_URL=${DISCORD_URL:-https://discord.com/api/download?platform=linux&format=deb}
+PARSEC_URL=${PARSEC_URL:-https://builds.parsec.app/package/parsec-linux.deb}
+export DEBIAN_FRONTEND=noninteractive
+APT=(apt-get -y -q -o DPkg::Lock::Timeout=600 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold)
+CURL=(curl -fsSL --connect-timeout 15 --max-time 600)
+log(){ echo "vendor-apps: $*"; }
+installed(){ [ "$(dpkg-query -W -f '${db:Status-Status}' "$1" 2>/dev/null)" = installed ]; }
+done_once(){ [ -e "$STATE/$1.done" ]; }
+mark(){ : > "$STATE/$1.done"; }
+# Install if present already (update) or never installed by us (first time).
+wanted(){ installed "$1" && { mark "$1"; return 0; }; ! done_once "$1"; }
+
+[ "$(id -u)" -eq 0 ] || { log "must run as root"; exit 0; }
+mkdir -p "$STATE"
+TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
+
+# --- Brave and AnyDesk, from their apt repos (first time only) ---------------
+NEED=()
+for p in brave-browser anydesk; do
+  installed $p && mark $p
+  done_once $p || NEED+=("$p")
+done
+if [ ${#NEED[@]} -gt 0 ]; then
+  for s in /etc/apt/sources.list.d/beslintu-brave.sources /etc/apt/sources.list.d/beslintu-anydesk.sources; do
+    apt-get update -q -o Dir::Etc::sourcelist="$s" -o Dir::Etc::sourceparts=- \
+      -o APT::Get::List-Cleanup=0 >/dev/null 2>&1 || log "could not refresh $s"
+  done
+  for p in "${NEED[@]}"; do
+    if "${APT[@]}" install "$p" >"$TMP/$p.log" 2>&1; then mark "$p"; log "installed $p"
+    else log "could not install $p, will retry"; tail -3 "$TMP/$p.log"; fi
+  done
+fi
+
+# --- Firefox snap: remove once, never before Brave is there ------------------
+if installed brave-browser && ! done_once firefox-snap; then
+  if command -v snap >/dev/null && snap list firefox >/dev/null 2>&1; then
+    snap remove --purge firefox >/dev/null 2>&1 && { mark firefox-snap; log "removed the Firefox snap"; }
+  else
+    mark firefox-snap
+  fi
+fi
+
+install_deb(){  # name file
+  local got; got=$(dpkg-deb -f "$2" Package 2>/dev/null)
+  [ "$got" = "$1" ] || { log "$1: download is not a $1 package (got '${got:-nothing}')"; return 1; }
+  if "${APT[@]}" install "$2" >"$TMP/$1.log" 2>&1; then mark "$1"; log "installed $1 $(dpkg-deb -f "$2" Version)"
+  else log "could not install $1, will retry"; tail -3 "$TMP/$1.log"; return 1; fi
+}
+
+# --- Discord: the download URL redirects to .../<version>/Discord.deb --------
+if wanted discord; then
+  if URL=$("${CURL[@]}" -r 0-0 -o /dev/null -w '%{url_effective}' "$DISCORD_URL" 2>/dev/null) \
+     && VER=$(printf '%s' "$URL" | sed -nE 's#.*/([0-9][0-9.]*)/[^/]*\.deb$#\1#p') && [ -n "$VER" ]; then
+    CUR=$(dpkg-query -W -f '${Version}' discord 2>/dev/null)
+    if installed discord && dpkg --compare-versions "$CUR" ge "$VER"; then
+      log "discord $CUR is up to date"
+    elif "${CURL[@]}" -o "$TMP/discord.deb" "$URL"; then
+      install_deb discord "$TMP/discord.deb"
+    else log "discord: download failed, will retry"; fi
+  else
+    log "discord: no answer from the download server, will retry"
+  fi
+fi
+
+# --- Parsec: fixed URL; download only when its ETag changes ------------------
+if wanted parsec; then
+  if HDR=$("${CURL[@]}" -I "$PARSEC_URL" 2>/dev/null); then
+    ETAG=$(printf '%s' "$HDR" | tr -d '\r' | sed -nE 's/^etag: *//Ip' | tail -1)
+    if installed parsec && [ -n "$ETAG" ] && [ "$ETAG" = "$(cat "$STATE/parsec.etag" 2>/dev/null)" ]; then
+      log "parsec is up to date"
+    elif "${CURL[@]}" -o "$TMP/parsec.deb" "$PARSEC_URL"; then
+      NEW=$(dpkg-deb -f "$TMP/parsec.deb" Version 2>/dev/null)
+      CUR=$(dpkg-query -W -f '${Version}' parsec 2>/dev/null)
+      if installed parsec && dpkg --compare-versions "$CUR" ge "$NEW"; then
+        log "parsec $CUR is up to date"; printf '%s' "$ETAG" > "$STATE/parsec.etag"
+      elif install_deb parsec "$TMP/parsec.deb"; then
+        printf '%s' "$ETAG" > "$STATE/parsec.etag"
+      fi
+    else log "parsec: download failed, will retry"; fi
+  else
+    log "parsec: no answer from the download server, will retry"
+  fi
+fi
+exit 0

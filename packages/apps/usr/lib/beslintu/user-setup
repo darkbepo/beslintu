@@ -1,0 +1,23 @@
+#!/bin/sh
+# user-setup: runs at login (autostart), once per user. Puts Brave in the dock
+# in place of Firefox and makes it the default browser. Waits (exits without
+# marking done) until Brave is installed, so it retries at the next login.
+DONE=${XDG_STATE_HOME:-$HOME/.local/state}/beslintu/user-setup-1
+[ -e "$DONE" ] && exit 0
+BRAVE=brave-browser.desktop
+[ -e /usr/share/applications/$BRAVE ] || exit 0
+
+FOX="(firefox_firefox|firefox|firefox-esr)\.desktop"
+if fav=$(gsettings get org.gnome.shell favorite-apps 2>/dev/null); then
+  case "$fav" in
+    *"'$BRAVE'"*) ;;                                   # already there
+    *firefox*)    fav=$(printf '%s' "$fav" | sed -E "s/'$FOX'/'$BRAVE'/; s/, '$FOX'//g") ;;
+    "@as []"|"[]") fav="['$BRAVE']" ;;
+    *)            fav=$(printf '%s' "$fav" | sed "s/^\[ */['$BRAVE', /") ;;
+  esac
+  gsettings set org.gnome.shell favorite-apps "$fav" || exit 0
+fi
+case "$(xdg-settings get default-web-browser 2>/dev/null)" in
+  ""|firefox*) xdg-settings set default-web-browser $BRAVE 2>/dev/null || true ;;
+esac
+mkdir -p "$(dirname "$DONE")" && : > "$DONE"

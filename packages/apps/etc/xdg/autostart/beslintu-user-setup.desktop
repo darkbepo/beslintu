@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Beslintu user setup
+Comment=Once per user: Brave in the dock and as the default browser
+Exec=/usr/lib/beslintu/user-setup
+NoDisplay=true

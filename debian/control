@@ -20,3 +20,22 @@ Description: Beslintu base system
  It also sets the system defaults every Beslintu machine shares: zram swap,
  memory and journal limits, short apt timeouts, and the firmware and drivers
  for Intel, AMD and NVIDIA (open driver) hardware.
+
+Package: beslintu-apps
+Architecture: all
+Depends: ${misc:Depends}, beslintu-base (= ${binary:Version}), curl, ca-certificates
+Recommends: brave-browser, anydesk
+Conflicts: firefox
+Description: Beslintu apps: Brave, AnyDesk, Discord and Parsec
+ Sets up Brave's and AnyDesk's official apt repositories and installs them,
+ replaces Firefox with Brave (default browser and dock), and keeps Discord
+ and Parsec up to date from their vendors with a daily timer.
+ .
+ Removing this package leaves the apps installed and working.
+
+Package: beslintu-desktop
+Architecture: all
+Depends: ${misc:Depends}, beslintu-base (= ${binary:Version}), beslintu-apps (= ${binary:Version})
+Description: Beslintu desktop (metapackage)
+ Installs everything a normal Beslintu machine has. USB-disk installs add
+ beslintu-portable on top.

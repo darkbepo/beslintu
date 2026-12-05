@@ -1,0 +1,10 @@
+[Unit]
+Description=Install Beslintu's apps once; keep Discord and Parsec up to date
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/beslintu/vendor-apps
+Nice=10
+IOSchedulingClass=idle

@@ -1,0 +1,6 @@
+# AnyDesk's official repo, set up by Beslintu (beslintu-apps).
+Types: deb
+URIs: https://deb.anydesk.com
+Suites: all
+Components: main
+Signed-By: /etc/apt/keyrings/beslintu-anydesk.asc

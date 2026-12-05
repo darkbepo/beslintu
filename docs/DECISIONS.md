@@ -49,3 +49,11 @@ machine can still override them in `/etc`. Hardware packages are Recommends,
 not Depends, so a machine can drop one (an Intel driver on an AMD box) without
 losing Beslintu; the container test checks they exist instead of installing
 them.
+
+## 0010: Apps are installed by the vendor-apps helper, once each
+Brave's and AnyDesk's repos only exist after `beslintu-apps` is installed, so
+apt can't install them in the same run. The `vendor-apps` helper (bootstrap,
+then a daily timer) installs Brave, AnyDesk, Discord and Parsec the first time,
+never reinstalls one the user removed, keeps Discord and Parsec current, and
+removes the Firefox snap only once Brave is in place. Beslintu ships its own
+copies of the Brave and AnyDesk signing keys, so key changes come as updates.

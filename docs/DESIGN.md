@@ -13,8 +13,11 @@ receives them as ordinary system updates.
 - Settings ship as drop-ins under `/usr/lib` wherever the system reads them
   from there (zram, sysctl, journald), so upgrades never prompt and a machine
   overrides them in `/etc`. Only apt config has to live in `/etc`.
-- `beslintu-apps` (recommended, removable): Brave, AnyDesk, a helper that
-  downloads Discord and Parsec from their vendors, Firefox removed.
+- `beslintu-apps` (recommended, removable): Brave's and AnyDesk's repos, a
+  helper that installs Brave, AnyDesk, Discord and Parsec once and keeps
+  Discord and Parsec current, Firefox removed and pinned away, Brave as
+  default browser and dock entry (schema override plus a once-per-user login
+  script for existing users).
 - `beslintu-portable` (USB-disk installs only): generic initramfs, removable
   boot path, hibernation off, TRIM, USB autosuspend off.
 - `beslintu-desktop`: metapackage for a normal machine (base + apps).

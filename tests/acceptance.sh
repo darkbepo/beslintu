@@ -27,10 +27,16 @@ ZRAM_CONF=/usr/lib/systemd/zram-generator.conf.d/50-beslintu.conf
 SYSCTL_CONF=/usr/lib/sysctl.d/90-beslintu.conf
 JOURNAL_CONF=/usr/lib/systemd/journald.conf.d/50-beslintu.conf
 
-purge_all(){ apt-get purge -y beslintu-base >/dev/null 2>&1; rm -rf /var/lib/apt/lists/*_repo_* /var/lib/apt/lists/*_prev_*; }
+BESLINTU_PKGS(){ dpkg-query -W -f '${Package} ' 'beslintu-*' 2>/dev/null; }
+purge_all(){ apt-get purge -y $(BESLINTU_PKGS) >/dev/null 2>&1; rm -rf /var/lib/beslintu /var/lib/apt/lists/*_repo_* /var/lib/apt/lists/*_prev_*; }
+APPS="brave-browser anydesk discord parsec"
+HELPER=/usr/lib/beslintu/vendor-apps
 
 if [ -z "$LIVE" ] && [ -f /prev/dists/resolute-$CHANNEL/InRelease ]; then
   section "Upgrade from the published $CHANNEL version"
+  # Mark the apps as handled so the upgrade test doesn't download them.
+  mkdir -p /var/lib/beslintu/vendor-apps
+  for a in $APPS firefox-snap; do : > /var/lib/beslintu/vendor-apps/$a.done; done
   if sh /prev/bootstrap.sh --channel "$CHANNEL" --repo file:///prev >/tmp/prev.log 2>&1; then
     OLD=$(dpkg-query -W -f '${Version}' beslintu-base)
     pass "published version $OLD installed"
@@ -38,11 +44,11 @@ if [ -z "$LIVE" ] && [ -f /prev/dists/resolute-$CHANNEL/InRelease ]; then
     /usr/lib/beslintu/write-sources
     apt-get update -qq >/dev/null 2>&1
     NEW=$(apt-cache policy beslintu-base | awk '/Candidate:/{print $2}')
-    if apt-get install -y beslintu-base </dev/null >/tmp/upgrade.log 2>&1; then pass "upgrade ran non-interactively"
+    if apt-get install -y $(BESLINTU_PKGS) </dev/null >/tmp/upgrade.log 2>&1; then pass "upgrade ran non-interactively"
     else fail "upgrade failed"; tail -20 /tmp/upgrade.log; fi
     check "upgraded $OLD -> $NEW" test "$(dpkg-query -W -f '${Version}' beslintu-base)" = "$NEW" -a "$OLD" != "$NEW"
     check "no config file prompts" bash -c '! grep -q "Configuration file" /tmp/upgrade.log'
-    check "installed files match the new version" bash -c '[ -z "$(dpkg --verify beslintu-base)" ]'
+    check "installed files match the new version" bash -c '[ -z "$(dpkg --verify $(dpkg-query -W -f "\${Package} " "beslintu-*"))" ]'
     check "apt source survived the upgrade" grep -qx 'URIs: file:///repo' /etc/apt/sources.list.d/beslintu.sources
   else
     fail "could not install the published version"; tail -20 /tmp/prev.log
@@ -51,6 +57,13 @@ if [ -z "$LIVE" ] && [ -f /prev/dists/resolute-$CHANNEL/InRelease ]; then
 fi
 
 section "Fresh install via bootstrap ($CHANNEL channel${LIVE:+, live Pages site})"
+# Old-style Brave/AnyDesk sources, as install-apps.sh left them on the dev disk.
+apt-get install -y -qq curl ca-certificates >/dev/null
+mkdir -p /etc/apt/keyrings
+curl -fsSLo /usr/share/keyrings/brave-browser-archive-keyring.gpg https://brave-browser-apt-release.s3.brave.com/brave-browser-archive-keyring.gpg
+curl -fsSLo /etc/apt/keyrings/keys.anydesk.com.asc https://keys.anydesk.com/repos/DEB-GPG-KEY
+echo "deb [arch=amd64 signed-by=/usr/share/keyrings/brave-browser-archive-keyring.gpg] https://brave-browser-apt-release.s3.brave.com/ stable main" > /etc/apt/sources.list.d/brave-browser-release.list
+echo "deb [signed-by=/etc/apt/keyrings/keys.anydesk.com.asc] https://deb.anydesk.com all main" > /etc/apt/sources.list.d/anydesk-stable.list
 if [ -n "$LIVE" ]; then
   wget -qO /tmp/bootstrap.sh https://darkbepo.github.io/beslintu/bootstrap.sh
   set -- --channel "$CHANNEL"
@@ -97,6 +110,52 @@ for p in linux-firmware amd64-microcode intel-microcode mesa-vulkan-drivers mesa
 done
 fi
 
+if dpkg -s beslintu-desktop >/dev/null 2>&1 || apt-cache show beslintu-desktop >/dev/null 2>&1; then
+section "Apps (beslintu-desktop)"
+check "beslintu-desktop installed (base + apps)" bash -c 'dpkg -s beslintu-desktop && dpkg -s beslintu-apps'
+check "old Brave/AnyDesk sources moved aside" bash -c '! ls /etc/apt/sources.list.d/brave-browser-release.list /etc/apt/sources.list.d/anydesk-stable.list && ls /var/lib/beslintu/replaced-sources/anydesk-stable.list'
+check "Brave installed from Brave's repo" bash -c 'dpkg -s brave-browser && apt-cache policy brave-browser | grep -q brave-browser-apt-release.s3.brave.com'
+check "AnyDesk installed from AnyDesk's repo" bash -c 'dpkg -s anydesk && apt-cache policy anydesk | grep -q deb.anydesk.com'
+check "Discord installed" dpkg -s discord
+check "Parsec installed" dpkg -s parsec
+check "Firefox pinned away" bash -c 'apt-cache policy firefox | grep -qx "  Candidate: (none)"'
+check "dock override has Brave, not Firefox" bash -c 'f=/usr/share/glib-2.0/schemas/90_beslintu.gschema.override; grep -q brave-browser.desktop $f && ! grep -q firefox $f'
+check "updater timer enabled" test -L /etc/systemd/system/timers.target.wants/beslintu-vendor-apps.timer
+check "updater service installed" test -f /usr/lib/systemd/system/beslintu-vendor-apps.service
+N0=$(grep -c ' install \| upgrade ' /var/log/dpkg.log)
+OUT=$($HELPER 2>&1); RC=$?
+if [ $RC -eq 0 ] && [ "$N0" -eq "$(grep -c ' install \| upgrade ' /var/log/dpkg.log)" ] \
+   && grep -q 'discord .*up to date' <<<"$OUT" && grep -q 'parsec.*up to date' <<<"$OUT"; then
+  pass "updater: nothing to do when current"; else fail "updater: nothing to do when current"; echo "$OUT"; fi
+rm -f /var/lib/beslintu/vendor-apps/parsec.etag
+OUT=$(DISCORD_URL=http://127.0.0.1:9/ PARSEC_URL=http://127.0.0.1:9/ $HELPER 2>&1); RC=$?
+if [ $RC -eq 0 ] && grep -q 'no answer' <<<"$OUT"; then pass "updater: exits 0 when offline"
+else fail "updater: exits 0 when offline"; echo "$OUT"; fi
+# Login script, with gsettings/xdg-settings stubbed.
+mkdir -p /tmp/stub /tmp/u
+printf '#!/bin/sh\ncase $1 in get) cat /tmp/stub/fav;; set) printf %%s "$4" > /tmp/stub/fav;; esac\n' > /tmp/stub/gsettings
+printf '#!/bin/sh\ncase $1 in get) cat /tmp/stub/browser;; set) printf %%s "$3" > /tmp/stub/browser;; esac\n' > /tmp/stub/xdg-settings
+chmod +x /tmp/stub/gsettings /tmp/stub/xdg-settings
+printf "%s" "['firefox_firefox.desktop', 'org.gnome.Nautilus.desktop']" > /tmp/stub/fav; printf firefox_firefox.desktop > /tmp/stub/browser
+HOME=/tmp/u PATH=/tmp/stub:$PATH /usr/lib/beslintu/user-setup
+check "login script: Brave replaces Firefox in the dock" grep -qx "\['brave-browser.desktop', 'org.gnome.Nautilus.desktop'\]" /tmp/stub/fav
+check "login script: Brave is the default browser" grep -qx brave-browser.desktop /tmp/stub/browser
+printf "%s" "['org.gnome.Nautilus.desktop']" > /tmp/stub/fav
+HOME=/tmp/u PATH=/tmp/stub:$PATH /usr/lib/beslintu/user-setup
+check "login script: runs only once per user" grep -qx "\['org.gnome.Nautilus.desktop'\]" /tmp/stub/fav
+check "login script starts at login" grep -qx 'Exec=/usr/lib/beslintu/user-setup' /etc/xdg/autostart/beslintu-user-setup.desktop
+
+apt-get remove -y beslintu-apps >/dev/null 2>&1
+check "removing beslintu-apps keeps the apps" bash -c 'for a in brave-browser anydesk discord parsec; do dpkg -s $a | grep -q "Status: install ok installed" || exit 1; done; test -x /usr/bin/brave-browser -a -x /usr/bin/anydesk -a -x /usr/bin/discord -a -x /usr/bin/parsecd'
+OUT=$(apt-get update 2>&1); RC=$?
+if [ $RC -eq 0 ] && ! grep -E '^(E|W):' <<<"$OUT" | grep -qE 'brave|anydesk' && grep -q brave-browser-apt-release <<<"$OUT"; then
+  pass "apt still updates Brave and AnyDesk after removal"; else fail "apt still updates Brave and AnyDesk after removal"; grep -E '^(E|W):' <<<"$OUT"; fi
+apt-get remove -y parsec >/dev/null 2>&1
+apt-get install -y beslintu-desktop >/dev/null 2>&1
+$HELPER >/dev/null 2>&1
+check "updater: an app the user removed stays removed" bash -c '! dpkg -s parsec 2>/dev/null | grep -q "Status: install ok installed"'
+fi
+
 if [ -z "$LIVE" ]; then
 section "Tampered repo is rejected"
 rm -rf /tmp/bad && cp -r /repo /tmp/bad
@@ -110,8 +169,8 @@ else fail "apt accepted a tampered InRelease"; echo "$OUT" | tail -5; fi
 fi
 
 section "Purge"
-apt-get purge -y beslintu-base >/dev/null 2>&1
-check "beslintu-base gone" bash -c '! dpkg -s beslintu-base 2>/dev/null | grep -q "Status: install ok installed"'
+apt-get purge -y $(BESLINTU_PKGS) >/dev/null 2>&1
+check "all Beslintu packages gone" bash -c '! dpkg -l "beslintu-*" 2>/dev/null | grep -q "^[ir][ic]"'
 LEFT=$(find /etc -iname '*beslintu*' 2>/dev/null)
 if [ -z "$LEFT" ]; then pass "no Beslintu files left in /etc"; else fail "left in /etc: $LEFT"; fi
 check "system settings files gone" bash -c "! ls $APT_CONF $ZRAM_CONF $SYSCTL_CONF $JOURNAL_CONF"

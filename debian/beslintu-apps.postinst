@@ -1,0 +1,18 @@
+#!/bin/sh
+set -e
+if [ "$1" = configure ]; then
+  # Brave/AnyDesk sources added by hand or by an old install script point at
+  # the same repos with a different key file, which makes apt refuse to run.
+  # Move them aside; Beslintu's own sources replace them.
+  for f in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
+    [ -f "$f" ] || continue
+    case "$(basename "$f")" in beslintu-*) continue ;; esac
+    if grep -qE '^[^#]*(brave-browser-apt-release\.s3\.brave\.com|deb\.anydesk\.com)' "$f" \
+       && ! dpkg -S "$f" >/dev/null 2>&1; then
+      mkdir -p /var/lib/beslintu/replaced-sources
+      mv "$f" /var/lib/beslintu/replaced-sources/
+    fi
+  done
+fi
+#DEBHELPER#
+exit 0

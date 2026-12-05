@@ -1,0 +1,5 @@
+# Beslintu uses Brave. Keep Ubuntu's Firefox (a stub that installs the snap)
+# from coming back.
+Package: firefox*
+Pin: release o=Ubuntu
+Pin-Priority: -1
