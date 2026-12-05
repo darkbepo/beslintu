@@ -35,3 +35,9 @@ Only the dev disk runs from an external NVMe; family machines use internal
 disks. So `beslintu-base` and `beslintu-apps` must keep Ubuntu's internal-disk
 behaviour, and all USB-disk tweaks stay in `beslintu-portable`, installed only on
 the dev disk.
+
+## 0008: Build tools: debhelper, reprepro, podman
+Packages are built with debhelper (standard, small), the apt repo is managed by
+reprepro (keeps one version per suite, signs Release files, copies between
+suites for promote), and the acceptance test runs in rootless podman with the
+official `ubuntu:26.04` image so every release is installed on a clean system.

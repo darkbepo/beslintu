@@ -15,7 +15,7 @@ local repo, installed by `bootstrap.sh` in a fresh Ubuntu 26.04 container, and
 verified by the container test.
 
 ## Acceptance criteria
-- [ ] Build tools (`debhelper`, `reprepro`, `podman`) installed by the owner; decision 0007 logged
+- [ ] Build tools (`debhelper`, `reprepro`, `podman`) installed by the owner; decision 0008 logged
 - [ ] Beslintu signing key (RSA 4096, no expiry) exists on the PC; backup instructions written and the owner has made the backup
 - [ ] `build` produces a date-versioned `beslintu-base` from a single `beslintu` source package
 - [ ] A local signed repo with `resolute-testing` and `resolute-stable` suites

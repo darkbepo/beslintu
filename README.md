@@ -15,3 +15,23 @@ Until M1 moves them into packages, the original setup scripts live here:
 
 Beslintu is not affiliated with or endorsed by Canonical. Ubuntu is a
 trademark of Canonical Ltd.
+
+## Making a release
+
+```
+scripts/keygen      # once: creates the signing key, prints how to back it up
+scripts/build       # packages into out/ (version YYYY.MM.DD.N)
+scripts/release     # build, container test, publish to resolute-testing
+```
+
+`scripts/test DIR` runs the acceptance test (`tests/acceptance.sh`) against any
+repo directory in a fresh Ubuntu 26.04 container.
+
+**Signing key backup.** The private key must also live somewhere that is not
+the dev disk (separate USB stick, or the password manager):
+
+```
+gpg --armor --export-secret-keys "$(cat keys/fingerprint)" > /path/to/usb/beslintu-signing-key.asc
+```
+
+To restore on a new PC: `gpg --import beslintu-signing-key.asc`.
