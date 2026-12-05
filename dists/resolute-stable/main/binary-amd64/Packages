@@ -1,0 +1,19 @@
+Package: beslintu-base
+Source: beslintu
+Version: 2026.12.05.2
+Architecture: all
+Maintainer: Manly <13454055+darkbepo@users.noreply.github.com>
+Installed-Size: 17
+Depends: apt (>= 2.4)
+Homepage: https://github.com/darkbepo/beslintu
+Priority: optional
+Section: misc
+Filename: pool/main/b/beslintu/beslintu-base_2026.12.05.2_all.deb
+Size: 3500
+SHA256: b2aa52c87a1a6f605d488b5f991594e763daf2b4bb3bc99fc2e3b816ea2fe2a8
+SHA1: cbc08d19d8e68cad99462cd4c43bf2e4f51d72d0
+MD5sum: b54cdfdf2392748ef707346776e6a1d8
+Description: Beslintu base system
+ Core of every Beslintu machine: the Beslintu apt repository and its
+ signing key, so Beslintu changes arrive as ordinary system updates.
+
