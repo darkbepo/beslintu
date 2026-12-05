@@ -1,6 +1,6 @@
 # 001: Update pipeline
 
-Status: ready-for-agent
+Status: in-progress
 Blocked by: None
 Milestone: M1
 Goals: G1, G2

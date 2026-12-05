@@ -1,7 +1,8 @@
 # 01: Signed repo working end to end on this PC
 
-Status: ready-for-agent
+Status: in-progress
 Blocked by: None
+Claimed by: Claude Code · manly-nvme · 2026-12-05 10:37
 Milestone: M1
 Goals: G1, G2
 
