@@ -2,6 +2,13 @@
 
 Newest at the top.
 
+## 2026-12-05: beslintu-base system settings (ticket 03)
+- By: Claude Code · manly-nvme
+- Done: beslintu-base now ships apt timeouts, zram, sysctl and journal settings, and recommends firmware and drivers for Intel, AMD and NVIDIA (open driver). The container test now also checks upgrading from the published version. 2026.12.05.3 is in testing and the live test passes.
+- Next: Ticket 04, beslintu-apps and the beslintu-desktop metapackage. Promote 2026.12.05.3 to stable when ready.
+- Blockers: None.
+- Spec status: 001 in-progress; tickets 01-03 done, 04-06 ready-for-agent.
+
 ## 2026-12-05: Apt repo live on GitHub Pages (ticket 02)
 - By: Claude Code · manly-nvme
 - Done: Public repo darkbepo/beslintu pushed, apt repo served from gh-pages at darkbepo.github.io/beslintu. Release now publishes and pushes; new promote command. 2026.12.05.2 is in both testing and stable, and the live container test passes on both.

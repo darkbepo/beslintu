@@ -1,8 +1,7 @@
 # 03: beslintu-base system tweaks
 
-Status: in-progress
+Status: done
 Blocked by: None
-Claimed by: Claude Code · manly-nvme · 2026-12-05 20:40
 Milestone: M1
 Goals: G1, G2
 
@@ -18,10 +17,15 @@ here may assume a USB disk: family machines run from internal disks. The
 container test gains the upgrade path.
 
 ## Acceptance criteria
-- [ ] Hardware support packages are Depends/Recommends of `beslintu-base`
-- [ ] Apt timeouts, zram, sysctl and journald drop-ins ship in `beslintu-base`
-- [ ] Container test asserts their content after fresh install
-- [ ] Container test: upgrade from the previous version to the new one, no prompts, files match the new version
-- [ ] Purge removes all of them
+- [x] Hardware support packages are Depends/Recommends of `beslintu-base`
+- [x] Apt timeouts, zram, sysctl and journald drop-ins ship in `beslintu-base`
+- [x] Container test asserts their content after fresh install
+- [x] Container test: upgrade from the previous version to the new one, no prompts, files match the new version
+- [x] Purge removes all of them
 
 ## Comments
+- 2026-12-05: Done in 2026.12.05.3, published to testing; the live test passes.
+  Settings are /usr/lib drop-ins (apt timeouts in /etc), hardware packages are
+  Recommends (decision 0009). The test now upgrades from the published version
+  first. The old script's kdump removal and the `vainfo`/`vulkan-tools`/
+  `mesa-utils` diagnostics were not carried over; see BACKLOG.
