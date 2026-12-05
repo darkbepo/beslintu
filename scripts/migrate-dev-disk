@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# migrate-dev-disk: one-off move of the dev disk (external NVMe) from the old
+# setup scripts onto the Beslintu packages, on the testing channel.
+#
+#   sudo ./scripts/migrate-dev-disk
+#
+# 1. Backs up every file the old scripts wrote to /root/beslintu-migration-<date>/
+#    and removes the ones a Beslintu package now replaces (under another name,
+#    so there are no config-file prompts).
+# 2. Installs Beslintu with the bootstrap (testing), then beslintu-portable,
+#    which rebuilds the initramfs and the boot menu.
+# 3. Prints the manual checks.
+# Not touched: fstab, NVIDIA (/etc/modprobe.d/nvidia-portable.conf, per machine).
+set -euo pipefail
+[[ $EUID -eq 0 ]] || { echo "Run with sudo." >&2; exit 1; }
+cd "$(dirname "$0")/.."
+export DEBIAN_FRONTEND=noninteractive
+say(){ printf '\n\e[1;36m==> %s\e[0m\n' "$*"; }
+
+# Old file -> what replaces it.
+REPLACED=(
+  /etc/default/grub.d/99-portable.cfg          # beslintu-portable: 90-beslintu-portable.cfg
+  /etc/default/grub.d/99-portable.cfg.bak-uas  # stale backup of the above
+  /etc/grub.d/41_portable                      # beslintu-portable: 41_beslintu_portable
+  /etc/apt/apt.conf.d/99-portable-efi          # beslintu-portable: 90beslintu-efi-fallback
+  /etc/apt/apt.conf.d/99-portable-timeouts     # beslintu-base: 80beslintu-timeouts
+  /etc/udev/rules.d/50-usb-ssd-trim.rules      # beslintu-portable: 60-beslintu-usb-ssd.rules
+  /etc/udev/rules.d/60-usb-ssd-scheduler.rules # beslintu-portable: 60-beslintu-usb-ssd.rules
+  /etc/dracut.conf.d/90-portable.conf          # beslintu-portable: 90-beslintu-portable.conf
+  /etc/systemd/sleep.conf.d/90-portable.conf   # beslintu-portable: 90-beslintu-portable.conf
+  /etc/systemd/zram-generator.conf             # beslintu-base: zram-generator.conf.d/50-beslintu.conf
+  /etc/sysctl.d/99-portable.conf               # beslintu-base: 90-beslintu.conf
+  /etc/systemd/journald.conf.d/99-portable.conf # beslintu-base: 50-beslintu.conf
+  /etc/apt/preferences.d/no-firefox            # beslintu-apps: beslintu-no-firefox
+  /etc/apt/keyrings/keys.anydesk.com.asc       # beslintu-apps: beslintu-anydesk.asc
+)
+# Brave/AnyDesk .list files are moved aside by beslintu-apps itself.
+
+BK=/root/beslintu-migration-$(date +%Y%m%d-%H%M%S)
+say "1/3 Backing up the old setup to $BK"
+mkdir -p "$BK"
+cp -a --parents /etc/fstab /etc/default/grub "$BK"/
+for f in "${REPLACED[@]}" /etc/apt/sources.list.d/brave-browser-release.list \
+         /etc/apt/sources.list.d/anydesk-stable.list /etc/modprobe.d/nvidia-portable.conf; do
+  [[ -e $f ]] && cp -a --parents "$f" "$BK"/
+done
+for f in "${REPLACED[@]}"; do
+  [[ -e $f ]] && { rm -f "$f"; echo "   removed $f"; }
+done
+
+say "2/3 Installing Beslintu (testing channel) and beslintu-portable"
+sh public/bootstrap.sh --channel testing
+apt-get install -y beslintu-portable
+
+say "3/3 Checks"
+FSTAB_SAME=$(cmp -s /etc/fstab "$BK/etc/fstab" && echo yes || echo NO)
+cat <<EOF
+   Packages:      $(dpkg-query -W -f '${Package} ${Version}\n' 'beslintu-*' | tr '\n' ' ')
+   Channel:       $(grep ^Suites: /etc/apt/sources.list.d/beslintu.sources)
+   fstab same:    $FSTAB_SAME
+   Boot menu:     $(grep -c "menuentry 'Safe graphics\|menuentry 'Ventoy" /boot/grub/grub.cfg) Beslintu entries (expect 2)
+   Initramfs:     $(lsinitrd /boot/initrd.img 2>/dev/null | grep -oE '/(xhci-pci|uas|usb-storage|nvme|thunderbolt)\.ko' | sort -u | wc -l) of 5 boot drivers
+   NVIDIA module: $(modinfo -F signer nvidia 2>/dev/null || echo 'not installed')
+Backups: $BK
+
+After a reboot, check:
+  swapon --show                 # zram0, priority 100
+  lsblk --discard /dev/sda      # DISC-MAX non-zero = TRIM works
+  cat /sys/block/sda/queue/scheduler   # [none]
+  busctl call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager CanHibernate   # "na"
+  cat /proc/cmdline             # contains usbcore.autosuspend=-1
+Then boot the disk on a second machine.
+EOF
