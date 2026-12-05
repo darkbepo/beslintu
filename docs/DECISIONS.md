@@ -29,3 +29,9 @@ policy for a modified, shared system.
 ## 0006: Discord and Parsec are downloaded, not redistributed
 Their licences don't allow redistribution and they have no apt repo, so
 `beslintu-apps` ships a helper that fetches them from the vendors.
+
+## 0007: Internal disk is the default; portable tweaks only on the dev disk
+Only the dev disk runs from an external NVMe; family machines use internal
+disks. So `beslintu-base` and `beslintu-apps` must keep Ubuntu's internal-disk
+behaviour, and all USB-disk tweaks stay in `beslintu-portable`, installed only on
+the dev disk.

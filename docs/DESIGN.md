@@ -14,6 +14,10 @@ receives them as ordinary system updates.
   boot path, hibernation off, TRIM, USB autosuspend off.
 - `beslintu-desktop`: metapackage for a normal machine (base + apps).
 - NVIDIA is not packaged; set up per machine with `ubuntu-drivers`.
+- Internal disk is the default. Only the dev disk (external NVMe) installs
+  `beslintu-portable`; every other machine keeps Ubuntu's internal-disk
+  behaviour (host-only initramfs, hibernation available, normal USB power
+  saving, default GRUB). Nothing in base or apps may assume a USB disk.
 
 ## Repo and channels
 - Apt repo on GitHub Pages of `darkbepo/beslintu`, suites per Ubuntu release:
