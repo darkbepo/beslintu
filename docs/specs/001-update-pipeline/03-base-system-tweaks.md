@@ -1,7 +1,8 @@
 # 03: beslintu-base system tweaks
 
-Status: ready-for-agent
-Blocked by: 01
+Status: in-progress
+Blocked by: None
+Claimed by: Claude Code · manly-nvme · 2026-12-05 20:40
 Milestone: M1
 Goals: G1, G2
 
