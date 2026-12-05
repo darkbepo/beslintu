@@ -1,7 +1,8 @@
 # 05: beslintu-portable
 
-Status: ready-for-agent
-Blocked by: 01
+Status: in-progress
+Blocked by: None
+Claimed by: Claude Code · manly-nvme · 2026-12-05 23:22
 Milestone: M1
 Goals: G2
 
