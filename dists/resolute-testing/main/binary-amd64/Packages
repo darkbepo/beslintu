@@ -1,6 +1,30 @@
+Package: beslintu-apps
+Source: beslintu
+Version: 2026.12.05.4
+Architecture: all
+Maintainer: Manly <13454055+darkbepo@users.noreply.github.com>
+Installed-Size: 48
+Depends: dconf-gsettings-backend | gsettings-backend, beslintu-base (= 2026.12.05.4), curl, ca-certificates
+Recommends: brave-browser, anydesk
+Conflicts: firefox
+Homepage: https://github.com/darkbepo/beslintu
+Priority: optional
+Section: misc
+Filename: pool/main/b/beslintu/beslintu-apps_2026.12.05.4_all.deb
+Size: 11898
+SHA256: cac8bf0a844f5026fbdd10301af3bc6fd6e3092c7c899629c1a0826a653797c7
+SHA1: eb615e80820dd00d39aabeddbcff7fa9ee0c650a
+MD5sum: 18b9e9f7949695ff06140606770d22a2
+Description: Beslintu apps: Brave, AnyDesk, Discord and Parsec
+ Sets up Brave's and AnyDesk's official apt repositories and installs them,
+ replaces Firefox with Brave (default browser and dock), and keeps Discord
+ and Parsec up to date from their vendors with a daily timer.
+ .
+ Removing this package leaves the apps installed and working.
+
 Package: beslintu-base
 Source: beslintu
-Version: 2026.12.05.3
+Version: 2026.12.05.4
 Architecture: all
 Maintainer: Manly <13454055+darkbepo@users.noreply.github.com>
 Installed-Size: 29
@@ -9,11 +33,11 @@ Recommends: linux-firmware, amd64-microcode, intel-microcode, mesa-vulkan-driver
 Homepage: https://github.com/darkbepo/beslintu
 Priority: optional
 Section: misc
-Filename: pool/main/b/beslintu/beslintu-base_2026.12.05.3_all.deb
-Size: 4578
-SHA256: e2be32c9a88991e9f1a947159699963571e152380a86f99515e1b33e49ac16b4
-SHA1: 450313fb41ef1d7450168faac1fe057eeb2c071e
-MD5sum: a545e71a94dca0db5fd7db5edbcbc9be
+Filename: pool/main/b/beslintu/beslintu-base_2026.12.05.4_all.deb
+Size: 4556
+SHA256: 58cd1e78b3d2bcbbe557b9d9afbc2cfd7c1df279e24a0710a47a4d1fb08abda0
+SHA1: a8bbe68376601b6337e079406aec7eadb22b72dd
+MD5sum: 323d88a60424643dc36fc59dbec665e8
 Description: Beslintu base system
  Core of every Beslintu machine: the Beslintu apt repository and its
  signing key, so Beslintu changes arrive as ordinary system updates.
@@ -21,4 +45,23 @@ Description: Beslintu base system
  It also sets the system defaults every Beslintu machine shares: zram swap,
  memory and journal limits, short apt timeouts, and the firmware and drivers
  for Intel, AMD and NVIDIA (open driver) hardware.
+
+Package: beslintu-desktop
+Source: beslintu
+Version: 2026.12.05.4
+Architecture: all
+Maintainer: Manly <13454055+darkbepo@users.noreply.github.com>
+Installed-Size: 8
+Depends: beslintu-base (= 2026.12.05.4), beslintu-apps (= 2026.12.05.4)
+Homepage: https://github.com/darkbepo/beslintu
+Priority: optional
+Section: misc
+Filename: pool/main/b/beslintu/beslintu-desktop_2026.12.05.4_all.deb
+Size: 1260
+SHA256: e370e72ae5b9661f3925cadad8801d2c68bffac12395ceb55bb3b3d5df302b04
+SHA1: 65f1f126cea269fb6449d93607efd745b5f8beac
+MD5sum: d0ebdb6a21b953dda969ae79aca3f0d3
+Description: Beslintu desktop (metapackage)
+ Installs everything a normal Beslintu machine has. USB-disk installs add
+ beslintu-portable on top.
 
