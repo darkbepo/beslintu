@@ -2,7 +2,6 @@
 
 Status: in-progress
 Blocked by: None
-Claimed by: Claude Code · manly-nvme · 2026-12-05 23:30
 Milestone: M1
 Goals: G1, G2
 
