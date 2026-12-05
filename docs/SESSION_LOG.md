@@ -2,6 +2,13 @@
 
 Newest at the top.
 
+## 2026-12-05: Signed update pipeline works locally (ticket 01)
+- By: Claude Code · manly-nvme
+- Done: Build tools installed, signing key created and backed up to a dedicated USB stick. `beslintu-base`, build/repo/release scripts, `bootstrap.sh` and the container test are in place. Release 2026.12.05.2 passed all checks and is in the local testing channel. Internal disk made the default target (decision 0007).
+- Next: Ticket 02, publishing to GitHub Pages. It needs the owner's go-ahead to create the public repo and push.
+- Blockers: None.
+- Spec status: 001 in-progress; ticket 01 done, 02-06 ready-for-agent.
+
 ## 2026-12-05: Beslintu plan, spec and M1 tickets
 - By: Claude Code · manly-nvme
 - Done: Turned ubuntu-setup into the git repo `beslintu` (local only, no remote yet). Agreed the plan: a rebranded package layer on Ubuntu 26.04 LTS with a signed apt repo on GitHub Pages, testing and stable channels. Wrote goals, milestones, design, decisions 0003-0006, spec 001 and six M1 tickets.
