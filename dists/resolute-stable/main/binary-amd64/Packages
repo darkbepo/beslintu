@@ -1,19 +1,91 @@
-Package: beslintu-base
+Package: beslintu-apps
 Source: beslintu
-Version: 2026.12.05.2
+Version: 2026.12.05.7
 Architecture: all
 Maintainer: Manly <13454055+darkbepo@users.noreply.github.com>
-Installed-Size: 17
-Depends: apt (>= 2.4)
+Installed-Size: 48
+Depends: dconf-gsettings-backend | gsettings-backend, beslintu-base (= 2026.12.05.7), curl, ca-certificates
+Recommends: brave-browser, anydesk
+Conflicts: firefox
 Homepage: https://github.com/darkbepo/beslintu
 Priority: optional
 Section: misc
-Filename: pool/main/b/beslintu/beslintu-base_2026.12.05.2_all.deb
-Size: 3500
-SHA256: b2aa52c87a1a6f605d488b5f991594e763daf2b4bb3bc99fc2e3b816ea2fe2a8
-SHA1: cbc08d19d8e68cad99462cd4c43bf2e4f51d72d0
-MD5sum: b54cdfdf2392748ef707346776e6a1d8
+Filename: pool/main/b/beslintu/beslintu-apps_2026.12.05.7_all.deb
+Size: 11902
+SHA256: 3f5f81c531dc36512d577fcd80c2f6445830ace818aecb2a64f87eb55889c7a2
+SHA1: 24237b8570f3821c42c58750abee3aa971012faf
+MD5sum: 9a59471946cf791af6dccbfa5f8d50b1
+Description: Beslintu apps: Brave, AnyDesk, Discord and Parsec
+ Sets up Brave's and AnyDesk's official apt repositories and installs them,
+ replaces Firefox with Brave (default browser and dock), and keeps Discord
+ and Parsec up to date from their vendors with a daily timer.
+ .
+ Removing this package leaves the apps installed and working.
+
+Package: beslintu-base
+Source: beslintu
+Version: 2026.12.05.7
+Architecture: all
+Maintainer: Manly <13454055+darkbepo@users.noreply.github.com>
+Installed-Size: 29
+Depends: apt (>= 2.4), systemd-zram-generator
+Recommends: linux-firmware, amd64-microcode, intel-microcode, mesa-vulkan-drivers, mesa-va-drivers, intel-media-va-driver-non-free, i965-va-driver, thermald, power-profiles-daemon, switcheroo-control
+Homepage: https://github.com/darkbepo/beslintu
+Priority: optional
+Section: misc
+Filename: pool/main/b/beslintu/beslintu-base_2026.12.05.7_all.deb
+Size: 4574
+SHA256: f4216e2ef0074bb56ef1703cd2f64867ae3daeb068dec4920614379485c11df0
+SHA1: 6a9b555e21b896467d3682b70fda89643ae8f46b
+MD5sum: 8dcccf048a3d1aecef93755ce5a7a287
 Description: Beslintu base system
  Core of every Beslintu machine: the Beslintu apt repository and its
  signing key, so Beslintu changes arrive as ordinary system updates.
+ .
+ It also sets the system defaults every Beslintu machine shares: zram swap,
+ memory and journal limits, short apt timeouts, and the firmware and drivers
+ for Intel, AMD and NVIDIA (open driver) hardware.
+
+Package: beslintu-desktop
+Source: beslintu
+Version: 2026.12.05.7
+Architecture: all
+Maintainer: Manly <13454055+darkbepo@users.noreply.github.com>
+Installed-Size: 8
+Depends: beslintu-base (= 2026.12.05.7), beslintu-apps (= 2026.12.05.7)
+Homepage: https://github.com/darkbepo/beslintu
+Priority: optional
+Section: misc
+Filename: pool/main/b/beslintu/beslintu-desktop_2026.12.05.7_all.deb
+Size: 1266
+SHA256: 299a5a11ea57d9291d54b06b3bd15c231df33e665115e56c691caae5bb35622d
+SHA1: 3676f1ae3d77f1765782e03623d58ccf3262fd8a
+MD5sum: b29bfdf097680d0cf89766045b00a289
+Description: Beslintu desktop (metapackage)
+ Installs everything a normal Beslintu machine has. USB-disk installs add
+ beslintu-portable on top.
+
+Package: beslintu-portable
+Source: beslintu
+Version: 2026.12.05.7
+Architecture: all
+Maintainer: Manly <13454055+darkbepo@users.noreply.github.com>
+Installed-Size: 34
+Depends: beslintu-base (= 2026.12.05.7)
+Homepage: https://github.com/darkbepo/beslintu
+Priority: optional
+Section: misc
+Filename: pool/main/b/beslintu/beslintu-portable_2026.12.05.7_all.deb
+Size: 4526
+SHA256: 59d0a174db78470879daafe306b1a1483dcdea340178b8f6b401b33694ea4624
+SHA1: 856ecb6bbd25629e6ddf404f69ea423223866d28
+MD5sum: 5362a57397612a7bd67f42145dbd3261
+Description: Beslintu for USB-disk installs
+ For a Beslintu system that runs from an external disk and boots on many
+ machines: a generic initramfs with every USB/NVMe/Thunderbolt storage driver,
+ a visible boot menu with safe-graphics and Ventoy entries, the
+ removable-media EFI boot path kept current, hibernation off, USB autosuspend
+ off, and TRIM plus the 'none' I/O scheduler on known USB-NVMe bridges.
+ .
+ Internal-disk machines should not install this.
 
