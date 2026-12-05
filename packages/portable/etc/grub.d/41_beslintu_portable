@@ -1,0 +1,5 @@
+#!/bin/sh
+# Beslintu portable boot menu entries (safe graphics, Ventoy); see
+# /usr/lib/beslintu/grub-entries. Does nothing once beslintu-portable is removed.
+[ -x /usr/lib/beslintu/grub-entries ] && exec /usr/lib/beslintu/grub-entries
+exit 0

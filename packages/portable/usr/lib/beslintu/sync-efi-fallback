@@ -1,0 +1,15 @@
+#!/bin/sh
+# Keep the removable-media boot path (\EFI\BOOT\BOOTX64.EFI) in step with
+# Ubuntu's shim and GRUB, so any machine boots the disk without a BIOS entry.
+# Run by an apt hook after every package operation; cheap when nothing changed.
+E=/boot/efi/EFI
+[ -f $E/ubuntu/shimx64.efi ] || exit 0
+mkdir -p $E/BOOT
+for pair in shimx64.efi:BOOTX64.EFI grubx64.efi:grubx64.efi mmx64.efi:mmx64.efi; do
+  src=$E/ubuntu/${pair%%:*}; dst=$E/BOOT/${pair#*:}
+  [ -f "$src" ] || continue
+  cmp -s "$src" "$dst" 2>/dev/null || cp -f "$src" "$dst"
+done
+# fbx64.efi would add a boot entry to every machine's firmware: keep it out.
+rm -f $E/BOOT/fbx64.efi
+exit 0

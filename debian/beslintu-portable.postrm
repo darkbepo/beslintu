@@ -1,0 +1,15 @@
+#!/bin/sh
+set -e
+in_container(){ systemd-detect-virt --container -q 2>/dev/null || [ -e /run/.containerenv ] || [ -e /.dockerenv ]; }
+case "$1" in
+  remove)
+    rm -f /var/lib/beslintu/portable.sum
+    # Back to Ubuntu's normal behaviour. A failure here must not block removal.
+    if ! in_container; then
+      udevadm control --reload 2>/dev/null || true
+      update-initramfs -u -k all || echo "beslintu-portable: initramfs rebuild failed; run: sudo update-initramfs -u -k all" >&2
+      if [ -x /usr/sbin/update-grub ]; then update-grub || echo "beslintu-portable: run: sudo update-grub" >&2; fi
+    fi ;;
+esac
+#DEBHELPER#
+exit 0

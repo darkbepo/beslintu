@@ -1,0 +1,23 @@
+#!/bin/sh
+set -e
+SUM=/var/lib/beslintu/portable.sum
+in_container(){ systemd-detect-virt --container -q 2>/dev/null || [ -e /run/.containerenv ] || [ -e /.dockerenv ]; }
+if [ "$1" = configure ]; then
+  if in_container; then
+    echo "beslintu-portable: container, skipping initramfs, GRUB, udev and EFI steps"
+  else
+    udevadm control --reload 2>/dev/null || true
+    udevadm trigger -s scsi_disk -s block -c change 2>/dev/null || true
+    /usr/lib/beslintu/sync-efi-fallback
+    # Rebuild the initramfs and GRUB menu only when their inputs changed.
+    NEW=$(cat /usr/lib/dracut/dracut.conf.d/90-beslintu-portable.conf \
+              /etc/default/grub.d/90-beslintu-portable.cfg /usr/lib/beslintu/grub-entries | md5sum)
+    if [ "$NEW" != "$(cat $SUM 2>/dev/null)" ]; then
+      update-initramfs -u -k all
+      update-grub
+      mkdir -p "$(dirname $SUM)"; echo "$NEW" > $SUM
+    fi
+  fi
+fi
+#DEBHELPER#
+exit 0

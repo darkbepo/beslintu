@@ -39,3 +39,15 @@ Depends: ${misc:Depends}, beslintu-base (= ${binary:Version}), beslintu-apps (= 
 Description: Beslintu desktop (metapackage)
  Installs everything a normal Beslintu machine has. USB-disk installs add
  beslintu-portable on top.
+
+Package: beslintu-portable
+Architecture: all
+Depends: ${misc:Depends}, beslintu-base (= ${binary:Version})
+Description: Beslintu for USB-disk installs
+ For a Beslintu system that runs from an external disk and boots on many
+ machines: a generic initramfs with every USB/NVMe/Thunderbolt storage driver,
+ a visible boot menu with safe-graphics and Ventoy entries, the
+ removable-media EFI boot path kept current, hibernation off, USB autosuspend
+ off, and TRIM plus the 'none' I/O scheduler on known USB-NVMe bridges.
+ .
+ Internal-disk machines should not install this.

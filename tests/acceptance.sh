@@ -156,6 +156,32 @@ $HELPER >/dev/null 2>&1
 check "updater: an app the user removed stays removed" bash -c '! dpkg -s parsec 2>/dev/null | grep -q "Status: install ok installed"'
 fi
 
+if apt-cache show beslintu-portable >/dev/null 2>&1; then
+section "Portable (beslintu-portable)"
+FSTAB0=$(md5sum /etc/fstab)
+OUT=$(apt-get install -y beslintu-portable 2>&1); RC=$?
+if [ $RC -eq 0 ] && grep -q 'container, skipping' <<<"$OUT"; then pass "installs; initramfs/GRUB steps skipped in a container"
+else fail "beslintu-portable install"; tail -5 <<<"$OUT"; fi
+for f in /usr/lib/dracut/dracut.conf.d/90-beslintu-portable.conf /usr/lib/systemd/sleep.conf.d/90-beslintu-portable.conf \
+         /usr/lib/udev/rules.d/60-beslintu-usb-ssd.rules /etc/default/grub.d/90-beslintu-portable.cfg \
+         /etc/grub.d/41_beslintu_portable /etc/apt/apt.conf.d/90beslintu-efi-fallback; do
+  check "present: $f" test -s "$f"
+done
+check "generic initramfs with USB/NVMe drivers" bash -c "grep -qx 'hostonly=\"no\"' /usr/lib/dracut/dracut.conf.d/90-beslintu-portable.conf && grep -q ' uas usb_storage nvme ' /usr/lib/dracut/dracut.conf.d/90-beslintu-portable.conf"
+check "hibernation off" grep -qx 'AllowHibernation=no' /usr/lib/systemd/sleep.conf.d/90-beslintu-portable.conf
+check "TRIM and 'none' scheduler for the JMicron bridge" bash -c "grep -q '0583.*provisioning_mode}=\"unmap\"' /usr/lib/udev/rules.d/60-beslintu-usb-ssd.rules && grep -q '0583.*scheduler}=\"none\"' /usr/lib/udev/rules.d/60-beslintu-usb-ssd.rules"
+check "USB autosuspend off on the kernel command line" bash -c '. /etc/default/grub.d/90-beslintu-portable.cfg; case "$GRUB_CMDLINE_LINUX_DEFAULT" in *usbcore.autosuspend=-1*) true;; *) false;; esac'
+G=$(GRUB_DEVICE=/dev/nonexistent GRUB_DEVICE_UUID=1111-TEST /etc/grub.d/41_beslintu_portable)
+if grep -q "menuentry 'Safe graphics (nomodeset)'" <<<"$G" && grep -q 'root=UUID=1111-TEST ro .*nomodeset' <<<"$G"; then pass "GRUB safe-graphics entry uses the live root UUID"
+else fail "GRUB safe-graphics entry"; echo "$G"; fi
+if ! grep -q Ventoy <<<"$G"; then pass "no Ventoy entry without a Ventoy partition"; else fail "Ventoy entry without a Ventoy partition"; fi
+apt-get remove -y beslintu-portable >/dev/null 2>&1
+check "removed: GRUB settings and entries inactive" bash -c '[ -z "$(/etc/grub.d/41_beslintu_portable)" ] && GRUB_CMDLINE_LINUX_DEFAULT=x && . /etc/default/grub.d/90-beslintu-portable.cfg && [ "$GRUB_CMDLINE_LINUX_DEFAULT" = x ]'
+apt-get purge -y beslintu-portable >/dev/null 2>&1
+check "purged: no portable files left" bash -c '! ls /usr/lib/dracut/dracut.conf.d/90-beslintu-portable.conf /usr/lib/systemd/sleep.conf.d/90-beslintu-portable.conf /usr/lib/udev/rules.d/60-beslintu-usb-ssd.rules /etc/default/grub.d/90-beslintu-portable.cfg /etc/grub.d/41_beslintu_portable /etc/apt/apt.conf.d/90beslintu-efi-fallback /usr/lib/beslintu/grub-entries'
+check "fstab untouched" bash -c "[ \"\$(md5sum /etc/fstab)\" = '$FSTAB0' ]"
+fi
+
 if [ -z "$LIVE" ]; then
 section "Tampered repo is rejected"
 rm -rf /tmp/bad && cp -r /repo /tmp/bad

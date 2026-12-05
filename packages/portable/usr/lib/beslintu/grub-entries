@@ -1,0 +1,31 @@
+#!/bin/sh
+# Beslintu portable: extra boot menu entries, computed each time GRUB's config
+# is rebuilt, so they follow partition changes.
+#  - Safe graphics: the current kernel with nomodeset, for odd GPUs.
+#  - Ventoy: only when the boot disk also has a Ventoy partition (VTOYEFI).
+set -e
+ROOT_DEV=${GRUB_DEVICE:-$(findmnt -no SOURCE /)}
+ROOT_UUID=${GRUB_DEVICE_UUID:-$(findmnt -no UUID /)}
+[ -n "$ROOT_UUID" ] || exit 0
+if mountpoint -q /boot 2>/dev/null; then
+  BOOT_UUID=${GRUB_DEVICE_BOOT_UUID:-$(findmnt -no UUID /boot)}; KDIR=
+else
+  BOOT_UUID=$ROOT_UUID; KDIR=/boot
+fi
+cat <<GRUBEOF
+menuentry 'Safe graphics (nomodeset)' --class ubuntu {
+    search --no-floppy --fs-uuid --set=root $BOOT_UUID
+    linux $KDIR/vmlinuz root=UUID=$ROOT_UUID ro ${GRUB_CMDLINE_LINUX:-} nomodeset usbcore.autosuspend=-1
+    initrd $KDIR/initrd.img
+}
+GRUBEOF
+DISK=$(lsblk -no PKNAME "$ROOT_DEV" 2>/dev/null | head -1)
+VTOY=$([ -n "$DISK" ] && lsblk -nro UUID,LABEL "/dev/$DISK" 2>/dev/null | awk '$2=="VTOYEFI"{print $1; exit}')
+if [ -n "$VTOY" ]; then
+cat <<GRUBEOF
+menuentry 'Ventoy (ISO menu)' --class efi {
+    search --no-floppy --fs-uuid --set=root $VTOY
+    chainloader /EFI/BOOT/BOOTX64.EFI
+}
+GRUBEOF
+fi

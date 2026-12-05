@@ -1,0 +1,3 @@
+// Beslintu portable: refresh the removable-media EFI boot path after shim or
+// GRUB updates.
+DPkg::Post-Invoke { "if [ -x /usr/lib/beslintu/sync-efi-fallback ]; then /usr/lib/beslintu/sync-efi-fallback; fi"; };
