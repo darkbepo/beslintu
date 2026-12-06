@@ -1,0 +1,34 @@
+# 05: Straight, quiet boot
+
+Status: in-progress
+Blocked by: None
+Claimed by: Claude Code · manly-nvme · 2026-12-07 00:02
+Milestone: M3
+Goals: G3, G2
+
+Spec: `docs/specs/004-branding.md`
+
+## What to build
+Asked by the owner on 2026-12-07: no boot menu to wait through and no text
+on screen during boot or shutdown, only the splash.
+
+- **Dev disk (beslintu-portable):** the boot menu is hidden; GRUB waits one
+  second with nothing shown, and Esc in that second opens the menu (safe
+  graphics, Ventoy). After a failed boot Ubuntu's recordfail still shows the
+  menu by itself.
+- **Every machine (beslintu-base):** kernel options that hide the text Plymouth
+  doesn't cover: `loglevel=3` (kernel warnings before the splash),
+  `rd.udev.log_level=3`, `systemd.show_status=auto` and
+  `rd.systemd.show_status=auto` (status lines only on errors or delays),
+  `vt.global_cursor_default=0` (no blinking cursor). Errors still go to the
+  journal; Esc during the splash still shows the text.
+- GRUB's menu is rebuilt once when these settings change.
+
+## Acceptance criteria
+- [ ] Portable: menu hidden, 1 s, Esc opens it; recordfail still shows it
+- [ ] Base: quiet kernel options on every machine, after Ubuntu's own and the user's
+- [ ] update-grub runs when the settings change, not on every update; never in a container
+- [ ] Container test checks the options and that purge removes them
+- [ ] Dev disk reboot: straight into the splash, no menu, no text; Esc still opens the menu
+
+## Comments
