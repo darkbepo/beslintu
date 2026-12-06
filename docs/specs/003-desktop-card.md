@@ -1,6 +1,6 @@
 # 003: Desktop status card
 
-Status: ready-for-agent
+Status: in-progress
 Blocked by: None
 Milestone: M3
 Goals: G3, G2

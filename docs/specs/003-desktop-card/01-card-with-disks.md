@@ -1,7 +1,8 @@
 # 01: Status card with disk space
 
-Status: ready-for-agent
+Status: in-progress
 Blocked by: None
+Claimed by: Claude Code · manly-nvme · 2026-12-06 21:54
 Milestone: M3
 Goals: G3, G2
 
