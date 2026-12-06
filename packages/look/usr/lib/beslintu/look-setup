@@ -1,15 +1,32 @@
 #!/bin/sh
-# look-setup: runs at login (autostart), once per user. The Beslintu look comes
-# as defaults (91_beslintu-look.gschema.override), which reach every setting a
-# user never changed. The dock list was changed by Ubuntu's first login and by
-# user-setup, so here Ubuntu's stock dock apps are taken out of it and BESTV is
-# added. Apps the user pinned themselves stay.
-DONE=${XDG_STATE_HOME:-$HOME/.local/state}/beslintu/look-setup-1
-[ -e "$DONE" ] && exit 0
-STOCK="ubuntu-desktop-bootstrap_ubuntu-desktop-bootstrap.desktop firefox_firefox.desktop firefox.desktop thunderbird_thunderbird.desktop org.gnome.Evolution.desktop org.gnome.Rhythmbox3.desktop libreoffice-writer.desktop snap-store_snap-store.desktop org.gnome.Yelp.desktop"
-if fav=$(gsettings get org.gnome.shell favorite-apps 2>/dev/null); then
-  for a in $STOCK; do fav=$(printf '%s' "$fav" | sed -E "s/'$a'(, )?//g; s/, \]/]/"); done
-  case "$fav" in *"'bestv.desktop'"*) ;; "[]"|"@as []") fav="['bestv.desktop']" ;; *) fav=$(printf '%s' "$fav" | sed "s/]\$/, 'bestv.desktop']/") ;; esac
-  gsettings set org.gnome.shell favorite-apps "$fav" || exit 0
+# look-setup: runs at login (autostart). The Beslintu look comes as defaults
+# (91_beslintu-look.gschema.override), which reach every setting a user never
+# changed. Lists a user (or Ubuntu's first login) did change are fixed up here,
+# each step once per user, so a user's later changes stick.
+STATE=${XDG_STATE_HOME:-$HOME/.local/state}/beslintu
+mkdir -p "$STATE" || exit 0
+
+# 1: the dock. Ubuntu's stock dock apps out, BESTV in; the user's own pins stay.
+if [ ! -e "$STATE/look-setup-1" ]; then
+  STOCK="ubuntu-desktop-bootstrap_ubuntu-desktop-bootstrap.desktop firefox_firefox.desktop firefox.desktop thunderbird_thunderbird.desktop org.gnome.Evolution.desktop org.gnome.Rhythmbox3.desktop libreoffice-writer.desktop snap-store_snap-store.desktop org.gnome.Yelp.desktop"
+  if fav=$(gsettings get org.gnome.shell favorite-apps 2>/dev/null); then
+    for a in $STOCK; do fav=$(printf '%s' "$fav" | sed -E "s/'$a'(, )?//g; s/, \]/]/"); done
+    case "$fav" in *"'bestv.desktop'"*) ;; "[]"|"@as []") fav="['bestv.desktop']" ;; *) fav=$(printf '%s' "$fav" | sed "s/]\$/, 'bestv.desktop']/") ;; esac
+    gsettings set org.gnome.shell favorite-apps "$fav" && : > "$STATE/look-setup-1"
+  fi
 fi
-mkdir -p "$(dirname "$DONE")" && : > "$DONE"
+
+# 2: the status card on, also for users who changed their extension list.
+# Once only, so turning it off in Extensions sticks.
+if [ ! -e "$STATE/look-setup-2" ]; then
+  CARD=status-card@beslintu.github.io
+  if ext=$(gsettings get org.gnome.shell enabled-extensions 2>/dev/null); then
+    case "$ext" in
+      *"'$CARD'"*) ok=1 ;;
+      "[]"|"@as []") gsettings set org.gnome.shell enabled-extensions "['$CARD']" && ok=1 ;;
+      *) gsettings set org.gnome.shell enabled-extensions "$(printf '%s' "$ext" | sed "s/]\$/, '$CARD']/")" && ok=1 ;;
+    esac
+    [ -n "${ok:-}" ] && : > "$STATE/look-setup-2"
+  fi
+fi
+exit 0

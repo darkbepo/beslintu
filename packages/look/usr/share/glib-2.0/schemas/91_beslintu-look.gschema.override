@@ -3,7 +3,7 @@
 # Panel at the bottom (Dash to Panel) instead of Ubuntu's dock.
 
 [org.gnome.shell]
-enabled-extensions = [ 'dash-to-panel@jderose9.github.com' ]
+enabled-extensions = [ 'dash-to-panel@jderose9.github.com', 'status-card@beslintu.github.io' ]
 disabled-extensions = [ 'ubuntu-dock@ubuntu.com' ]
 favorite-apps = [ 'brave-browser.desktop', 'org.gnome.Nautilus.desktop', 'bestv.desktop' ]
 

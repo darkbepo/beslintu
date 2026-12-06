@@ -199,16 +199,34 @@ check "default theme: dark, red accent, Yaru-red-dark" bash -c '[ "$(GSETTINGS_S
 check "default wallpaper is Beslintu's" grep -qx "'file:///usr/share/backgrounds/beslintu/beslintu-eclipse.jpg'" <<<"$(gs org.gnome.desktop.background picture-uri)"
 check "default lock screen is Beslintu's" grep -qx "'file:///usr/share/backgrounds/beslintu/beslintu-eclipse-lock.jpg'" <<<"$(gs org.gnome.desktop.screensaver picture-uri)"
 check "panel: black, 55% opaque" bash -c '[ "$(GSETTINGS_SCHEMA_DIR=/tmp/schemas GSETTINGS_BACKEND=memory gsettings get org.gnome.shell.extensions.dash-to-panel trans-bg-color)" = "'"'#000000'"'" ]'
-check "Dash to Panel on and Ubuntu's dock off by default" bash -c "grep -qx \"enabled-extensions = \[ 'dash-to-panel@jderose9.github.com' \]\" $LOOK_OVR && grep -qx \"disabled-extensions = \[ 'ubuntu-dock@ubuntu.com' \]\" $LOOK_OVR"
+check "Dash to Panel on and Ubuntu's dock off by default" bash -c "grep -q \"enabled-extensions = \[ 'dash-to-panel@jderose9.github.com'\" $LOOK_OVR && grep -qx \"disabled-extensions = \[ 'ubuntu-dock@ubuntu.com' \]\" $LOOK_OVR"
 check "the :ubuntu session gets the same theme and wallpaper" bash -c "grep -A2 -x '\[org.gnome.desktop.interface:ubuntu\]' $LOOK_OVR | grep -q Yaru-red-dark && grep -A1 -x '\[org.gnome.desktop.background:ubuntu\]' $LOOK_OVR | grep -q beslintu-eclipse"
-# Login script: Ubuntu's stock dock apps out, the user's own pins kept, BESTV added.
+# Login script, with a gsettings stub that keeps one file per key.
+rm -rf /tmp/u /tmp/ks; mkdir -p /tmp/u /tmp/ks
+printf '#!/bin/sh\ncase $1 in get) cat /tmp/ks/$3;; set) printf %%s "$4" > /tmp/ks/$3;; esac\n' > /tmp/ks/gsettings; chmod +x /tmp/ks/gsettings
+look(){ HOME=/tmp/u PATH=/tmp/ks:$PATH /usr/lib/beslintu/look-setup; }
+printf "%s" "['ubuntu-desktop-bootstrap_ubuntu-desktop-bootstrap.desktop', 'brave-browser.desktop', 'thunderbird_thunderbird.desktop', 'org.gnome.Nautilus.desktop', 'my-own.desktop', 'org.gnome.Yelp.desktop']" > /tmp/ks/favorite-apps
+printf "%s" "['dash-to-panel@jderose9.github.com', 'my-ext@example.org']" > /tmp/ks/enabled-extensions
+look
+check "look login script: stock apps out, own pins kept, BESTV added" grep -qx "\['brave-browser.desktop', 'org.gnome.Nautilus.desktop', 'my-own.desktop', 'bestv.desktop'\]" /tmp/ks/favorite-apps
+check "look login script: status card added to the user's extensions" grep -qx "\['dash-to-panel@jderose9.github.com', 'my-ext@example.org', 'status-card@beslintu.github.io'\]" /tmp/ks/enabled-extensions
+printf "%s" "['org.gnome.Yelp.desktop']" > /tmp/ks/favorite-apps
+printf "%s" "['dash-to-panel@jderose9.github.com']" > /tmp/ks/enabled-extensions
+look
+check "look login script: runs only once per user (a card turned off stays off)" bash -c "grep -qx \"\['org.gnome.Yelp.desktop'\]\" /tmp/ks/favorite-apps && grep -qx \"\['dash-to-panel@jderose9.github.com'\]\" /tmp/ks/enabled-extensions"
 rm -rf /tmp/u; mkdir -p /tmp/u
-printf "%s" "['ubuntu-desktop-bootstrap_ubuntu-desktop-bootstrap.desktop', 'brave-browser.desktop', 'thunderbird_thunderbird.desktop', 'org.gnome.Nautilus.desktop', 'my-own.desktop', 'org.gnome.Yelp.desktop']" > /tmp/stub/fav
-HOME=/tmp/u PATH=/tmp/stub:$PATH /usr/lib/beslintu/look-setup
-check "look login script: stock apps out, own pins kept, BESTV added" grep -qx "\['brave-browser.desktop', 'org.gnome.Nautilus.desktop', 'my-own.desktop', 'bestv.desktop'\]" /tmp/stub/fav
-printf "%s" "['org.gnome.Yelp.desktop']" > /tmp/stub/fav
-HOME=/tmp/u PATH=/tmp/stub:$PATH /usr/lib/beslintu/look-setup
-check "look login script: runs only once per user" grep -qx "\['org.gnome.Yelp.desktop'\]" /tmp/stub/fav
+printf "%s" "['status-card@beslintu.github.io', 'x@y']" > /tmp/ks/enabled-extensions; printf "%s" "@as []" > /tmp/ks/favorite-apps
+look
+check "look login script: a list that has the card is left alone; empty dock gets BESTV" bash -c "grep -qx \"\['status-card@beslintu.github.io', 'x@y'\]\" /tmp/ks/enabled-extensions && grep -qx \"\['bestv.desktop'\]\" /tmp/ks/favorite-apps"
+# The status card: our own extension, on by default; its logic tested with gjs.
+CARD=/usr/share/gnome-shell/extensions/status-card@beslintu.github.io
+check "status card installed system-wide" bash -c "test -s $CARD/extension.js && test -s $CARD/card.js && test -s $CARD/stylesheet.css"
+check "status card supports GNOME Shell 50" python3 -c "import json,sys; m=json.load(open('$CARD/metadata.json')); sys.exit(not (m['uuid']=='status-card@beslintu.github.io' and '50' in m['shell-version']))"
+check "status card on by default" bash -c "grep -qx \"enabled-extensions = \[ 'dash-to-panel@jderose9.github.com', 'status-card@beslintu.github.io' \]\" $LOOK_OVR"
+apt-get install -y -qq gjs >/dev/null 2>&1
+OUT=$(gjs -m /tests/status-card.js $CARD 2>&1); RC=$?
+if [ $RC -eq 0 ]; then pass "status card logic: $(grep -c '^PASS' <<<"$OUT") gjs tests"
+else fail "status card logic"; grep -A2 '^FAIL' <<<"$OUT"; tail -3 <<<"$OUT"; fi
 check "look login script starts at login" grep -qx 'Exec=/usr/lib/beslintu/look-setup' /etc/xdg/autostart/beslintu-look-setup.desktop
 fi
 
@@ -262,7 +280,7 @@ check "all Beslintu packages gone" bash -c '! dpkg -l "beslintu-*" 2>/dev/null |
 LEFT=$(find /etc -iname '*beslintu*' 2>/dev/null)
 if [ -z "$LEFT" ]; then pass "no Beslintu files left in /etc"; else fail "left in /etc: $LEFT"; fi
 check "system settings files gone" bash -c "! ls $APT_CONF $UU_CONF $ZRAM_CONF $SYSCTL_CONF $JOURNAL_CONF"
-check "look files gone" bash -c '! ls /usr/share/gnome-shell/extensions/dash-to-panel@jderose9.github.com /usr/share/backgrounds/beslintu /usr/share/glib-2.0/schemas/91_beslintu-look.gschema.override'
+check "look files gone" bash -c '! ls /usr/share/gnome-shell/extensions/dash-to-panel@jderose9.github.com /usr/share/gnome-shell/extensions/status-card@beslintu.github.io /usr/share/backgrounds/beslintu /usr/share/glib-2.0/schemas/91_beslintu-look.gschema.override'
 
 check "apt still works after purge" apt-get update -qq
 

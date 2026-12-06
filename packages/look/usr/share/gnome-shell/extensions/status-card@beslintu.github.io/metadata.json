@@ -1,0 +1,7 @@
+{
+  "uuid": "status-card@beslintu.github.io",
+  "name": "Beslintu status card",
+  "description": "Free disk space and temperatures on the desktop, top left. Turns amber or red when a disk is nearly full or a part runs hot.",
+  "shell-version": ["50"],
+  "url": "https://github.com/darkbepo/beslintu"
+}

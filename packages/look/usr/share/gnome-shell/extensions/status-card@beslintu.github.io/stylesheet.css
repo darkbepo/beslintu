@@ -1,0 +1,27 @@
+.beslintu-status-card {
+  background-color: rgba(0, 0, 0, 0.55);
+  border-radius: 12px;
+  padding: 10px 14px;
+  spacing: 8px;
+  width: 260px;
+  color: #ffffff;
+  font-size: 10pt;
+}
+.beslintu-status-card .bsc-row { spacing: 3px; }
+.beslintu-status-card .bsc-head { spacing: 8px; }
+.beslintu-status-card .bsc-name { font-weight: bold; }
+.beslintu-status-card .bsc-value { color: rgba(255, 255, 255, 0.85); }
+.beslintu-status-card .bsc-bar {
+  height: 6px;
+  border-radius: 3px;
+  background-color: rgba(255, 255, 255, 0.18);
+}
+.beslintu-status-card .bsc-fill {
+  height: 6px;
+  border-radius: 3px;
+  background-color: rgba(255, 255, 255, 0.85);
+}
+.beslintu-status-card .amber .bsc-value { color: #f5a623; }
+.beslintu-status-card .amber .bsc-fill { background-color: #f5a623; }
+.beslintu-status-card .red .bsc-value { color: #ff5c57; }
+.beslintu-status-card .red .bsc-fill { background-color: #e01b24; }
