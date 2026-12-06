@@ -1,0 +1,11 @@
+#!/bin/sh
+set -e
+# The drop-in is gone: rebuild the login screen's settings without it.
+if [ "$1" = remove ] || [ "$1" = purge ]; then
+  if [ -x /usr/share/gdm/generate-config ] && getent passwd gdm >/dev/null && \
+     ! systemd-detect-virt --container --quiet 2>/dev/null; then
+    /usr/share/gdm/generate-config >/dev/null 2>&1 || true
+  fi
+fi
+#DEBHELPER#
+exit 0

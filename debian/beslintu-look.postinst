@@ -1,0 +1,11 @@
+#!/bin/sh
+set -e
+# Rebuild the login screen's settings now, so the next login screen shows the
+# Beslintu look without waiting for a reboot. GDM also does this at start.
+if [ "$1" = configure ] && [ -x /usr/share/gdm/generate-config ] && \
+   getent passwd gdm >/dev/null && \
+   ! systemd-detect-virt --container --quiet 2>/dev/null; then
+  /usr/share/gdm/generate-config >/dev/null 2>&1 || true
+fi
+#DEBHELPER#
+exit 0

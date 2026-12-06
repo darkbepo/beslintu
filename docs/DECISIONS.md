@@ -99,3 +99,9 @@ own small extension in beslintu-look, reading only /proc and /sys, adds no
 dependency and at worst gets disabled by a GNOME update; on by default, once
 per user, so turning it off sticks. Disk temperature was dropped to keep it to
 disks plus one CPU/GPU line.
+
+## 0017: Login screen through Ubuntu's background keys, not a rebuilt theme
+Spec 004 allowed rebuilding Yaru's greeter theme if nothing else worked. A
+headless greeter test showed Ubuntu's shell honours `com.ubuntu.login-screen`
+`background-picture-uri` with stock Yaru, so a GDM dconf drop-in is enough: no
+copied theme to go stale on Yaru updates and no compiler dependency.

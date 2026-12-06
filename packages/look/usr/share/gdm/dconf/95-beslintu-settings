@@ -1,0 +1,17 @@
+# Beslintu login screen (beslintu-look). GDM compiles this folder into the
+# greeter's settings each time it starts (and when beslintu-look installs).
+# A machine's own /etc/gdm3/greeter.dconf-defaults is read before this file.
+
+[org/gnome/login-screen]
+logo='/usr/share/pixmaps/beslintu-logo-text-dark.png'
+
+# Ubuntu's own login-screen background keys (shown behind the user list).
+[com/ubuntu/login-screen]
+background-picture-uri='file:///usr/share/backgrounds/beslintu/beslintu-eclipse-lock.jpg'
+background-color='#000000'
+background-size='cover'
+background-repeat='no-repeat'
+
+[org/gnome/desktop/interface]
+accent-color='red'
+color-scheme='prefer-dark'

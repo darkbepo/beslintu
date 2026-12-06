@@ -38,6 +38,12 @@ receives them as ordinary system updates.
   extension only reads `/proc` and `/sys` asynchronously and draws. It is on
   by default and added once per user by the login script, so turning it off
   sticks.
+  The login screen gets the Beslintu look from a GDM settings drop-in
+  (`/usr/share/gdm/dconf/95-beslintu-settings`, spec 004): the eclipse
+  lock image as background through Ubuntu's own `com.ubuntu.login-screen`
+  keys, the Beslintu logo below the user list, dark style, red accent. GDM
+  compiles that folder at every start; the package also rebuilds it on
+  install and removal, so the next login screen changes without a reboot.
 - `beslintu-portable` (USB-disk installs only): generic initramfs, removable
   boot path, hibernation off, TRIM, USB autosuspend off.
 - `beslintu-desktop`: metapackage for a normal machine (base + apps).

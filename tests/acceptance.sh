@@ -247,6 +247,23 @@ OUT=$(gjs -m /tests/status-card.js $CARD 2>&1); RC=$?
 if [ $RC -eq 0 ]; then pass "status card logic: $(grep -c '^PASS' <<<"$OUT") gjs tests"
 else fail "status card logic"; grep -A2 '^FAIL' <<<"$OUT"; tail -3 <<<"$OUT"; fi
 check "look login script starts at login" grep -qx 'Exec=/usr/lib/beslintu/look-setup' /etc/xdg/autostart/beslintu-look-setup.desktop
+# Login screen: GDM settings drop-in (logo, eclipse background, dark, red).
+GDMD=/usr/share/gdm/dconf/95-beslintu-settings
+check "login screen settings installed" test -s $GDMD
+apt-get install -y -qq dconf-cli >/dev/null 2>&1
+gdm_settings_ok(){
+  rm -rf /tmp/gdmdb; mkdir -p /tmp/gdmdb/src; cp "$GDMD" /tmp/gdmdb/src/
+  printf 'file-db:/tmp/gdmdb/db\n' > /tmp/gdmdb/profile
+  dconf compile /tmp/gdmdb/db /tmp/gdmdb/src || return 1
+  r(){ DCONF_PROFILE=/tmp/gdmdb/profile dconf read "$1"; }
+  [ "$(r /org/gnome/login-screen/logo)" = "'/usr/share/pixmaps/beslintu-logo-text-dark.png'" ] &&
+  [ "$(r /com/ubuntu/login-screen/background-picture-uri)" = "'file:///usr/share/backgrounds/beslintu/beslintu-eclipse-lock.jpg'" ] &&
+  [ "$(r /com/ubuntu/login-screen/background-size)" = "'cover'" ] &&
+  [ "$(r /org/gnome/desktop/interface/accent-color)" = "'red'" ] &&
+  [ "$(r /org/gnome/desktop/interface/color-scheme)" = "'prefer-dark'" ]
+}
+check "login screen settings compile and read back" gdm_settings_ok
+check "login screen logo and background files exist" bash -c 'test -s /usr/share/pixmaps/beslintu-logo-text-dark.png && test -s /usr/share/backgrounds/beslintu/beslintu-eclipse-lock.jpg'
 fi
 
 if apt-cache show beslintu-portable >/dev/null 2>&1; then
@@ -299,7 +316,7 @@ check "all Beslintu packages gone" bash -c '! dpkg -l "beslintu-*" 2>/dev/null |
 LEFT=$(find /etc -iname '*beslintu*' 2>/dev/null)
 if [ -z "$LEFT" ]; then pass "no Beslintu files left in /etc"; else fail "left in /etc: $LEFT"; fi
 check "system settings files gone" bash -c "! ls $APT_CONF $UU_CONF $ZRAM_CONF $SYSCTL_CONF $JOURNAL_CONF"
-check "look files gone" bash -c '! ls /usr/share/gnome-shell/extensions/dash-to-panel@jderose9.github.com /usr/share/gnome-shell/extensions/status-card@beslintu.github.io /usr/share/backgrounds/beslintu /usr/share/glib-2.0/schemas/91_beslintu-look.gschema.override'
+check "look files gone" bash -c '! ls /usr/share/gnome-shell/extensions/dash-to-panel@jderose9.github.com /usr/share/gnome-shell/extensions/status-card@beslintu.github.io /usr/share/backgrounds/beslintu /usr/share/glib-2.0/schemas/91_beslintu-look.gschema.override /usr/share/gdm/dconf/95-beslintu-settings'
 
 check "Ubuntu's name files back, unchanged" bash -c '[ "$(dpkg --verify base-files 2>&1)" = "$1" ] && ! ls /usr/lib/os-release.ubuntu /etc/issue.ubuntu /etc/issue.net.ubuntu /etc/lsb-release.ubuntu 2>/dev/null && [ "$(. /etc/os-release && echo "$NAME")" = Ubuntu ] && [ -z "$(dpkg-divert --list | grep beslintu)" ]' _ "$BF_VERIFY0"
 check "apt still works after purge" apt-get update -qq
