@@ -20,8 +20,8 @@ for name, (channel, extra) in EXPECT.items():
         check(False, f"{name}: parses as YAML ({e})"); continue
     check(text.startswith("#cloud-config\n") and re.search(r"^autoinstall:", text, re.M) is not None,
           f"{name}: cloud-config with a top-level autoinstall key (what Ventoy expects)")
-    check(sorted(a.get("interactive-sections", [])) == ["identity", "keyboard", "locale", "storage"],
-          f"{name}: asks for language, keyboard, disk and user only")
+    check(sorted(a.get("interactive-sections", [])) == ["identity", "keyboard", "locale", "network", "storage"],
+          f"{name}: asks for language, keyboard, network, disk and user only")
     check("identity" not in a and "storage" not in a, f"{name}: no preset user or disk layout")
     check(a.get("drivers") == {"install": True} and a.get("timezone") == "geoip",
           f"{name}: third-party drivers on, timezone from location")

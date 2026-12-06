@@ -24,7 +24,7 @@ Package files live in `packages/<name>/` laid out as on the target system;
 From the enclosure: boot it, pick `ubuntu-26.04.1-desktop-amd64.iso` in the
 Ventoy menu, then `beslintu-family-machine.yaml` (clients, stable) or
 `beslintu-dev-disk.yaml` (a new dev disk, testing). The installer asks for
-language, keyboard, disk and user; the rest, Beslintu included, is automatic.
+language, keyboard, network (Wi-Fi), disk and user; the rest, Beslintu included, is automatic.
 Without internet during the install, the machine becomes Beslintu at a later
 boot. Details in `ventoy/README.md`; after changing those files run
 `scripts/ventoy-setup` with the enclosure plugged in.

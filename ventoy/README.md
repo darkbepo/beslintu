@@ -12,7 +12,7 @@ Booting `ubuntu-26.04.x-desktop-amd64.iso` from Ventoy offers:
 | `beslintu-family-machine.yaml` | Beslintu, stable channel (clients) |
 | `beslintu-dev-disk.yaml` | Beslintu, testing channel, plus `beslintu-portable` |
 
-The Beslintu choices ask for language, keyboard, the target disk and the user
+The Beslintu choices ask for language, keyboard, network (Wi-Fi), the target disk and the user
 account, then do the rest: timezone from location, third-party drivers and
 codecs, and at the end the published `bootstrap.sh` inside the new system. If
 that fails (no internet), `beslintu-firstboot.service` retries at every boot
