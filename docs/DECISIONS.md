@@ -86,3 +86,9 @@ package in beslintu-desktop ships it as system defaults, so every machine gets
 it as an update and users can still change it. BESTV stays out of the public
 repo because its package carries the stream access token; it is copied to the
 Ventoy partition's APPS folder for installing by hand.
+
+## 0015: Placeholder site at beslintu.polisi.dk
+Beslintu gets a public face before it has an installer. A static page in
+`site/` (Beslintu look, downloads marked "coming soon" until M4) is served by
+the Caddy already running on the Mac mini, deployed with `scripts/site-deploy`;
+the apt repo stays on GitHub Pages, so the site going down never affects updates.
