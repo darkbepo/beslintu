@@ -18,7 +18,7 @@ removing beslintu-look brings Ubuntu's splash back.
 - [x] Theme files in beslintu-look; default via update-alternatives above Ubuntu's
 - [x] Initramfs rebuilt once in postinst (initramfs-tools or dracut; skipped in containers) and again on removal
 - [ ] Password prompt styled; a theme failure falls back to text
-- [ ] Container test: theme files, alternative, removal restores the previous default
+- [x] Container test: theme files, alternative, removal restores the previous default
 
 ## Comments
 - 2026-12-06 (Claude Code): Built on Plymouth `two-step` instead of a script

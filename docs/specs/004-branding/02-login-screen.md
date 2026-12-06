@@ -1,8 +1,7 @@
 # 02: Login screen
 
-Status: in-progress
+Status: done
 Blocked by: None
-Claimed by: Claude Code · manly-nvme · 2026-12-06 23:38
 Milestone: M3
 Goals: G3, G2
 
@@ -18,8 +17,8 @@ background, then build it so Yaru updates never leave it stale.
 - [x] Mechanism proven in a VM or headless greeter (noted in Comments)
 - [x] GDM dconf drop-in: logo, accent, dark style
 - [x] Greeter background is the eclipse image; survives a Yaru update
-- [ ] Removing beslintu-look restores Ubuntu's login screen
-- [ ] Container test checks the drop-in and background setup
+- [x] Removing beslintu-look restores Ubuntu's login screen
+- [x] Container test checks the drop-in and background setup
 
 ## Comments
 - 2026-12-06 (Claude Code): Proven in a headless greeter: GNOME Shell 50.1 in
@@ -35,3 +34,6 @@ background, then build it so Yaru updates never leave it stale.
   start (`generate-config` in gdm.service); postinst/postrm run it too.
   Not seen yet: the real user list on top of it (no GDM behind the test
   shell); ticket 04's VM check covers that.
+- 2026-12-06 (Claude Code): Release test of 2026.12.06.12 passed (drop-in
+  compiles and reads back; purge removes it). The real greeter with its user
+  list is checked in ticket 04.
