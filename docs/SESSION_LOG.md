@@ -2,6 +2,13 @@
 
 Newest at the top.
 
+## 2026-12-06: Desktop status card, M1 done, beslintu.polisi.dk
+- By: Claude Code · manly-nvme
+- Done: beslintu-look (dark red theme, Dash to Panel, wallpaper) shipped, plus the new status card: free disk space and CPU/GPU temperature on the desktop, top left (spec 003 done). 2026.12.06.7 is on testing and stable. M1 is done: the dev disk now also runs on the laptop. The desktop PC was installed from beslintu-main as the first client. Placeholder site live at https://beslintu.polisi.dk (Mac mini, Caddy; DNS CNAME at dns.services).
+- Next: By 2026-12-07 23:10, check that the desktop PC runs 2026.12.06.7 and shows the card with no clicks, then mark M2 done (spec 002 ticket 04). Then M3: branding (os-release, GRUB, Plymouth, GDM, Settings › About).
+- Blockers: None.
+- Spec status: 001 done; 002 in-progress (ticket 04: 24-hour test running); 003 done.
+
 ## 2026-12-06: Automatic updates and Ventoy install menu (spec 002 tickets 01-03)
 - By: Claude Code · manly-nvme
 - Done: beslintu-base turns on daily automatic updates (Beslintu, Ubuntu updates, Brave, AnyDesk; no automatic restart). The enclosure's Ventoy menu offers family-machine and dev-disk answer files next to plain Ubuntu, and the family entry passed VM installs both online and offline. The bootstrap now refreshes Ubuntu's lists first. 2026.12.06.3 is on testing and stable; the dev disk updates itself.

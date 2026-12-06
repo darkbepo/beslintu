@@ -1,6 +1,6 @@
 # 003: Desktop status card
 
-Status: in-progress
+Status: done
 Blocked by: None
 Milestone: M3
 Goals: G3, G2

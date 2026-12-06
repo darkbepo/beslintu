@@ -13,7 +13,8 @@ updates. See `docs/DESIGN.md` and `docs/MILESTONES.md`.
 - `beslintu-apps`: Brave and AnyDesk from their repos, Discord and Parsec kept
   current by a daily helper, Firefox removed, Brave as default browser.
 - `beslintu-look`: the desktop look: panel at the bottom (Dash to Panel), dark
-  red theme, eclipse wallpaper and lock screen, as defaults users can change.
+  red theme, eclipse wallpaper and lock screen, and the status card (free disk
+  space, CPU and GPU temperature on the desktop), as defaults users can change.
 - `beslintu-desktop`: base + apps + look. What a normal machine installs.
 - `beslintu-portable`: only for a system running from a USB disk (the dev
   disk): generic initramfs, boot menu with safe-graphics and Ventoy entries,
@@ -38,6 +39,11 @@ wget -qO- https://darkbepo.github.io/beslintu/bootstrap.sh | sudo sh
 ```
 
 Stable channel by default; add `-s -- --channel testing` after `sh` for testing.
+
+## Website
+`site/` is the public page at https://beslintu.polisi.dk (a placeholder until
+the installer ISO exists). It is served by Caddy on the Mac mini; publish
+changes with `scripts/site-deploy` (asks for the Mac mini's sudo password).
 For a USB-disk install also run `sudo apt install beslintu-portable`. NVIDIA is
 per machine: `sudo ubuntu-drivers install`.
 

@@ -31,6 +31,13 @@ receives them as ordinary system updates.
   a once-per-user login script fixes the dock list, which Ubuntu's first
   login has already changed. Private apps (BESTV, which carries an access
   token) never go into the public repo.
+  It also ships Beslintu's own GNOME Shell extension, the status card
+  (`status-card@beslintu.github.io`, spec 003): free space per disk and CPU
+  and GPU temperature on the desktop, top left, amber/red near the limits. Its
+  decisions live in a pure `card.js` tested with gjs in the release test; the
+  extension only reads `/proc` and `/sys` asynchronously and draws. It is on
+  by default and added once per user by the login script, so turning it off
+  sticks.
 - `beslintu-portable` (USB-disk installs only): generic initramfs, removable
   boot path, hibernation off, TRIM, USB autosuspend off.
 - `beslintu-desktop`: metapackage for a normal machine (base + apps).
