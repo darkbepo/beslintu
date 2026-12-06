@@ -1,7 +1,8 @@
 # 03: ventoy-setup and the virtual-machine install
 
-Status: ready-for-agent
-Blocked by: 01, 02
+Status: in-progress
+Blocked by: None
+Claimed by: Claude Code · manly-nvme · 2026-12-06 17:49
 Milestone: M2
 Goals: G2, G4
 
