@@ -21,7 +21,15 @@ Package files live in `packages/<name>/` laid out as on the target system;
 `debian/` says which files go where.
 
 ## A new machine
-Install Ubuntu 26.04, then:
+From the enclosure: boot it, pick `ubuntu-26.04.1-desktop-amd64.iso` in the
+Ventoy menu, then `beslintu-family-machine.yaml` (clients, stable) or
+`beslintu-dev-disk.yaml` (a new dev disk, testing). The installer asks for
+language, keyboard, disk and user; the rest, Beslintu included, is automatic.
+Without internet during the install, the machine becomes Beslintu at a later
+boot. Details in `ventoy/README.md`; after changing those files run
+`scripts/ventoy-setup` with the enclosure plugged in.
+
+By hand: install Ubuntu 26.04, then:
 
 ```
 wget -qO- https://darkbepo.github.io/beslintu/bootstrap.sh | sudo sh
@@ -35,7 +43,7 @@ per machine: `sudo ubuntu-drivers install`.
 1. Edit files under `packages/` (and `debian/` for new files or packages),
    with a check in `tests/acceptance.sh`. Commit.
 2. `scripts/release`: build, container test, publish to testing. The dev disk
-   (on testing) gets it through Software Updater.
+   (on testing) installs it by itself within a day (or now: Software Updater).
 3. Once it has proved itself: `scripts/promote` to send it to every machine on
    stable.
 

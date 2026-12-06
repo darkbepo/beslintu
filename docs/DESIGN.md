@@ -45,3 +45,13 @@ receives them as ordinary system updates.
 - Only visible branding is renamed; package names, Ubuntu servers and tools
   stay Ubuntu's. `/etc/os-release` keeps `ID_LIKE` pointing at Ubuntu.
 - No secrets (Ubuntu Pro tokens etc.) in any package.
+
+## Installing a machine
+- The enclosure's Ventoy partition holds the stock Ubuntu 26.04 desktop ISO
+  plus two answer files (`ventoy/script/`), offered by Ventoy's auto-install
+  menu next to the plain installer. They keep locale, keyboard, storage and
+  identity interactive and set the rest; their late command writes a
+  self-removing `beslintu-firstboot.service` and runs it in the new system,
+  which runs the published `bootstrap.sh` (one install path for every route).
+- `scripts/ventoy-setup` copies the answer files and merges an auto-install
+  entry per Ubuntu 26.04 ISO into `ventoy/ventoy.json`, keeping other settings.

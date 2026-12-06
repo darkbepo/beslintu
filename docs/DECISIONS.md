@@ -64,3 +64,11 @@ Promoted changes and Ubuntu fixes must reach machines nobody maintains by hand
 Ubuntu `-updates`, Brave and AnyDesk on top of Ubuntu's defaults, daily, without
 automatic reboots; Ubuntu's own tool and timers avoid a custom updater, and
 removals stay manual because unattended-upgrades never removes packages.
+
+## 0012: New machines install from Ventoy answer files
+Setting up a client meant installing Ubuntu and then typing the bootstrap
+command. Ventoy's auto-install plugin feeds the stock 26.04 desktop installer an
+autoinstall file (as cloud-init NoCloud data) that keeps the personal questions
+interactive and finishes with the published bootstrap via a self-removing
+first-boot service, so no custom ISO is needed before M4 and offline installs
+still end up as Beslintu.
