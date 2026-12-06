@@ -1,6 +1,6 @@
 # 002: Second machine
 
-Status: ready-for-agent
+Status: in-progress
 Blocked by: None
 Milestone: M2
 Goals: G1, G2, G4

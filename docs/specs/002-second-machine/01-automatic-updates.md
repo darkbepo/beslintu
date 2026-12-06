@@ -1,7 +1,8 @@
 # 01: Automatic updates in beslintu-base
 
-Status: ready-for-agent
+Status: in-progress
 Blocked by: None
+Claimed by: Claude Code · manly-nvme · 2026-12-06 16:47
 Milestone: M2
 Goals: G1, G2
 
