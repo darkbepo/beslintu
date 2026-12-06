@@ -35,10 +35,19 @@ Description: Beslintu apps: Brave, AnyDesk, Discord and Parsec
 
 Package: beslintu-desktop
 Architecture: all
-Depends: ${misc:Depends}, beslintu-base (= ${binary:Version}), beslintu-apps (= ${binary:Version})
+Depends: ${misc:Depends}, beslintu-base (= ${binary:Version}), beslintu-apps (= ${binary:Version}), beslintu-look (= ${binary:Version})
 Description: Beslintu desktop (metapackage)
  Installs everything a normal Beslintu machine has. USB-disk installs add
  beslintu-portable on top.
+
+Package: beslintu-look
+Architecture: all
+Depends: ${misc:Depends}, beslintu-base (= ${binary:Version})
+Recommends: gnome-shell, yaru-theme-gtk, yaru-theme-icon
+Description: Beslintu desktop look
+ The Beslintu desktop: a panel at the bottom (Dash to Panel) instead of
+ Ubuntu's side dock, the dark red theme, and the Beslintu eclipse wallpaper and
+ lock screen. Ships as defaults, so a user's own changes win.
 
 Package: beslintu-portable
 Architecture: all

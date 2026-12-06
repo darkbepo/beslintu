@@ -6,3 +6,9 @@ Files: *
 Copyright: 2026 Manly
 License: GPL-3+
  On Debian systems the full text is in /usr/share/common-licenses/GPL-3.
+
+Files: packages/look/usr/share/gnome-shell/extensions/dash-to-panel@jderose9.github.com/*
+ packages/look/usr/share/glib-2.0/schemas/org.gnome.shell.extensions.dash-to-panel.gschema.xml
+Copyright: Dash to Panel authors, https://github.com/home-sweet-gnome/dash-to-panel
+License: GPL-2+
+ On Debian systems the full text is in /usr/share/common-licenses/GPL-2.

@@ -1,0 +1,15 @@
+#!/bin/sh
+# look-setup: runs at login (autostart), once per user. The Beslintu look comes
+# as defaults (91_beslintu-look.gschema.override), which reach every setting a
+# user never changed. The dock list was changed by Ubuntu's first login and by
+# user-setup, so here Ubuntu's stock dock apps are taken out of it and BESTV is
+# added. Apps the user pinned themselves stay.
+DONE=${XDG_STATE_HOME:-$HOME/.local/state}/beslintu/look-setup-1
+[ -e "$DONE" ] && exit 0
+STOCK="ubuntu-desktop-bootstrap_ubuntu-desktop-bootstrap.desktop firefox_firefox.desktop firefox.desktop thunderbird_thunderbird.desktop org.gnome.Evolution.desktop org.gnome.Rhythmbox3.desktop libreoffice-writer.desktop snap-store_snap-store.desktop org.gnome.Yelp.desktop"
+if fav=$(gsettings get org.gnome.shell favorite-apps 2>/dev/null); then
+  for a in $STOCK; do fav=$(printf '%s' "$fav" | sed -E "s/'$a'(, )?//g; s/, \]/]/"); done
+  case "$fav" in *"'bestv.desktop'"*) ;; "[]"|"@as []") fav="['bestv.desktop']" ;; *) fav=$(printf '%s' "$fav" | sed "s/]\$/, 'bestv.desktop']/") ;; esac
+  gsettings set org.gnome.shell favorite-apps "$fav" || exit 0
+fi
+mkdir -p "$(dirname "$DONE")" && : > "$DONE"

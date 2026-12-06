@@ -1,0 +1,42 @@
+# Beslintu look: defaults for every user who hasn't changed them. Ubuntu sets
+# several of these per session (":ubuntu"), so both variants are set.
+# Panel at the bottom (Dash to Panel) instead of Ubuntu's dock.
+
+[org.gnome.shell]
+enabled-extensions = [ 'dash-to-panel@jderose9.github.com' ]
+disabled-extensions = [ 'ubuntu-dock@ubuntu.com' ]
+favorite-apps = [ 'brave-browser.desktop', 'org.gnome.Nautilus.desktop', 'bestv.desktop' ]
+
+[org.gnome.shell:ubuntu]
+favorite-apps = [ 'brave-browser.desktop', 'org.gnome.Nautilus.desktop', 'bestv.desktop' ]
+
+[org.gnome.shell.extensions.dash-to-panel]
+trans-use-custom-bg = true
+trans-bg-color = '#000000'
+trans-use-custom-opacity = true
+trans-panel-opacity = 0.55
+
+[org.gnome.desktop.interface]
+color-scheme = 'prefer-dark'
+accent-color = 'red'
+gtk-theme = 'Yaru-red-dark'
+icon-theme = 'Yaru-red-dark'
+
+[org.gnome.desktop.interface:ubuntu]
+gtk-theme = 'Yaru-red-dark'
+icon-theme = 'Yaru-red-dark'
+
+[org.gnome.desktop.background]
+picture-options = 'zoom'
+picture-uri = 'file:///usr/share/backgrounds/beslintu/beslintu-eclipse.jpg'
+picture-uri-dark = 'file:///usr/share/backgrounds/beslintu/beslintu-eclipse.jpg'
+
+[org.gnome.desktop.background:ubuntu]
+picture-uri = 'file:///usr/share/backgrounds/beslintu/beslintu-eclipse.jpg'
+picture-uri-dark = 'file:///usr/share/backgrounds/beslintu/beslintu-eclipse.jpg'
+
+[org.gnome.desktop.screensaver]
+picture-uri = 'file:///usr/share/backgrounds/beslintu/beslintu-eclipse-lock.jpg'
+
+[org.gnome.desktop.screensaver:ubuntu]
+picture-uri = 'file:///usr/share/backgrounds/beslintu/beslintu-eclipse-lock.jpg'

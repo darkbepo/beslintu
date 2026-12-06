@@ -182,6 +182,36 @@ $HELPER >/dev/null 2>&1
 check "updater: an app the user removed stays removed" bash -c '! dpkg -s parsec 2>/dev/null | grep -q "Status: install ok installed"'
 fi
 
+if dpkg -s beslintu-look >/dev/null 2>&1; then
+section "Look (beslintu-look)"
+D2P=/usr/share/gnome-shell/extensions/dash-to-panel@jderose9.github.com
+LOOK_OVR=/usr/share/glib-2.0/schemas/91_beslintu-look.gschema.override
+check "beslintu-desktop brings the look" dpkg -s beslintu-look
+check "Dash to Panel installed system-wide" bash -c "grep -q '\"uuid\": \"dash-to-panel@jderose9.github.com\"' $D2P/metadata.json && test -s $D2P/extension.js"
+check "Dash to Panel uses the system schema (so Beslintu's defaults apply)" bash -c "! test -e $D2P/schemas && test -s /usr/share/glib-2.0/schemas/org.gnome.shell.extensions.dash-to-panel.gschema.xml"
+check "wallpaper and lock screen are JPEG images" bash -c 'for f in /usr/share/backgrounds/beslintu/beslintu-eclipse.jpg /usr/share/backgrounds/beslintu/beslintu-eclipse-lock.jpg; do [ "$(head -c3 $f | od -An -tx1 | tr -d " ")" = ffd8ff ] || exit 1; done'
+# The defaults as GNOME reads them: compile the schemas present plus ours.
+apt-get install -y -qq libglib2.0-bin gsettings-desktop-schemas >/dev/null 2>&1
+rm -rf /tmp/schemas; mkdir /tmp/schemas; cp /usr/share/glib-2.0/schemas/*.xml /usr/share/glib-2.0/schemas/*.override /tmp/schemas/ 2>/dev/null
+glib-compile-schemas /tmp/schemas 2>/dev/null
+gs(){ GSETTINGS_SCHEMA_DIR=/tmp/schemas GSETTINGS_BACKEND=memory gsettings get "$@" 2>/dev/null; }
+check "default theme: dark, red accent, Yaru-red-dark" bash -c '[ "$(GSETTINGS_SCHEMA_DIR=/tmp/schemas GSETTINGS_BACKEND=memory gsettings get org.gnome.desktop.interface gtk-theme)" = "'"'Yaru-red-dark'"'" ] && [ "$(GSETTINGS_SCHEMA_DIR=/tmp/schemas GSETTINGS_BACKEND=memory gsettings get org.gnome.desktop.interface color-scheme)" = "'"'prefer-dark'"'" ]'
+check "default wallpaper is Beslintu's" grep -qx "'file:///usr/share/backgrounds/beslintu/beslintu-eclipse.jpg'" <<<"$(gs org.gnome.desktop.background picture-uri)"
+check "default lock screen is Beslintu's" grep -qx "'file:///usr/share/backgrounds/beslintu/beslintu-eclipse-lock.jpg'" <<<"$(gs org.gnome.desktop.screensaver picture-uri)"
+check "panel: black, 55% opaque" bash -c '[ "$(GSETTINGS_SCHEMA_DIR=/tmp/schemas GSETTINGS_BACKEND=memory gsettings get org.gnome.shell.extensions.dash-to-panel trans-bg-color)" = "'"'#000000'"'" ]'
+check "Dash to Panel on and Ubuntu's dock off by default" bash -c "grep -qx \"enabled-extensions = \[ 'dash-to-panel@jderose9.github.com' \]\" $LOOK_OVR && grep -qx \"disabled-extensions = \[ 'ubuntu-dock@ubuntu.com' \]\" $LOOK_OVR"
+check "the :ubuntu session gets the same theme and wallpaper" bash -c "grep -A2 -x '\[org.gnome.desktop.interface:ubuntu\]' $LOOK_OVR | grep -q Yaru-red-dark && grep -A1 -x '\[org.gnome.desktop.background:ubuntu\]' $LOOK_OVR | grep -q beslintu-eclipse"
+# Login script: Ubuntu's stock dock apps out, the user's own pins kept, BESTV added.
+rm -rf /tmp/u; mkdir -p /tmp/u
+printf "%s" "['ubuntu-desktop-bootstrap_ubuntu-desktop-bootstrap.desktop', 'brave-browser.desktop', 'thunderbird_thunderbird.desktop', 'org.gnome.Nautilus.desktop', 'my-own.desktop', 'org.gnome.Yelp.desktop']" > /tmp/stub/fav
+HOME=/tmp/u PATH=/tmp/stub:$PATH /usr/lib/beslintu/look-setup
+check "look login script: stock apps out, own pins kept, BESTV added" grep -qx "\['brave-browser.desktop', 'org.gnome.Nautilus.desktop', 'my-own.desktop', 'bestv.desktop'\]" /tmp/stub/fav
+printf "%s" "['org.gnome.Yelp.desktop']" > /tmp/stub/fav
+HOME=/tmp/u PATH=/tmp/stub:$PATH /usr/lib/beslintu/look-setup
+check "look login script: runs only once per user" grep -qx "\['org.gnome.Yelp.desktop'\]" /tmp/stub/fav
+check "look login script starts at login" grep -qx 'Exec=/usr/lib/beslintu/look-setup' /etc/xdg/autostart/beslintu-look-setup.desktop
+fi
+
 if apt-cache show beslintu-portable >/dev/null 2>&1; then
 section "Portable (beslintu-portable)"
 FSTAB0=$(md5sum /etc/fstab)
@@ -232,6 +262,8 @@ check "all Beslintu packages gone" bash -c '! dpkg -l "beslintu-*" 2>/dev/null |
 LEFT=$(find /etc -iname '*beslintu*' 2>/dev/null)
 if [ -z "$LEFT" ]; then pass "no Beslintu files left in /etc"; else fail "left in /etc: $LEFT"; fi
 check "system settings files gone" bash -c "! ls $APT_CONF $UU_CONF $ZRAM_CONF $SYSCTL_CONF $JOURNAL_CONF"
+check "look files gone" bash -c '! ls /usr/share/gnome-shell/extensions/dash-to-panel@jderose9.github.com /usr/share/backgrounds/beslintu /usr/share/glib-2.0/schemas/91_beslintu-look.gschema.override'
+
 check "apt still works after purge" apt-get update -qq
 
 echo; [ $FAIL -eq 0 ] && echo "ALL PASSED" || echo "SOME CHECKS FAILED"
