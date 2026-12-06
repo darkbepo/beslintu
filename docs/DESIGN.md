@@ -13,6 +13,11 @@ receives them as ordinary system updates.
 - Settings ship as drop-ins under `/usr/lib` wherever the system reads them
   from there (zram, sysctl, journald), so upgrades never prompt and a machine
   overrides them in `/etc`. Only apt config has to live in `/etc`.
+- Automatic updates: an unattended-upgrades drop-in in `beslintu-base` adds
+  Beslintu (whatever channel the source points at), Ubuntu's `-updates`, Brave
+  and AnyDesk to Ubuntu's default origins, installed daily by Ubuntu's own
+  timers, never with an automatic reboot. Updates that need a removal are held
+  back and finished by hand ("Partial Upgrade").
 - `beslintu-apps` (recommended, removable): Brave's and AnyDesk's repos, a
   helper that installs Brave, AnyDesk, Discord and Parsec once and keeps
   Discord and Parsec current, Firefox removed and pinned away, Brave as

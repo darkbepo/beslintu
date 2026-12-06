@@ -7,7 +7,9 @@ updates. See `docs/DESIGN.md` and `docs/MILESTONES.md`.
 
 ## Packages
 - `beslintu-base`: the Beslintu apt source and key, zram swap, memory and
-  journal limits, short apt timeouts; recommends firmware and drivers.
+  journal limits, short apt timeouts, automatic daily updates (Beslintu,
+  Ubuntu, Brave, AnyDesk; never an automatic restart); recommends firmware and
+  drivers.
 - `beslintu-apps`: Brave and AnyDesk from their repos, Discord and Parsec kept
   current by a daily helper, Firefox removed, Brave as default browser.
 - `beslintu-desktop`: base + apps. What a normal machine installs.

@@ -57,3 +57,10 @@ then a daily timer) installs Brave, AnyDesk, Discord and Parsec the first time,
 never reinstalls one the user removed, keeps Discord and Parsec current, and
 removes the Firefox snap only once Brave is in place. Beslintu ships its own
 copies of the Brave and AnyDesk signing keys, so key changes come as updates.
+
+## 0011: Clients update themselves with unattended-upgrades
+Promoted changes and Ubuntu fixes must reach machines nobody maintains by hand
+(G1). `beslintu-base` ships an unattended-upgrades drop-in that allows Beslintu,
+Ubuntu `-updates`, Brave and AnyDesk on top of Ubuntu's defaults, daily, without
+automatic reboots; Ubuntu's own tool and timers avoid a custom updater, and
+removals stay manual because unattended-upgrades never removes packages.
