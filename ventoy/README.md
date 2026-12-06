@@ -3,7 +3,8 @@
 Files for the Ventoy partition on the dev-disk enclosure. `scripts/ventoy-setup`
 copies them there and adds them to Ventoy's `ventoy/ventoy.json`.
 
-Booting `ubuntu-26.04.x-desktop-amd64.iso` from Ventoy then offers:
+Keep ISOs in the partition's `ISO` folder; Ventoy then lists only that folder.
+Booting `ubuntu-26.04.x-desktop-amd64.iso` from Ventoy offers:
 
 | Choice | Result |
 |--------|--------|

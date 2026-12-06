@@ -6,7 +6,8 @@
 # Finds the mounted partition labelled "Ventoy" (or uses MOUNTPOINT), copies
 # ventoy/script/*.yaml to <partition>/ventoy/script/ and adds an auto-install
 # entry to <partition>/ventoy/ventoy.json for every Ubuntu 26.04 desktop ISO on
-# the partition. Booting such an ISO from Ventoy then offers:
+# the partition. If the partition has an ISO folder, Ventoy is set to list only
+# that folder. Booting such an ISO from Ventoy then offers:
 #   Boot without auto installation template   (plain Ubuntu installer)
 #   beslintu-family-machine.yaml   (highlighted)
 #   beslintu-dev-disk.yaml
@@ -50,12 +51,17 @@ entries = [e for e in cfg.get("auto_install", [])
            if not any(str(t).startswith("/ventoy/script/beslintu-") for t in e.get("template", []))]
 entries += [{"image": iso, "template": mine} for iso in sorted(isos)]
 cfg["auto_install"] = entries
+# Ventoy lists only the ISO folder (other files on the partition stay hidden).
+if os.path.isdir(os.path.join(root, "ISO")):
+    control = [c for c in cfg.get("control", []) if "VTOY_DEFAULT_SEARCH_ROOT" not in c]
+    control.append({"VTOY_DEFAULT_SEARCH_ROOT": "/ISO"})
+    cfg["control"] = control
 tmp = cfg_path + ".tmp"
 with open(tmp, "w") as fh:
     json.dump(cfg, fh, indent=4); fh.write("\n")
 os.replace(tmp, cfg_path)
 print("==> ventoy.json: Beslintu menu for " + (", ".join(isos) if isos else "no ISO yet"))
 if not isos:
-    print("    Copy ubuntu-26.04.x-desktop-amd64.iso onto the partition and run this again.")
+    print("    Copy ubuntu-26.04.x-desktop-amd64.iso into the ISO folder and run this again.")
 PY
 sync
