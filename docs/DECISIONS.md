@@ -72,3 +72,9 @@ autoinstall file (as cloud-init NoCloud data) that keeps the personal questions
 interactive and finishes with the published bootstrap via a self-removing
 first-boot service, so no custom ISO is needed before M4 and offline installs
 still end up as Beslintu.
+
+## 0013: The installer keeps asking which disk to use
+The desktop installer preselects the first disk, which is often the enclosure on
+NVMe machines. The owner chose to keep choosing the disk by hand (by model and
+size) rather than have the answer file pick the internal disk, so an unusual
+machine never gets the wrong disk picked silently.

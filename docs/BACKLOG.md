@@ -2,7 +2,6 @@
 
 Newest at the top. Format: `- [source, YYYY-MM-DD] item`
 
-- [spec 002 ticket 03, 2026-12-06] The installer preselects the first disk, often the enclosure (sda) on NVMe machines. Option: early command that picks the internal disk automatically, or hides the Ventoy disk.
 - [grill M2, 2026-12-06] Status reporting from clients (Beslintu version, last successful update) to somewhere the owner can see, without secrets on the machines.
 - [ticket 06, 2026-12-05] beslintu-portable: consider GRUB_DISABLE_OS_PROBER=true. os-prober adds the current host's other systems (e.g. this laptop's Windows) to the portable disk's boot menu, where they're wrong on every other machine.
 - [ticket 03, 2026-12-05] Decide whether base should remove kdump-tools (frees ~512 MB RAM) and recommend vainfo/vulkan-tools/mesa-utils, as portable-optimize.sh did.
