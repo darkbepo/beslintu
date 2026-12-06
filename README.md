@@ -17,7 +17,7 @@ updates. See `docs/DESIGN.md` and `docs/MILESTONES.md`.
   space, CPU and GPU temperature on the desktop), as defaults users can change.
 - `beslintu-desktop`: base + apps + look. What a normal machine installs.
 - `beslintu-portable`: only for a system running from a USB disk (the dev
-  disk): generic initramfs, boot menu with safe-graphics and Ventoy entries,
+  disk): generic initramfs, a hidden boot menu (Esc) with safe-graphics and Ventoy entries,
   removable-media EFI path, hibernation and USB autosuspend off, TRIM.
 
 Package files live in `packages/<name>/` laid out as on the target system;

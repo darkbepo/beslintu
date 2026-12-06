@@ -30,6 +30,9 @@ releases, e.g. 26.04.2). It appears in:
   same look.
 - **Login screen:** the eclipse lock-screen image behind the user list and
   the Beslintu logo below it.
+- **Straight, quiet boot** (added 2026-12-07, ticket 05): no boot menu to
+  wait through (on the dev disk Esc opens it) and no text during boot or
+  shutdown, only the splash.
 - **Console and tools:** the text login, `hostnamectl` and `lsb_release` say
   Beslintu.
 

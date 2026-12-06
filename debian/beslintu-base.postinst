@@ -3,11 +3,16 @@ set -e
 # Name the system Beslintu; base-files updates trigger this again.
 if [ "$1" = configure ] || [ "$1" = triggered ]; then
   /usr/lib/beslintu/brand
-  # GRUB takes its entry names from os-release; rebuild its menu once.
+  # GRUB takes its entry names from os-release and the quiet boot options from
+  # 80-beslintu-quiet.cfg; rebuild its menu only when those changed. A failure
+  # never stops the update: the sum stays unrecorded and the next one retries.
+  GSUM=$( { grep '^NAME=' /usr/lib/os-release; cat /etc/default/grub.d/80-beslintu-quiet.cfg 2>/dev/null; } | cksum)
   if [ -x /usr/sbin/update-grub ] && [ -e /boot/grub/grub.cfg ] && \
-     ! grep -q "menuentry 'Beslintu" /boot/grub/grub.cfg && \
+     [ "$GSUM" != "$(cat /var/lib/beslintu/grub.sum 2>/dev/null)" ] && \
      ! systemd-detect-virt --container --quiet 2>/dev/null; then
-    update-grub >/dev/null 2>&1 || true
+    if update-grub >/dev/null 2>&1; then
+      mkdir -p /var/lib/beslintu; echo "$GSUM" > /var/lib/beslintu/grub.sum
+    fi
   fi
 fi
 if [ "$1" = configure ]; then

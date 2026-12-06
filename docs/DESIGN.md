@@ -55,7 +55,14 @@ receives them as ordinary system updates.
   and is retried next time. Removing beslintu-look drops the alternative and
   rebuilds, so Ubuntu's splash returns.
 - `beslintu-portable` (USB-disk installs only): generic initramfs, removable
-  boot path, hibernation off, TRIM, USB autosuspend off.
+  boot path, hibernation off, TRIM, USB autosuspend off, and a boot menu
+  (safe graphics, Ventoy) that stays hidden: Esc within the first second opens
+  it, and after a failed boot Ubuntu's recordfail shows it for 5 s.
+- Quiet boot (`beslintu-base`, every machine): kernel options in
+  `/etc/default/grub.d/80-beslintu-quiet.cfg`, appended after Ubuntu's and
+  the owner's own, hide the text the splash doesn't cover (`loglevel=3`,
+  udev and systemd status only on errors, no cursor). GRUB's menu is rebuilt
+  only when the name or these options change.
 - `beslintu-desktop`: metapackage for a normal machine (base + apps).
 - NVIDIA is not packaged; set up per machine with `ubuntu-drivers`.
 - Internal disk is the default. Only the dev disk (external NVMe) installs

@@ -111,3 +111,10 @@ Spec 004 named a script theme. Two-step, which Ubuntu's own splash uses, shows
 the same look (pulsing eclipse as its animation, wordmark below) and brings
 Plymouth's tested password prompt, messages and update screens, where a script
 theme would need all of those written and kept working by us (G2).
+
+## 0019: Boot straight in, without text
+The owner wants no menu to wait through and no text during boot or shutdown
+(2026-12-07). The dev disk's menu stays reachable with Esc for one second
+(needed on unfamiliar PCs) and shows by itself after a failed boot; every
+machine gets kernel options that leave only the splash on screen, while errors
+still reach the journal and Esc during the splash shows the text.

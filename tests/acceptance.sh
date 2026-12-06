@@ -147,6 +147,10 @@ check "Ubuntu's name files kept aside as *.ubuntu (diverted)" bash -c 'for f in 
 check "console login and issue.net say Beslintu" bash -c 'grep -q "^Beslintu 26.04" /etc/issue && grep -q "^Beslintu 26.04" /etc/issue.net'
 check "lsb-release: Beslintu description, DISTRIB_ID stays Ubuntu" bash -c 'grep -q "^DISTRIB_DESCRIPTION=\"Beslintu 26.04" /etc/lsb-release && grep -qx DISTRIB_ID=Ubuntu /etc/lsb-release'
 check "logo icons and bitmaps installed" bash -c 'for f in scalable/apps/beslintu-logo.svg scalable/apps/beslintu-logo-text.svg scalable/apps/beslintu-logo-text-dark.svg 256x256/apps/beslintu-logo.png; do test -s /usr/share/icons/hicolor/$f || exit 1; done; test -s /usr/share/pixmaps/beslintu-logo-text-dark.png'
+if [ -e /etc/default/grub.d/80-beslintu-quiet.cfg ]; then   # from 2026.12.07 on
+check "quiet boot: options added after Ubuntu's own" bash -c 'GRUB_CMDLINE_LINUX_DEFAULT="quiet splash"; . /etc/default/grub.d/80-beslintu-quiet.cfg; [ "$GRUB_CMDLINE_LINUX_DEFAULT" = "quiet splash loglevel=3 rd.udev.log_level=3 systemd.show_status=auto rd.systemd.show_status=auto vt.global_cursor_default=0" ]'
+check "quiet boot: no GRUB rebuild in a container" bash -c '! test -e /var/lib/beslintu/grub.sum'
+fi
 # A base-files update must brand the files again, with no question asked.
 echo 'NAME="stale"' > /usr/lib/os-release; echo stale > /etc/issue
 OUT=$(apt-get install -y --reinstall base-files 2>&1 </dev/null); RC=$?
@@ -294,6 +298,7 @@ check "generic initramfs with USB/NVMe drivers" bash -c "grep -qx 'hostonly=\"no
 check "hibernation off" grep -qx 'AllowHibernation=no' /usr/lib/systemd/sleep.conf.d/90-beslintu-portable.conf
 check "TRIM and 'none' scheduler for the JMicron bridge" bash -c "grep -q '0583.*provisioning_mode}=\"unmap\"' /usr/lib/udev/rules.d/60-beslintu-usb-ssd.rules && grep -q '0583.*scheduler}=\"none\"' /usr/lib/udev/rules.d/60-beslintu-usb-ssd.rules"
 check "USB autosuspend off on the kernel command line" bash -c '. /etc/default/grub.d/90-beslintu-portable.cfg; case "$GRUB_CMDLINE_LINUX_DEFAULT" in *usbcore.autosuspend=-1*) true;; *) false;; esac'
+check "boot menu hidden, Esc opens it within 1 s, shown 5 s after a failed boot" bash -c '. /etc/default/grub.d/90-beslintu-portable.cfg; [ "$GRUB_TIMEOUT_STYLE" = hidden ] && [ "$GRUB_TIMEOUT" = 1 ] && [ "$GRUB_RECORDFAIL_TIMEOUT" = 5 ]'
 G=$(GRUB_DEVICE=/dev/nonexistent GRUB_DEVICE_UUID=1111-TEST /etc/grub.d/41_beslintu_portable)
 if grep -q "menuentry 'Safe graphics (nomodeset)'" <<<"$G" && grep -q 'root=UUID=1111-TEST ro .*nomodeset' <<<"$G"; then pass "GRUB safe-graphics entry uses the live root UUID"
 else fail "GRUB safe-graphics entry"; echo "$G"; fi
