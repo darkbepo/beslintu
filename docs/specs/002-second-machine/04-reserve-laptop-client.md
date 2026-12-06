@@ -1,7 +1,7 @@
 # 04: Reserve laptop: first real client and the 24-hour test
 
 Status: ready-for-agent
-Blocked by: 01, 02, 03
+Blocked by: None
 Milestone: M2
 Goals: G1, G2, G4
 
@@ -14,7 +14,7 @@ promotes a small visible change on the dev disk (desktop PC). Without anyone
 opening Software Updater, the change reaches the laptop within 24 hours.
 
 ## Acceptance criteria
-- [ ] Tickets 01-03 promoted to stable
+- [x] Tickets 01-03 promoted to stable
 - [ ] Reserve laptop installed from the Ventoy family entry; it boots into Beslintu stable with `beslintu-desktop`
 - [ ] A small visible change is released and promoted from the dev disk
 - [ ] Within 24 hours, with no clicks, the laptop has the new version (checked over AnyDesk or at the laptop)

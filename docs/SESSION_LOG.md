@@ -2,6 +2,13 @@
 
 Newest at the top.
 
+## 2026-12-06: Automatic updates and Ventoy install menu (spec 002 tickets 01-03)
+- By: Claude Code · manly-nvme
+- Done: beslintu-base turns on daily automatic updates (Beslintu, Ubuntu updates, Brave, AnyDesk; no automatic restart). The enclosure's Ventoy menu offers family-machine and dev-disk answer files next to plain Ubuntu, and the family entry passed VM installs both online and offline. The bootstrap now refreshes Ubuntu's lists first. 2026.12.06.3 is on testing and stable; the dev disk updates itself.
+- Next: Ticket 04: install the reserve laptop from the Ventoy family entry (choose the laptop's internal drive, not the enclosure), then release and promote a small visible change and check it arrives within 24 hours. Also boot the dev disk on the laptop to finish M1.
+- Blockers: None.
+- Spec status: 001 in-progress (ticket 06 waits for the second-machine boot); 002 in-progress, tickets 01-03 done, 04 ready.
+
 ## 2026-12-06: beslintu-portable; dev disk now runs Beslintu (tickets 05, 06)
 - By: Claude Code · manly-nvme
 - Done: beslintu-portable released. The dev disk is migrated onto the packages (testing channel), passes its post-reboot checks, and received 2026.12.05.7 through Software Updater. Bootstrap can now run on a machine that already has Beslintu. Old setup scripts deleted; README describes the release loop. 2026.12.05.7 promoted to stable; the live stable test passes.
