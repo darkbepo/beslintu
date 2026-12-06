@@ -23,6 +23,14 @@ receives them as ordinary system updates.
   Discord and Parsec current, Firefox removed and pinned away, Brave as
   default browser and dock entry (schema override plus a once-per-user login
   script for existing users).
+- `beslintu-look` (in beslintu-desktop): Dash to Panel installed system-wide
+  (without its own compiled schema, so the system defaults reach it), the
+  eclipse wallpaper and lock screen, and a gschema override that makes the
+  dark red Yaru theme, the bottom panel and the dock apps the defaults (plain
+  and `:ubuntu` session). Defaults reach every setting a user never changed;
+  a once-per-user login script fixes the dock list, which Ubuntu's first
+  login has already changed. Private apps (BESTV, which carries an access
+  token) never go into the public repo.
 - `beslintu-portable` (USB-disk installs only): generic initramfs, removable
   boot path, hibernation off, TRIM, USB autosuspend off.
 - `beslintu-desktop`: metapackage for a normal machine (base + apps).

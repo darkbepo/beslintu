@@ -12,7 +12,9 @@ updates. See `docs/DESIGN.md` and `docs/MILESTONES.md`.
   drivers.
 - `beslintu-apps`: Brave and AnyDesk from their repos, Discord and Parsec kept
   current by a daily helper, Firefox removed, Brave as default browser.
-- `beslintu-desktop`: base + apps. What a normal machine installs.
+- `beslintu-look`: the desktop look: panel at the bottom (Dash to Panel), dark
+  red theme, eclipse wallpaper and lock screen, as defaults users can change.
+- `beslintu-desktop`: base + apps + look. What a normal machine installs.
 - `beslintu-portable`: only for a system running from a USB disk (the dev
   disk): generic initramfs, boot menu with safe-graphics and Ventoy entries,
   removable-media EFI path, hibernation and USB autosuspend off, TRIM.

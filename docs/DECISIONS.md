@@ -78,3 +78,11 @@ The desktop installer preselects the first disk, which is often the enclosure on
 NVMe machines. The owner chose to keep choosing the disk by hand (by model and
 size) rather than have the answer file pick the internal disk, so an unusual
 machine never gets the wrong disk picked silently.
+
+## 0014: The owner's desktop look ships as beslintu-look
+The dev disk's look (Dash to Panel at the bottom, dark red Yaru, eclipse
+wallpaper) lived in the owner's user settings, so no client got it. A new
+package in beslintu-desktop ships it as system defaults, so every machine gets
+it as an update and users can still change it. BESTV stays out of the public
+repo because its package carries the stream access token; it is copied to the
+Ventoy partition's APPS folder for installing by hand.
