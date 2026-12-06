@@ -92,3 +92,10 @@ Beslintu gets a public face before it has an installer. A static page in
 `site/` (Beslintu look, downloads marked "coming soon" until M4) is served by
 the Caddy already running on the Mac mini, deployed with `scripts/site-deploy`;
 the apt repo stays on GitHub Pages, so the site going down never affects updates.
+
+## 0016: Status card is Beslintu's own GNOME Shell extension
+Windows refugees want free space and temperatures at a glance (spec 003). An
+own small extension in beslintu-look, reading only /proc and /sys, adds no
+dependency and at worst gets disabled by a GNOME update; on by default, once
+per user, so turning it off sticks. Disk temperature was dropped to keep it to
+disks plus one CPU/GPU line.
