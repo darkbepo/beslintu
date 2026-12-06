@@ -9,8 +9,8 @@ Booting `ubuntu-26.04.x-desktop-amd64.iso` from Ventoy offers:
 | Choice | Result |
 |--------|--------|
 | Boot without auto installation template | Plain Ubuntu installer |
-| `beslintu-family-machine.yaml` | Beslintu, stable channel (clients) |
-| `beslintu-dev-disk.yaml` | Beslintu, testing channel, plus `beslintu-portable` |
+| `beslintu-main.yaml` | Beslintu, stable channel (clients) |
+| `beslintu-dev.yaml` | Beslintu, testing channel, plus `beslintu-portable` |
 
 The Beslintu choices ask for language, keyboard, network (Wi-Fi), the target disk and the user
 account, then do the rest: timezone from location, third-party drivers and

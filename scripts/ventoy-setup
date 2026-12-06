@@ -9,8 +9,8 @@
 # the partition. If the partition has an ISO folder, Ventoy is set to list only
 # that folder. Booting such an ISO from Ventoy then offers:
 #   Boot without auto installation template   (plain Ubuntu installer)
-#   beslintu-family-machine.yaml   (highlighted)
-#   beslintu-dev-disk.yaml
+#   beslintu-main.yaml   (highlighted)
+#   beslintu-dev.yaml
 # Other ventoy.json settings and other ISOs' entries are kept; ISOs are only
 # looked at, never changed. Safe to run again (after adding a new ISO, too).
 set -euo pipefail
@@ -25,14 +25,15 @@ fi
 echo "==> Ventoy partition: $V"
 
 mkdir -p "$V/ventoy/script"
+rm -f "$V"/ventoy/script/beslintu-*.yaml   # drop renamed or removed answer files
 cp ventoy/script/*.yaml "$V/ventoy/script/"
 echo "==> Answer files copied to $V/ventoy/script/"
 
 python3 - "$V" ventoy/script/*.yaml <<'PY'
 import json, os, sys, fnmatch, shutil
 root, templates = sys.argv[1], [os.path.basename(t) for t in sys.argv[2:]]
-# Family first: Ventoy highlights the first template.
-mine = ["/ventoy/script/" + t for t in sorted(templates, key=lambda t: ("family" not in t, t))]
+# Main first: Ventoy highlights the first template.
+mine = ["/ventoy/script/" + t for t in sorted(templates, key=lambda t: ("main" not in t, t))]
 isos = []
 for d, dirs, files in os.walk(root):
     dirs[:] = [x for x in dirs if x not in ("ventoy", "System Volume Information", "$RECYCLE.BIN")]

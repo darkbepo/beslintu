@@ -2,8 +2,8 @@
 """Checks the Ventoy answer files: python3 answer-files.py DIR. Prints PASS/FAIL lines."""
 import glob, os, re, subprocess, sys, yaml
 EXPECT = {  # file: (channel, extra packages)
-    "beslintu-family-machine.yaml": ("stable", ""),
-    "beslintu-dev-disk.yaml": ("testing", "beslintu-portable"),
+    "beslintu-main.yaml": ("stable", ""),
+    "beslintu-dev.yaml": ("testing", "beslintu-portable"),
 }
 fail = False
 def check(ok, what):

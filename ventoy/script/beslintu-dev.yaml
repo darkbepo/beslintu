@@ -1,5 +1,5 @@
 #cloud-config
-# Beslintu (family machine): answer file for the Ubuntu 26.04 desktop installer, offered by
+# Beslintu dev (a new dev disk, testing): answer file for the Ubuntu 26.04 desktop installer, offered by
 # Ventoy's auto-install menu (see ventoy/README.md). The installer asks for
 # language, keyboard, network (Wi-Fi), the target disk and the user account;
 # everything else is set here. No passwords are stored: the user types them in the installer.
@@ -28,8 +28,8 @@ autoinstall:
       #!/bin/sh
       # beslintu-firstboot: finishes the Beslintu setup of a fresh install,
       # then removes itself. Left by the Ventoy answer file.
-      CHANNEL=stable
-      EXTRA=""
+      CHANNEL=testing
+      EXTRA="beslintu-portable"
       installed(){ [ "$(dpkg-query -W -f '${db:Status-Status}' "$1" 2>/dev/null)" = installed ]; }
       # Timezone from the machine's location (the desktop installer leaves UTC).
       case "$(readlink /etc/localtime)" in */Etc/UTC|*/UTC|"")
