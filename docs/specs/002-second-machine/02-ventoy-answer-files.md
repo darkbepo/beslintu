@@ -1,8 +1,7 @@
 # 02: Ventoy answer files with first-boot retry
 
-Status: in-progress
+Status: done
 Blocked by: None
-Claimed by: Claude Code · manly-nvme · 2026-12-06 17:08
 Milestone: M2
 Goals: G4
 
@@ -19,11 +18,19 @@ published bootstrap in the new system and leaves a first-boot service that
 finishes the bootstrap later if it failed (offline), then removes itself.
 
 ## Acceptance criteria
-- [ ] Confirmed that Ventoy's auto-install plugin works with the 26.04.1 desktop ISO's installer; if not, stop and agree a fallback with the owner
-- [ ] Family and dev-disk answer files with interactive locale, keyboard, storage and identity; timezone, drivers and Beslintu setup automatic
-- [ ] Ventoy auto-install config maps the Ubuntu ISO to both answer files and keeps the plain installer as a choice
-- [ ] First-boot service retries the bootstrap when online and removes itself after success
-- [ ] Container test: answer files parse as YAML, pass the right channel, and contain no stored password
-- [ ] No secrets in any file
+- [x] Confirmed that Ventoy's auto-install plugin works with the 26.04.1 desktop ISO's installer; if not, stop and agree a fallback with the owner
+- [x] Family and dev-disk answer files with interactive locale, keyboard, storage and identity; timezone, drivers and Beslintu setup automatic
+- [x] Ventoy auto-install config maps the Ubuntu ISO to both answer files and keeps the plain installer as a choice
+- [x] First-boot service retries the bootstrap when online and removes itself after success
+- [x] Container test: answer files parse as YAML, pass the right channel, and contain no stored password
+- [x] No secrets in any file
 
 ## Comments
+- 2026-12-06: Ventoy 1.1.18 turns a template that starts with `autoinstall:`
+  into cloud-init NoCloud data (a CIDATA disk) plus the `autoinstall` boot
+  option, with a workaround for the desktop installer's snap. The 26.04.1
+  desktop installer honours `interactive-sections` (only language, keyboard,
+  disk, encryption choice and account are shown). It ignores `timezone: geoip`
+  (leaves UTC), so the first-boot script sets the zone from geoip.ubuntu.com.
+- Offline installs have no universe/multiverse lists; the bootstrap now refreshes
+  Ubuntu's lists before installing beslintu-base (released as 2026.12.06.3).
