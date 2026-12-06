@@ -218,6 +218,12 @@ else fail "apt accepted a tampered InRelease"; echo "$OUT" | tail -5; fi
 /usr/lib/beslintu/write-sources; rm -rf /var/lib/apt/lists/*_tmp_bad_*; apt-get update -qq >/dev/null 2>&1
 fi
 
+if [ -d /answers/script ]; then
+section "Ventoy answer files"
+apt-get install -y -qq python3-yaml >/dev/null 2>&1
+python3 /tests/answer-files.py /answers/script || FAIL=1
+fi
+
 section "Purge"
 apt-get purge -y $(BESLINTU_PKGS) >/dev/null 2>&1
 check "all Beslintu packages gone" bash -c '! dpkg -l "beslintu-*" 2>/dev/null | grep -q "^[ir][ic]"'

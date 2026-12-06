@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# ventoy-setup: puts the Beslintu install menu on a Ventoy partition.
+#
+#   scripts/ventoy-setup [MOUNTPOINT]
+#
+# Finds the mounted partition labelled "Ventoy" (or uses MOUNTPOINT), copies
+# ventoy/script/*.yaml to <partition>/ventoy/script/ and adds an auto-install
+# entry to <partition>/ventoy/ventoy.json for every Ubuntu 26.04 desktop ISO on
+# the partition. Booting such an ISO from Ventoy then offers:
+#   Boot without auto installation template   (plain Ubuntu installer)
+#   beslintu-dev-disk.yaml
+#   beslintu-family-machine.yaml
+# Other ventoy.json settings and other ISOs' entries are kept; ISOs are only
+# looked at, never changed. Safe to run again (after adding a new ISO, too).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+V=${1:-$(findmnt -rn -o TARGET -S LABEL=Ventoy | head -1 || true)}
+if [[ -z $V ]]; then
+  DEV=$(blkid -L Ventoy 2>/dev/null || true)
+  [[ -n $DEV ]] || { echo "No partition labelled Ventoy found. Plug in the disk." >&2; exit 1; }
+  V=$(udisksctl mount -b "$DEV" | sed -nE 's/.* at (.*)$/\1/p')
+fi
+[[ -d $V ]] || { echo "$V is not a directory" >&2; exit 1; }
+echo "==> Ventoy partition: $V"
+
+mkdir -p "$V/ventoy/script"
+cp ventoy/script/*.yaml "$V/ventoy/script/"
+echo "==> Answer files copied to $V/ventoy/script/"
+
+python3 - "$V" ventoy/script/*.yaml <<'PY'
+import json, os, sys, fnmatch, shutil
+root, templates = sys.argv[1], [os.path.basename(t) for t in sys.argv[2:]]
+mine = ["/ventoy/script/" + t for t in sorted(templates)]
+isos = []
+for d, dirs, files in os.walk(root):
+    dirs[:] = [x for x in dirs if x not in ("ventoy", "System Volume Information", "$RECYCLE.BIN")]
+    for f in files:
+        if fnmatch.fnmatch(f.lower(), "ubuntu-26.04*-desktop-amd64.iso"):
+            isos.append("/" + os.path.relpath(os.path.join(d, f), root))
+cfg_path = os.path.join(root, "ventoy", "ventoy.json")
+cfg = {}
+if os.path.exists(cfg_path):
+    with open(cfg_path) as fh:
+        cfg = json.load(fh)
+    if not os.path.exists(cfg_path + ".before-beslintu"):
+        shutil.copy2(cfg_path, cfg_path + ".before-beslintu")
+# Drop earlier Beslintu entries (ISOs may have been renamed or removed), keep the rest.
+entries = [e for e in cfg.get("auto_install", [])
+           if not any(str(t).startswith("/ventoy/script/beslintu-") for t in e.get("template", []))]
+entries += [{"image": iso, "template": mine} for iso in sorted(isos)]
+cfg["auto_install"] = entries
+tmp = cfg_path + ".tmp"
+with open(tmp, "w") as fh:
+    json.dump(cfg, fh, indent=4); fh.write("\n")
+os.replace(tmp, cfg_path)
+print("==> ventoy.json: Beslintu menu for " + (", ".join(isos) if isos else "no ISO yet"))
+if not isos:
+    print("    Copy ubuntu-26.04.x-desktop-amd64.iso onto the partition and run this again.")
+PY
+sync
