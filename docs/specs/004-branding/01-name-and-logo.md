@@ -1,7 +1,8 @@
 # 01: Beslintu name and logo
 
-Status: ready-for-agent
+Status: in-progress
 Blocked by: None
+Claimed by: Claude Code · manly-nvme · 2026-12-06 23:20
 Milestone: M3
 Goals: G3, G2
 
