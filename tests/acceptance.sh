@@ -264,6 +264,19 @@ gdm_settings_ok(){
 }
 check "login screen settings compile and read back" gdm_settings_ok
 check "login screen logo and background files exist" bash -c 'test -s /usr/share/pixmaps/beslintu-logo-text-dark.png && test -s /usr/share/backgrounds/beslintu/beslintu-eclipse-lock.jpg'
+# Boot splash: Plymouth two-step theme, the default above Ubuntu's (bgrt 110).
+SPLASH=/usr/share/plymouth/themes/beslintu
+if [ -e $SPLASH/beslintu.plymouth ]; then
+check "splash theme files installed" bash -c "grep -qx 'ModuleName=two-step' $SPLASH/beslintu.plymouth && grep -qx 'ImageDir=$SPLASH' $SPLASH/beslintu.plymouth && for f in entry bullet lock watermark animation-0001 throbber-0001 throbber-0060; do test -s $SPLASH/\$f.png || exit 1; done"
+apt-get install -y -qq plymouth-theme-spinner >/dev/null 2>&1   # Ubuntu's own splash (bgrt)
+check "splash is the default, above Ubuntu's" bash -c "[ \"\$(readlink -f /usr/share/plymouth/themes/default.plymouth)\" = $SPLASH/beslintu.plymouth ] && update-alternatives --query default.plymouth | grep -qx 'Status: auto'"
+check "splash: no initramfs rebuild in a container" bash -c '! test -e /var/lib/beslintu/look-splash.sum'
+# A splash the owner picked by hand stays picked across an update.
+update-alternatives --set default.plymouth /usr/share/plymouth/themes/bgrt/bgrt.plymouth >/dev/null
+apt-get install -y -qq --reinstall beslintu-look >/dev/null 2>&1
+check "splash picked by hand stays after an update" bash -c '[ "$(readlink -f /usr/share/plymouth/themes/default.plymouth)" = /usr/share/plymouth/themes/bgrt/bgrt.plymouth ]'
+update-alternatives --auto default.plymouth >/dev/null
+fi
 fi
 
 if apt-cache show beslintu-portable >/dev/null 2>&1; then
@@ -316,9 +329,10 @@ check "all Beslintu packages gone" bash -c '! dpkg -l "beslintu-*" 2>/dev/null |
 LEFT=$(find /etc -iname '*beslintu*' 2>/dev/null)
 if [ -z "$LEFT" ]; then pass "no Beslintu files left in /etc"; else fail "left in /etc: $LEFT"; fi
 check "system settings files gone" bash -c "! ls $APT_CONF $UU_CONF $ZRAM_CONF $SYSCTL_CONF $JOURNAL_CONF"
-check "look files gone" bash -c '! ls /usr/share/gnome-shell/extensions/dash-to-panel@jderose9.github.com /usr/share/gnome-shell/extensions/status-card@beslintu.github.io /usr/share/backgrounds/beslintu /usr/share/glib-2.0/schemas/91_beslintu-look.gschema.override /usr/share/gdm/dconf/95-beslintu-settings'
+check "look files gone" bash -c '! ls /usr/share/gnome-shell/extensions/dash-to-panel@jderose9.github.com /usr/share/gnome-shell/extensions/status-card@beslintu.github.io /usr/share/backgrounds/beslintu /usr/share/glib-2.0/schemas/91_beslintu-look.gschema.override /usr/share/gdm/dconf/95-beslintu-settings /usr/share/plymouth/themes/beslintu'
 
 check "Ubuntu's name files back, unchanged" bash -c '[ "$(dpkg --verify base-files 2>&1)" = "$1" ] && ! ls /usr/lib/os-release.ubuntu /etc/issue.ubuntu /etc/issue.net.ubuntu /etc/lsb-release.ubuntu 2>/dev/null && [ "$(. /etc/os-release && echo "$NAME")" = Ubuntu ] && [ -z "$(dpkg-divert --list | grep beslintu)" ]' _ "$BF_VERIFY0"
+check "Ubuntu's splash is the default again" bash -c '[ "$(readlink -f /usr/share/plymouth/themes/default.plymouth)" != /usr/share/plymouth/themes/beslintu/beslintu.plymouth ] && ! update-alternatives --query default.plymouth 2>/dev/null | grep -q beslintu'
 check "apt still works after purge" apt-get update -qq
 
 echo; [ $FAIL -eq 0 ] && echo "ALL PASSED" || echo "SOME CHECKS FAILED"

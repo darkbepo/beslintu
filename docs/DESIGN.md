@@ -44,6 +44,16 @@ receives them as ordinary system updates.
   keys, the Beslintu logo below the user list, dark style, red accent. GDM
   compiles that folder at every start; the package also rebuilds it on
   install and removal, so the next login screen changes without a reboot.
+  The boot splash is a Plymouth `two-step` theme `beslintu` (the module
+  Ubuntu's own splash uses, so the disk-password prompt and update screens
+  are Plymouth's tested ones): black, the eclipse pulsing as the animation,
+  the white wordmark below, a red-edged password field. Its images come from
+  `scripts/make-logos`. It is the `default.plymouth` alternative at priority
+  150 (Ubuntu's bgrt: 110), so a splash picked by hand stays. The initramfs is
+  rebuilt through `update-initramfs -u` (dracut or initramfs-tools) only when
+  the splash or the default changed; a failed rebuild never fails the update
+  and is retried next time. Removing beslintu-look drops the alternative and
+  rebuilds, so Ubuntu's splash returns.
 - `beslintu-portable` (USB-disk installs only): generic initramfs, removable
   boot path, hibernation off, TRIM, USB autosuspend off.
 - `beslintu-desktop`: metapackage for a normal machine (base + apps).

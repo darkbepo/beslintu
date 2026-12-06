@@ -1,0 +1,8 @@
+#!/bin/sh
+set -e
+# Drop the Beslintu splash from the default; Ubuntu's comes back in auto mode.
+if [ "$1" = remove ] || [ "$1" = deconfigure ]; then
+  update-alternatives --remove default.plymouth /usr/share/plymouth/themes/beslintu/beslintu.plymouth
+fi
+#DEBHELPER#
+exit 0

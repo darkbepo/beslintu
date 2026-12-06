@@ -13,16 +13,18 @@ import PangoCairo from 'gi://PangoCairo';
 
 const here = GLib.path_get_dirname(GLib.filename_from_uri(import.meta.url)[0]);
 const BASE = GLib.canonicalize_filename(`${here}/../packages/base/usr/share`, null);
+const SPLASH = GLib.canonicalize_filename(`${here}/../packages/look/usr/share/plymouth/themes/beslintu`, null);
 const RED = [0.878, 0.106, 0.141], GLOW = [1.0, 0.294, 0.243], HOT = [1.0, 0.82, 0.77];
 const WHITE = [1, 1, 1], DARK = [0.17, 0.17, 0.17];
 
 // Black disc with a glowing red ring; r is the disc radius.
-export function eclipse(cr, cx, cy, r, glow = true) {
+// glow scales the outer glow's strength (0 = none, 1 = the logo's).
+export function eclipse(cr, cx, cy, r, glow = 1) {
     if (glow) {
         const g = new Cairo.RadialGradient(cx, cy, r, cx, cy, r * 1.75);
-        g.addColorStopRGBA(0, ...RED, 0.85);
-        g.addColorStopRGBA(0.2, ...RED, 0.45);
-        g.addColorStopRGBA(0.55, ...RED, 0.12);
+        g.addColorStopRGBA(0, ...RED, 0.85 * glow);
+        g.addColorStopRGBA(0.2, ...RED, 0.45 * glow);
+        g.addColorStopRGBA(0.55, ...RED, 0.12 * glow);
         g.addColorStopRGBA(1, ...RED, 0);
         cr.setSource(g); cr.arc(cx, cy, r * 1.75, 0, 2 * Math.PI); cr.fill();
     }
@@ -80,8 +82,8 @@ function icon(path, size = 128, png = false) {
     finish(surf, path, png);
 }
 
-function out(rel) {
-    const p = `${BASE}/${rel}`;
+function out(rel, base = BASE) {
+    const p = `${base}/${rel}`;
     GLib.mkdir_with_parents(GLib.path_get_dirname(p), 0o755);
     return p;
 }
@@ -95,4 +97,56 @@ for (const s of [48, 64, 128, 256])
 // Bitmaps for the login screen and the boot splash (white wordmark on dark).
 textLogo(out('pixmaps/beslintu-logo-text-dark.png'), WHITE, 96, true);
 icon(out('pixmaps/beslintu-logo.png'), 256, true);
-print('logos written under packages/base/usr/share');
+
+// Boot splash (Plymouth two-step, beslintu-look): the eclipse pulsing slowly
+// as the animation, the white wordmark below it, and the password prompt.
+const FRAMES = 60, CANVAS = 160, R = 42;
+function rounded(cr, x, y, w, h, rad) {
+    cr.newSubPath();
+    cr.arc(x + w - rad, y + rad, rad, -Math.PI / 2, 0);
+    cr.arc(x + w - rad, y + h - rad, rad, 0, Math.PI / 2);
+    cr.arc(x + rad, y + h - rad, rad, Math.PI / 2, Math.PI);
+    cr.arc(x + rad, y + rad, rad, Math.PI, 1.5 * Math.PI);
+    cr.closePath();
+}
+function png(name, w, h, draw) {
+    const surf = new Cairo.ImageSurface(Cairo.Format.ARGB32, w, h);
+    const cr = new Cairo.Context(surf);
+    draw(cr);
+    cr.$dispose();
+    surf.writeToPNG(out(name, SPLASH));
+    surf.finish();
+}
+for (let i = 0; i < FRAMES; i++) {
+    const glow = 0.55 + 0.45 * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / FRAMES));
+    const name = `throbber-${String(i + 1).padStart(4, '0')}.png`;
+    png(name, CANVAS, CANVAS, cr => eclipse(cr, CANVAS / 2, CANVAS / 2, R, glow));
+}
+// two-step also wants an end animation; it is never played (UseEndAnimation=false).
+png('animation-0001.png', CANVAS, CANVAS, cr => eclipse(cr, CANVAS / 2, CANVAS / 2, R));
+{
+    const probe = new Cairo.Context(new Cairo.ImageSurface(Cairo.Format.ARGB32, 1, 1));
+    const [ink] = wordmark(probe, 40).get_pixel_extents();
+    png('watermark.png', ink.width + 8, ink.height + 8, cr => {
+        const lay = wordmark(cr, 40);
+        cr.setSourceRGB(...WHITE);
+        cr.moveTo(4 - ink.x, 4 - ink.y);
+        PangoCairo.layout_path(cr, lay);
+        cr.fill();
+    });
+}
+png('entry.png', 305, 34, cr => {
+    rounded(cr, 0.5, 0.5, 304, 33, 8);
+    cr.setSourceRGBA(0.1, 0.1, 0.1, 0.9); cr.fillPreserve();
+    cr.setSourceRGBA(...RED, 0.9); cr.setLineWidth(1); cr.stroke();
+});
+png('bullet.png', 10, 10, cr => {
+    cr.setSourceRGB(...WHITE); cr.arc(5, 5, 4, 0, 2 * Math.PI); cr.fill();
+});
+png('lock.png', 35, 34, cr => {
+    // A padlock: red shackle, white body.
+    cr.setSourceRGB(...GLOW); cr.setLineWidth(3.5);
+    cr.arc(17.5, 14, 7, Math.PI, 0); cr.lineTo(24.5, 18); cr.moveTo(10.5, 14); cr.lineTo(10.5, 18); cr.stroke();
+    rounded(cr, 6, 17, 23, 15, 3); cr.setSourceRGB(...WHITE); cr.fill();
+});
+print('logos written under packages/base/usr/share, splash under packages/look');

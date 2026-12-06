@@ -12,8 +12,8 @@ rows still marked **Ubuntu**. Status: **Beslintu** (done), **Ubuntu** (open),
 | SSH/telnet banner | `/etc/issue.net` | Beslintu | diverted `/etc/issue.net` (004/01) |
 | `lsb_release -d` | description | Beslintu | `DISTRIB_DESCRIPTION` (004/01) |
 | Boot menu (GRUB) | entry names | Beslintu | GRUB reads os-release `NAME` (004/01) |
-| Boot splash | logo and name | Ubuntu | Plymouth theme (004/03) |
-| Disk-password prompt | splash style | Ubuntu | Plymouth theme (004/03) |
+| Boot splash | logo and name | Beslintu | Plymouth theme (004/03) |
+| Disk-password prompt | splash style | Beslintu | Plymouth theme (004/03) |
 | Login screen | background and logo | Beslintu | GDM settings drop-in (004/02) |
 | Lock screen | background | Beslintu | eclipse lock image (beslintu-look) |
 | Desktop | wallpaper, theme, panel | Beslintu | beslintu-look |
@@ -26,4 +26,4 @@ Ubuntu's name stays where it is the truth: package names, Ubuntu's servers,
 `ubuntu-*` tools, "Ubuntu Pro", licence texts, and `ID=ubuntu` /
 `DISTRIB_ID=Ubuntu` for programs (DESIGN rule).
 
-Open: 6 (2 handled by spec 004 ticket 03; the installer in M4; 3 not yet planned).
+Open: 4 (the installer in M4; 3 not yet planned).

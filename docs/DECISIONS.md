@@ -105,3 +105,9 @@ Spec 004 allowed rebuilding Yaru's greeter theme if nothing else worked. A
 headless greeter test showed Ubuntu's shell honours `com.ubuntu.login-screen`
 `background-picture-uri` with stock Yaru, so a GDM dconf drop-in is enough: no
 copied theme to go stale on Yaru updates and no compiler dependency.
+
+## 0018: Boot splash on Plymouth's two-step module, not a script theme
+Spec 004 named a script theme. Two-step, which Ubuntu's own splash uses, shows
+the same look (pulsing eclipse as its animation, wordmark below) and brings
+Plymouth's tested password prompt, messages and update screens, where a script
+theme would need all of those written and kept working by us (G2).

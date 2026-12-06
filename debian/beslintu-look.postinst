@@ -7,5 +7,24 @@ if [ "$1" = configure ] && [ -x /usr/share/gdm/generate-config ] && \
    ! systemd-detect-virt --container --quiet 2>/dev/null; then
   /usr/share/gdm/generate-config >/dev/null 2>&1 || true
 fi
+# Boot splash: the Beslintu theme becomes the default (above Ubuntu's bgrt at
+# 110; a theme the owner picked by hand stays). The initramfs carries the
+# splash, so it is rebuilt, but only when the splash or the default changed.
+if [ "$1" = configure ]; then
+  THEMES=/usr/share/plymouth/themes
+  update-alternatives --install $THEMES/default.plymouth default.plymouth \
+    $THEMES/beslintu/beslintu.plymouth 150
+  SUM=$( { readlink -f $THEMES/default.plymouth; cat $THEMES/beslintu/*; } | cksum)
+  STATE=/var/lib/beslintu/look-splash.sum
+  if [ "$SUM" != "$(cat $STATE 2>/dev/null)" ] && command -v update-initramfs >/dev/null && \
+     ! systemd-detect-virt --container --quiet 2>/dev/null; then
+    # Inside dpkg this defers to the initramfs trigger. A failure never stops
+    # the update: the sum stays unrecorded, so the next update tries again.
+    if update-initramfs -u; then
+      mkdir -p /var/lib/beslintu
+      echo "$SUM" > $STATE
+    fi
+  fi
+fi
 #DEBHELPER#
 exit 0
