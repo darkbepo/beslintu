@@ -8,8 +8,8 @@
 # entry to <partition>/ventoy/ventoy.json for every Ubuntu 26.04 desktop ISO on
 # the partition. Booting such an ISO from Ventoy then offers:
 #   Boot without auto installation template   (plain Ubuntu installer)
+#   beslintu-family-machine.yaml   (highlighted)
 #   beslintu-dev-disk.yaml
-#   beslintu-family-machine.yaml
 # Other ventoy.json settings and other ISOs' entries are kept; ISOs are only
 # looked at, never changed. Safe to run again (after adding a new ISO, too).
 set -euo pipefail
@@ -30,7 +30,8 @@ echo "==> Answer files copied to $V/ventoy/script/"
 python3 - "$V" ventoy/script/*.yaml <<'PY'
 import json, os, sys, fnmatch, shutil
 root, templates = sys.argv[1], [os.path.basename(t) for t in sys.argv[2:]]
-mine = ["/ventoy/script/" + t for t in sorted(templates)]
+# Family first: Ventoy highlights the first template.
+mine = ["/ventoy/script/" + t for t in sorted(templates, key=lambda t: ("family" not in t, t))]
 isos = []
 for d, dirs, files in os.walk(root):
     dirs[:] = [x for x in dirs if x not in ("ventoy", "System Volume Information", "$RECYCLE.BIN")]
