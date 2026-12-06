@@ -81,36 +81,14 @@ export function diskLine(disk, size, free) {
 
 // --- Temperatures ----------------------------------------------------------
 // A chip is one /sys/class/hwmon/hwmonN, read by the extension as
-//   {id: 'hwmon8', name: 'k10temp', device: '/sys/devices/...',
-//    temps: [{n: 1, label: 'Tctl', max: 85.8 | null, crit: 86.8 | null}]}
-// (degrees Celsius). pickSensors decides which become card lines.
+//   {id: 'hwmon8', name: 'k10temp', temps: [{n: 1, label: 'Tctl'}, ...]}.
+// pickSensors decides which sensors the card shows: the CPU and the GPU(s),
+// together on one line.
 
-export const HOT = {amber: 85, red: 95};          // CPU and GPU
-export const DISK_HOT = {amber: 70, red: 80};     // when the drive reports no limits
+export const HOT = {amber: 85, red: 95};   // degrees Celsius
 
 const CPU_CHIPS = {k10temp: ['Tctl', 'Tdie'], zenpower: ['Tdie', 'Tctl'], coretemp: ['Package id 0']};
 const GPU_CHIPS = {amdgpu: ['edge'], nouveau: [], i915: ['pkg'], xe: ['pkg']};
-const DISK_CHIPS = {nvme: ['Composite'], drivetemp: []};
-
-// The device a hwmon directory belongs to: .../nvme/nvme0/hwmon4 -> .../nvme/nvme0,
-// .../0:0:0:0/hwmon/hwmon5 -> .../0:0:0:0.
-export function hwmonDevice(path) {
-    return path.replace(/\/hwmon\/hwmon\d+$|\/hwmon\d+$/, '');
-}
-
-// Resolves a sysfs link target against the link's folder ('..' and '.').
-export function resolveLink(dir, target) {
-    if (target.startsWith('/'))
-        return target;
-    const parts = dir.split('/').filter(Boolean);
-    for (const p of target.split('/')) {
-        if (p === '..')
-            parts.pop();
-        else if (p && p !== '.')
-            parts.push(p);
-    }
-    return `/${parts.join('/')}`;
-}
 
 function preferred(chip, labels) {
     for (const l of labels) {
@@ -121,43 +99,23 @@ function preferred(chip, labels) {
     return chip.temps[0];
 }
 
-const sane = v => typeof v === 'number' && v >= 40 && v <= 125;
-
-function diskLimits(t) {
-    if (sane(t.max) && sane(t.crit) && t.crit > t.max)
-        return {amber: t.max, red: t.crit};
-    if (sane(t.crit))
-        return {amber: t.crit - 10, red: t.crit};
-    if (sane(t.max))
-        return {amber: t.max, red: t.max + 10};
-    return DISK_HOT;
-}
-
-// rootBlock: the sysfs path of the block device holding / (or null).
-// Returns [{name, chip, n, amber, red}], CPU first, then GPU(s), then one disk.
-export function pickSensors(chips, rootBlock) {
+// Returns [{name, chip, n, amber, red}]: the CPU first, then the GPU(s).
+export function pickSensors(chips) {
     const out = [];
     const withTemps = chips.filter(c => c.temps.length);
-    const add = (name, chip, t, limits) => out.push({name, chip: chip.id, n: t.n, ...limits});
+    const add = (name, chip, t) => out.push({name, chip: chip.id, n: t.n, ...HOT});
 
     const cpu = withTemps.find(c => c.name in CPU_CHIPS);
     if (cpu)
-        add('CPU', cpu, preferred(cpu, CPU_CHIPS[cpu.name]), HOT);
+        add('CPU', cpu, preferred(cpu, CPU_CHIPS[cpu.name]));
 
     const gpus = withTemps.filter(c => c.name in GPU_CHIPS);
     gpus.forEach((g, i) => add(gpus.length > 1 ? `GPU ${i + 1}` : 'GPU', g,
-        preferred(g, GPU_CHIPS[g.name]), HOT));
-
-    const disks = withTemps.filter(c => c.name in DISK_CHIPS);
-    const disk = disks.find(c => rootBlock && rootBlock.startsWith(`${c.device}/`)) ?? disks[0];
-    if (disk) {
-        const t = preferred(disk, DISK_CHIPS[disk.name]);
-        add('Disk', disk, t, diskLimits(t));
-    }
+        preferred(g, GPU_CHIPS[g.name])));
     return out;
 }
 
-export function tempLine(sensor, celsius) {
+export function tempReading(sensor, celsius) {
     if (typeof celsius !== 'number' || !Number.isFinite(celsius) || celsius <= -40)
         return null;
     return {

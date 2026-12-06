@@ -40,12 +40,6 @@ async function readOpt(path, cancel) {
     }
 }
 
-async function linkTarget(path, cancel) {
-    const info = await Gio.File.new_for_path(path).query_info_async('standard::symlink-target',
-        Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS, GLib.PRIORITY_LOW, cancel);
-    return info.get_symlink_target();
-}
-
 async function listDir(path, cancel) {
     const en = await Gio.File.new_for_path(path).enumerate_children_async('standard::name',
         Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS, GLib.PRIORITY_LOW, cancel);
@@ -68,7 +62,6 @@ async function readChips(cancel) {
     for (const id of (await listDir(HWMON, cancel)).sort()) {
         const dir = `${HWMON}/${id}`;
         try {
-            const device = Card.hwmonDevice(Card.resolveLink(HWMON, await linkTarget(dir, cancel)));
             const name = await readOpt(`${dir}/name`, cancel);
             const temps = [];
             for (const f of await listDir(dir, cancel)) {
@@ -76,33 +69,16 @@ async function readChips(cancel) {
                 if (!m)
                     continue;
                 const n = Number(m[1]);
-                temps.push({n, label: await readOpt(`${dir}/temp${n}_label`, cancel),
-                    max: milli(await readOpt(`${dir}/temp${n}_max`, cancel)),
-                    crit: milli(await readOpt(`${dir}/temp${n}_crit`, cancel))});
+                temps.push({n, label: await readOpt(`${dir}/temp${n}_label`, cancel)});
             }
             temps.sort((a, b) => a.n - b.n);
-            chips.push({id, name, device, temps});
+            chips.push({id, name, temps});
         } catch (e) {
             if (isCancel(e))
                 throw e;
         }
     }
     return chips;
-}
-
-// The sysfs path of the block device that holds /, or null.
-async function rootBlock(mounts, cancel) {
-    const root = mounts.find(m => m.mountpoint === '/');
-    const dev = root?.device.match(/^\/dev\/([^/]+)$/)?.[1];
-    if (!dev)
-        return null;
-    try {
-        return Card.resolveLink('/sys/class/block', await linkTarget(`/sys/class/block/${dev}`, cancel));
-    } catch (e) {
-        if (isCancel(e))
-            throw e;
-        return null;
-    }
 }
 
 class Row {
@@ -133,13 +109,42 @@ class Row {
     }
 }
 
+// CPU and GPU temperatures side by side on one line.
+class TempLine {
+    constructor(sensors) {
+        this.actor = new St.BoxLayout({style_class: 'bsc-row bsc-temps'});
+        this._items = sensors.map((s, i) => {
+            const item = new St.BoxLayout({style_class: 'bsc-temp', x_expand: i < sensors.length - 1});
+            const value = new St.Label({style_class: 'bsc-value'});
+            item.add_child(new St.Label({style_class: 'bsc-name', text: s.name}));
+            item.add_child(value);
+            this.actor.add_child(item);
+            return {item, value};
+        });
+    }
+
+    // readings[i] is a tempReading result or null (no reading: hidden).
+    set(readings) {
+        readings.forEach((r, i) => {
+            const {item, value} = this._items[i];
+            item.visible = !!r;
+            if (!r)
+                return;
+            value.text = r.text;
+            for (const l of ['amber', 'red'])
+                l === r.level ? item.add_style_class_name(l) : item.remove_style_class_name(l);
+        });
+        this.actor.visible = readings.some(r => r);
+    }
+}
+
 export default class StatusCardExtension extends Extension {
     enable() {
         this._cancel = new Gio.Cancellable();
         this._card = new St.BoxLayout({style_class: 'beslintu-status-card', vertical: true,
             reactive: false});
         this._disks = new St.BoxLayout({vertical: true, style: 'spacing: 8px;'});
-        this._temps = new St.BoxLayout({vertical: true, style: 'spacing: 4px;'});
+        this._temps = new St.BoxLayout({vertical: true});
         this._card.add_child(this._disks);
         this._card.add_child(this._temps);
         this._card.hide();   // until there is something to show
@@ -153,7 +158,7 @@ export default class StatusCardExtension extends Extension {
 
         this._mounts = null;
         this._sensors = [];
-        this._tempRows = [];
+        this._tempLine = null;
         this._ticks = 0;
         this._busy = false;
         this._refresh();
@@ -170,7 +175,8 @@ export default class StatusCardExtension extends Extension {
             obj.disconnect(id);
         this._card.destroy();
         this._card = this._disks = this._temps = this._signals = this._cancel = this._timer = null;
-        this._sensors = this._tempRows = [];
+        this._sensors = [];
+        this._tempLine = null;
     }
 
     _place() {
@@ -190,11 +196,11 @@ export default class StatusCardExtension extends Extension {
         try {
             const text = await readText('/proc/self/mounts', cancel);
             if (text !== this._mounts) {
-                // New or removed mounts: new disk lines, and / may sit elsewhere.
+                // New or removed mounts: new disk lines; sensors are looked up again too.
                 this._mounts = text;
                 const mounts = Card.parseMounts(text);
                 await this._refreshDisks(mounts, cancel);
-                await this._findSensors(mounts, cancel);
+                await this._findSensors(cancel);
             } else if (this._ticks % DISK_EVERY === 0) {
                 await this._refreshDisks(Card.parseMounts(text), cancel);
             }
@@ -234,29 +240,29 @@ export default class StatusCardExtension extends Extension {
         this._update();
     }
 
-    async _findSensors(mounts, cancel) {
-        this._sensors = Card.pickSensors(await readChips(cancel), await rootBlock(mounts, cancel));
+    async _findSensors(cancel) {
+        this._sensors = Card.pickSensors(await readChips(cancel));
         this._temps.destroy_all_children();
-        this._tempRows = this._sensors.map(() => new Row(false));
-        for (const row of this._tempRows) {
-            row.actor.hide();   // until it has a reading
-            this._temps.add_child(row.actor);
+        this._tempLine = null;
+        if (this._sensors.length) {
+            this._tempLine = new TempLine(this._sensors);
+            this._tempLine.actor.hide();   // until it has a reading
+            this._temps.add_child(this._tempLine.actor);
         }
     }
 
     async _readTemps(cancel) {
-        for (const [i, s] of this._sensors.entries()) {
-            const line = Card.tempLine(s, milli(await readOpt(`${HWMON}/${s.chip}/temp${s.n}_input`, cancel)));
-            const row = this._tempRows[i];
-            if (line)
-                row.set(line);
-            row.actor.visible = !!line;
-        }
+        if (!this._tempLine)
+            return;
+        const readings = [];
+        for (const s of this._sensors)
+            readings.push(Card.tempReading(s, milli(await readOpt(`${HWMON}/${s.chip}/temp${s.n}_input`, cancel))));
+        this._tempLine.set(readings);
         this._update();
     }
 
     _update() {
-        this._temps.visible = this._tempRows.some(r => r.actor.visible);
+        this._temps.visible = !!this._tempLine?.actor.visible;
         this._card.visible = this._disks.get_n_children() > 0 || this._temps.visible;
     }
 }

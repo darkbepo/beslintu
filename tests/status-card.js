@@ -66,64 +66,50 @@ check('sizes: small, large and terabytes',
         C.formatSize(1863 * GB), C.formatSize(20 * 1024 * GB)],
     ['4.3 GB', '36 GB', '999 GB', '1.8 TB', '20 TB']);
 
-// --- Temperatures ----------------------------------------------------------
-const P = '/sys/devices/pci0000:00';
-check('sysfs links resolve and hwmon folders map to their device',
-    [C.resolveLink('/sys/class/hwmon', `../../devices/pci0000:00/0000:00:02.4/0000:02:00.0/nvme/nvme0/hwmon4`),
-        C.hwmonDevice(`${P}/0000:02:00.0/nvme/nvme0/hwmon4`),
-        C.hwmonDevice(`${P}/0000:00:18.3/hwmon/hwmon8`)],
-    [`${P}/0000:00:02.4/0000:02:00.0/nvme/nvme0/hwmon4`, `${P}/0000:02:00.0/nvme/nvme0`,
-        `${P}/0000:00:18.3`]);
-
-const t = (n, label, max = null, crit = null) => ({n, label, max, crit});
-// The dev disk on the ThinkPad: AMD CPU and GPU, internal NVMe, / on a USB disk.
+// --- Temperatures: CPU and GPU, on one line ------------------------------
+const t = (n, label) => ({n, label});
+// The dev disk on the ThinkPad: AMD CPU and GPU; NVMe, ACPI and ThinkPad sensors left out.
 const thinkpad = [
-    {id: 'hwmon2', name: 'acpitz', device: `${P}/LNXTHERM`, temps: [t(1, null), t(2, null)]},
-    {id: 'hwmon3', name: 'BAT0', device: `${P}/PNP0C0A`, temps: []},
-    {id: 'hwmon4', name: 'nvme', device: `${P}/0000:02:00.0/nvme/nvme0`,
-        temps: [t(1, 'Composite', 85.85, 86.85), t(2, 'Sensor 1', 65261.85), t(3, 'Sensor 2')]},
-    {id: 'hwmon6', name: 'thinkpad', device: `${P}/thinkpad_hwmon`, temps: [t(1, 'CPU'), t(2, 'GPU')]},
-    {id: 'hwmon8', name: 'k10temp', device: `${P}/0000:00:18.3`, temps: [t(1, 'Tctl')]},
-    {id: 'hwmon12', name: 'amdgpu', device: `${P}/0000:74:00.0`, temps: [t(1, 'edge')]},
+    {id: 'hwmon2', name: 'acpitz', temps: [t(1, null), t(2, null)]},
+    {id: 'hwmon3', name: 'BAT0', temps: []},
+    {id: 'hwmon4', name: 'nvme', temps: [t(1, 'Composite'), t(2, 'Sensor 1')]},
+    {id: 'hwmon6', name: 'thinkpad', temps: [t(1, 'CPU'), t(2, 'GPU')]},
+    {id: 'hwmon8', name: 'k10temp', temps: [t(1, 'Tctl')]},
+    {id: 'hwmon12', name: 'amdgpu', temps: [t(1, 'edge')]},
 ];
-check('ThinkPad: CPU Tctl, GPU edge, internal NVMe with its own limits (/ is on USB)',
-    C.pickSensors(thinkpad, `${P}/0000:75:00.3/usb7/7-1/host0/target0:0:0/0:0:0:0/block/sda/sda4`),
+check('ThinkPad: CPU Tctl and GPU edge only',
+    C.pickSensors(thinkpad),
     [{name: 'CPU', chip: 'hwmon8', n: 1, amber: 85, red: 95},
-        {name: 'GPU', chip: 'hwmon12', n: 1, amber: 85, red: 95},
-        {name: 'Disk', chip: 'hwmon4', n: 1, amber: 85.85, red: 86.85}]);
+        {name: 'GPU', chip: 'hwmon12', n: 1, amber: 85, red: 95}]);
 
-// An AMD desktop with two NVMe drives, / on the second; two Radeon GPUs.
+// An AMD desktop with two Radeon GPUs.
 const desktop = [
-    {id: 'hwmon0', name: 'nvme', device: `${P}/0000:01:00.0/nvme/nvme0`, temps: [t(1, 'Composite', 84.85, 89.85)]},
-    {id: 'hwmon1', name: 'nvme', device: `${P}/0000:05:00.0/nvme/nvme1`, temps: [t(1, 'Composite')]},
-    {id: 'hwmon2', name: 'amdgpu', device: `${P}/0000:03:00.0`, temps: [t(1, 'junction'), t(2, 'edge'), t(3, 'mem')]},
-    {id: 'hwmon3', name: 'k10temp', device: `${P}/0000:00:18.3`, temps: [t(1, 'Tccd1'), t(2, 'Tctl')]},
-    {id: 'hwmon4', name: 'amdgpu', device: `${P}/0000:0e:00.0`, temps: [t(1, 'edge')]},
+    {id: 'hwmon0', name: 'nvme', temps: [t(1, 'Composite')]},
+    {id: 'hwmon2', name: 'amdgpu', temps: [t(1, 'junction'), t(2, 'edge'), t(3, 'mem')]},
+    {id: 'hwmon3', name: 'k10temp', temps: [t(1, 'Tccd1'), t(2, 'Tctl')]},
+    {id: 'hwmon4', name: 'amdgpu', temps: [t(1, 'edge')]},
 ];
-check('AMD desktop: Tctl over Tccd1, two GPUs numbered, the NVMe holding / with default limits',
-    C.pickSensors(desktop, `${P}/0000:05:00.0/nvme/nvme1/nvme1n1/nvme1n1p2`).map(s => `${s.name}:${s.chip}/${s.n}:${s.amber}-${s.red}`),
-    ['CPU:hwmon3/2:85-95', 'GPU 1:hwmon2/2:85-95', 'GPU 2:hwmon4/1:85-95', 'Disk:hwmon1/1:70-80']);
+check('AMD desktop: Tctl over Tccd1, edge over junction, two GPUs numbered',
+    C.pickSensors(desktop).map(s => `${s.name}:${s.chip}/${s.n}`),
+    ['CPU:hwmon3/2', 'GPU 1:hwmon2/2', 'GPU 2:hwmon4/1']);
 
-// An Intel laptop: coretemp package, i915 without sensors, SATA disk via drivetemp.
+// An Intel laptop: coretemp package; i915 without sensors gives no GPU.
 const intel = [
-    {id: 'hwmon1', name: 'coretemp', device: `${P}/coretemp.0`,
-        temps: [t(1, 'Package id 0', 100, 100), t(2, 'Core 0', 100, 100)]},
-    {id: 'hwmon2', name: 'i915', device: `${P}/0000:00:02.0`, temps: []},
-    {id: 'hwmon3', name: 'drivetemp', device: `${P}/ata1/host0/target0:0:0/0:0:0:0`, temps: [t(1, null, 60, 70)]},
+    {id: 'hwmon1', name: 'coretemp', temps: [t(2, 'Core 0'), t(1, 'Package id 0')]},
+    {id: 'hwmon2', name: 'i915', temps: []},
+    {id: 'hwmon3', name: 'drivetemp', temps: [t(1, null)]},
 ];
-check('Intel laptop: package temperature, no GPU line, SATA disk with its limits',
-    C.pickSensors(intel, `${P}/ata1/host0/target0:0:0/0:0:0:0/block/sda/sda2`).map(s => `${s.name}:${s.chip}/${s.n}:${s.amber}-${s.red}`),
-    ['CPU:hwmon1/1:85-95', 'Disk:hwmon3/1:60-70']);
+check('Intel laptop: package temperature, no GPU',
+    C.pickSensors(intel).map(s => `${s.name}:${s.chip}/${s.n}`), ['CPU:hwmon1/1']);
 
-check('VM: no sensors, no lines', C.pickSensors([], null), []);
-check('unknown root disk: the first disk sensor', C.pickSensors(desktop, null).at(-1).chip, 'hwmon0');
+check('NVIDIA driver or VM: no sensors, no line', C.pickSensors([{id: 'hwmon0', name: 'nvme', temps: [t(1, 'Composite')]}]), []);
 
 const cpu = {name: 'CPU', amber: 85, red: 95};
-check('temperature lines: rounded, normal/amber/red',
-    [C.tempLine(cpu, 52.4), C.tempLine(cpu, 85).level, C.tempLine(cpu, 95.2).level],
+check('readings: rounded, normal/amber/red',
+    [C.tempReading(cpu, 52.4), C.tempReading(cpu, 85).level, C.tempReading(cpu, 95.2).level],
     [{name: 'CPU', text: '52 °C', level: 'normal'}, 'amber', 'red']);
-check('temperature lines: unreadable values give no line',
-    [C.tempLine(cpu, NaN), C.tempLine(cpu, undefined), C.tempLine(cpu, -273)], [null, null, null]);
+check('readings: unreadable values give nothing',
+    [C.tempReading(cpu, NaN), C.tempReading(cpu, undefined), C.tempReading(cpu, -273)], [null, null, null]);
 
 if (failed) {
     print(`${failed} failed`);

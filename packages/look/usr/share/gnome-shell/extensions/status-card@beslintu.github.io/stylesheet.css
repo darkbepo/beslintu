@@ -10,6 +10,8 @@
 .beslintu-status-card .bsc-row { spacing: 3px; }
 .beslintu-status-card .bsc-head { spacing: 8px; }
 .beslintu-status-card .bsc-name { font-weight: bold; }
+.beslintu-status-card .bsc-temps { spacing: 16px; }
+.beslintu-status-card .bsc-temp { spacing: 6px; }
 .beslintu-status-card .bsc-value { color: rgba(255, 255, 255, 0.85); }
 .beslintu-status-card .bsc-bar {
   height: 6px;

@@ -22,8 +22,8 @@ right, so they don't collide). It shows two things:
 
 - **Disks:** each real disk the user has mounted, with a bar and "36 GB free of
   187 GB".
-- **Temperatures:** CPU, GPU and system-disk temperature, where the hardware
-  reports them.
+- **Temperatures:** CPU and GPU temperature side by side on one line, where
+  the hardware reports them.
 
 It stays quiet: a line turns amber or red when a disk is nearly full or a part
 is running hot, and nothing else happens. It ships as Beslintu's own GNOME
@@ -37,7 +37,7 @@ and it stays off.
 2. As a family member, I want the card to show free space in GB like Windows does, so that I understand it without learning anything new.
 3. As a family member, I want a disk line to turn amber when it is nearly full and red when it is almost full, so that I notice without reading numbers.
 4. As a family member, I want to see the CPU temperature, so that I can tell when the machine runs hot.
-5. As a family member, I want to see the GPU and system-disk temperature where the machine reports them, so that the usual hot parts are covered.
+5. As a family member, I want to see the GPU temperature next to the CPU's where the machine reports it, so that the usual hot parts are covered on one line.
 6. As a family member, I want a temperature to turn amber or red when it nears the part's limit, so that I notice overheating without knowing what is normal.
 7. As a family member, I want the card in the top-left corner, so that it doesn't collide with desktop icons, which fill from the right.
 8. As a family member, I want windows to cover the card like they cover the wallpaper, so that it never gets in the way of my work.
@@ -70,7 +70,7 @@ and it stays off.
   and desktop icons draw above it; it takes no input, so clicks reach the
   desktop. It moves with monitor and work-area changes.
 - **Two modules.** A small pure module does all decisions: which mounts count
-  as disks, how they are named, which hwmon sensors are CPU, GPU and disk,
+  as disks, how they are named, which hwmon sensors are CPU and GPU,
   warning levels and text formatting. The extension module only reads the
   files, calls the pure module, and draws. The pure module imports nothing
   from GNOME Shell, so it can be tested outside it.
@@ -86,10 +86,11 @@ and it stays off.
   - GPU: `amdgpu` (edge) or `nouveau`/`i915`/`xe` where they report one; amber
     85 °C, red 95 °C. NVIDIA's own driver reports nothing in hwmon and is left
     out rather than running `nvidia-smi` every few seconds.
-  - System disk: the `nvme` or `drivetemp` sensor belonging to the disk that
-    holds `/` (Composite), else the first one found; amber/red from the
-    sensor's own `max`/`crit` where it reports them, else 70/80 °C.
-  - A sensor that is missing or unreadable gives no line. In a VM the card
+  - CPU and GPU share one line ("CPU 48 °C   GPU 44 °C"); each value turns
+    amber or red on its own. Disk temperatures are not shown (dropped by the
+    owner on 2026-12-06 to keep the card short).
+  - A sensor that is missing or unreadable is left out; with neither, there
+    is no temperature line. In a VM the card
     shows disks only.
 - **Refresh.** Temperatures every 5 s, disks every 30 s and when mounts change.
   Reads are asynchronous so the shell never stalls on a slow disk. All timers
@@ -106,7 +107,7 @@ and it stays off.
   lines and fake hwmon trees (AMD desktop, Intel laptop, the dev disk's
   ThinkPad, a VM with no sensors). Checks: the right disks are shown and named,
   boot/snap/small/read-only mounts are left out, duplicates collapse, the
-  right sensors become CPU/GPU/disk, thresholds give normal/amber/red, and
+  right sensors become CPU and GPU, thresholds give normal/amber/red, and
   formatting ("36 GB free of 187 GB", "52 °C").
 - **Package checks in the container test (existing seam).** The extension's
   files are installed, its metadata lists shell version 50, the override's
@@ -131,6 +132,7 @@ and it stays off.
 - NVIDIA proprietary-driver GPU temperature.
 - Translations.
 - Clicking the card to open Disk Usage Analyzer or similar.
+- Disk temperatures (built, then dropped by the owner on 2026-12-06).
 
 ## Further Notes
 
