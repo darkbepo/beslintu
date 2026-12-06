@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# site-deploy: publishes site/ as https://beslintu.polisi.dk from the Mac mini.
+#
+#   scripts/site-deploy [SSH_HOST]     (default: macmini)
+#
+# Copies site/ to ~/beslintu-site/www on the host, then (asking for the sudo
+# password there) installs it to /var/www/beslintu and adds a
+# beslintu.polisi.dk block to Caddy if it isn't there yet. Caddy fetches the
+# HTTPS certificate itself once DNS points beslintu.polisi.dk at the house.
+# Safe to run again; later runs only update the files.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+HOST=${1:-macmini}
+ssh "$HOST" 'mkdir -p ~/beslintu-site/www'
+rsync -a --delete site/ "$HOST":beslintu-site/www/
+ssh "$HOST" 'cat > ~/beslintu-site/activate.sh' <<'SH'
+#!/bin/sh
+# Installs ~/beslintu-site/www as beslintu.polisi.dk in Caddy. Run with sudo.
+set -e
+SRC=$(dirname "$0")/www
+install -d -m 755 /var/www/beslintu
+rsync -a --delete --chmod=D755,F644 "$SRC"/ /var/www/beslintu/
+CF=/etc/caddy/Caddyfile
+if ! grep -q '^beslintu.polisi.dk' "$CF"; then
+  cp -n "$CF" "$CF.before-beslintu"
+  NEW=$(mktemp)
+  cat "$CF" - > "$NEW" <<'CADDY'
+
+beslintu.polisi.dk {
+	root * /var/www/beslintu
+	encode gzip
+	file_server
+	header Cache-Control "public, max-age=3600"
+}
+CADDY
+  caddy validate --config "$NEW" --adapter caddyfile
+  install -m 644 "$NEW" "$CF"; rm -f "$NEW"
+  systemctl reload caddy
+  echo "OK: beslintu.polisi.dk added to Caddy"
+else
+  echo "OK: files updated (Caddy already serves beslintu.polisi.dk)"
+fi
+SH
+ssh -t "$HOST" 'sudo sh ~/beslintu-site/activate.sh'
