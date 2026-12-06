@@ -1,0 +1,15 @@
+#!/bin/sh
+set -e
+# Ubuntu's name files move aside to *.ubuntu (dpkg keeps updating them there);
+# /usr/lib/beslintu/brand writes Beslintu's versions in their place.
+if [ "$1" = install ] || [ "$1" = upgrade ]; then
+  for f in /usr/lib/os-release /etc/issue /etc/issue.net /etc/lsb-release; do
+    if ! dpkg-divert --listpackage "$f" | grep -qx beslintu-base; then
+      dpkg-divert --package beslintu-base --add --rename --divert "$f.ubuntu" "$f" >/dev/null
+      # Until brand runs, keep a copy in place so nothing sees the file missing.
+      [ -e "$f" ] || cp -p "$f.ubuntu" "$f"
+    fi
+  done
+fi
+#DEBHELPER#
+exit 0

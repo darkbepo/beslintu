@@ -1,0 +1,29 @@
+# Branding checklist
+
+Every place a person can see the system's name. G3's metric is the number of
+rows still marked **Ubuntu**. Status: **Beslintu** (done), **Ubuntu** (open),
+**n/a** (Ubuntu's name is correct there, e.g. a link to Ubuntu's servers).
+
+| Where | What shows | Status | How (spec) |
+|-------|-----------|--------|------------|
+| Settings › About | name and logo | Beslintu | os-release `PRETTY_NAME` and `LOGO` (004/01) |
+| `hostnamectl`, `/etc/os-release` | "Operating System" | Beslintu | os-release (004/01) |
+| Text console login | `/etc/issue` banner | Beslintu | diverted `/etc/issue` (004/01) |
+| SSH/telnet banner | `/etc/issue.net` | Beslintu | diverted `/etc/issue.net` (004/01) |
+| `lsb_release -d` | description | Beslintu | `DISTRIB_DESCRIPTION` (004/01) |
+| Boot menu (GRUB) | entry names | Beslintu | GRUB reads os-release `NAME` (004/01) |
+| Boot splash | logo and name | Ubuntu | Plymouth theme (004/03) |
+| Disk-password prompt | splash style | Ubuntu | Plymouth theme (004/03) |
+| Login screen | background and logo | Ubuntu | GDM settings (004/02) |
+| Lock screen | background | Beslintu | eclipse lock image (beslintu-look) |
+| Desktop | wallpaper, theme, panel | Beslintu | beslintu-look |
+| Installer | Ubuntu installer | Ubuntu | M4 |
+| First-login welcome | "Welcome to Ubuntu" | Ubuntu | not covered yet |
+| Software Updater | Ubuntu in its texts | Ubuntu | not covered yet |
+| Login message of the day (SSH) | Ubuntu help texts | Ubuntu | not covered yet |
+
+Ubuntu's name stays where it is the truth: package names, Ubuntu's servers,
+`ubuntu-*` tools, "Ubuntu Pro", licence texts, and `ID=ubuntu` /
+`DISTRIB_ID=Ubuntu` for programs (DESIGN rule).
+
+Open: 7 (3 handled by spec 004 tickets 02-03; the installer in M4; 3 not yet planned).

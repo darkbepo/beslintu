@@ -1,0 +1,98 @@
+#!/usr/bin/env -S gjs -m
+// make-logos: draws the Beslintu eclipse logo and writes the files the
+// packages ship. Run after changing the design; the outputs are committed.
+//
+//   scripts/make-logos
+//
+// The wordmark is set in the Ubuntu font and stored as outlines, so machines
+// render it without the font.
+import Cairo from 'cairo';
+import GLib from 'gi://GLib';
+import Pango from 'gi://Pango';
+import PangoCairo from 'gi://PangoCairo';
+
+const here = GLib.path_get_dirname(GLib.filename_from_uri(import.meta.url)[0]);
+const BASE = GLib.canonicalize_filename(`${here}/../packages/base/usr/share`, null);
+const RED = [0.878, 0.106, 0.141], GLOW = [1.0, 0.294, 0.243], HOT = [1.0, 0.82, 0.77];
+const WHITE = [1, 1, 1], DARK = [0.17, 0.17, 0.17];
+
+// Black disc with a glowing red ring; r is the disc radius.
+export function eclipse(cr, cx, cy, r, glow = true) {
+    if (glow) {
+        const g = new Cairo.RadialGradient(cx, cy, r, cx, cy, r * 1.75);
+        g.addColorStopRGBA(0, ...RED, 0.85);
+        g.addColorStopRGBA(0.2, ...RED, 0.45);
+        g.addColorStopRGBA(0.55, ...RED, 0.12);
+        g.addColorStopRGBA(1, ...RED, 0);
+        cr.setSource(g); cr.arc(cx, cy, r * 1.75, 0, 2 * Math.PI); cr.fill();
+    }
+    // The ring: hot white-red at the disc's edge, fading out into red.
+    const g = new Cairo.RadialGradient(cx, cy, r * 0.99, cx, cy, r * 1.12);
+    g.addColorStopRGBA(0, ...HOT, 1);
+    g.addColorStopRGBA(0.3, ...GLOW, 1);
+    g.addColorStopRGBA(1, ...RED, 0);
+    cr.setSource(g); cr.arc(cx, cy, r * 1.12, 0, 2 * Math.PI); cr.fill();
+    cr.setSourceRGB(0, 0, 0); cr.arc(cx, cy, r, 0, 2 * Math.PI); cr.fill();
+}
+
+function wordmark(cr, size) {
+    const layout = PangoCairo.create_layout(cr);
+    layout.set_font_description(Pango.FontDescription.from_string(`Ubuntu Medium ${size}px`));
+    layout.set_text('Beslintu', -1);
+    return layout;
+}
+
+function surface(path, w, h, png) {
+    return png ? new Cairo.ImageSurface(Cairo.Format.ARGB32, w, h) : new Cairo.SVGSurface(path, w, h);
+}
+
+function finish(surf, path, png) {
+    if (png)
+        surf.writeToPNG(path);
+    surf.finish();
+}
+
+// Eclipse left, 'Beslintu' right; height in px (SVG user units).
+function textLogo(path, color, height = 128, png = false) {
+    const r = height * 0.30, pad = height * 0.5 - r * 1.16;
+    const probe = new Cairo.Context(new Cairo.ImageSurface(Cairo.Format.ARGB32, 1, 1));
+    const [ink0] = wordmark(probe, height * 0.46).get_pixel_extents();
+    const textX = pad + 2 * r * 1.16 + height * 0.16;
+    const width = Math.ceil(textX + ink0.width + height * 0.08);
+    const surf = surface(path, width, height, png);
+    const cr = new Cairo.Context(surf);
+    eclipse(cr, pad + r * 1.16, height / 2, r);
+    const lay = wordmark(cr, height * 0.46);
+    const [ink] = lay.get_pixel_extents();
+    cr.setSourceRGB(...color);
+    cr.moveTo(textX - ink.x, height / 2 - (ink.y + ink.height / 2));
+    PangoCairo.layout_path(cr, lay);
+    cr.fill();
+    cr.$dispose();
+    finish(surf, path, png);
+}
+
+function icon(path, size = 128, png = false) {
+    const surf = surface(path, size, size, png);
+    const cr = new Cairo.Context(surf);
+    eclipse(cr, size / 2, size / 2, size * 0.5 / 1.75);
+    cr.$dispose();
+    finish(surf, path, png);
+}
+
+function out(rel) {
+    const p = `${BASE}/${rel}`;
+    GLib.mkdir_with_parents(GLib.path_get_dirname(p), 0o755);
+    return p;
+}
+
+// Icon theme: the About page and anything asking for os-release's LOGO.
+icon(out('icons/hicolor/scalable/apps/beslintu-logo.svg'));
+textLogo(out('icons/hicolor/scalable/apps/beslintu-logo-text.svg'), DARK);
+textLogo(out('icons/hicolor/scalable/apps/beslintu-logo-text-dark.svg'), WHITE);
+for (const s of [48, 64, 128, 256])
+    icon(out(`icons/hicolor/${s}x${s}/apps/beslintu-logo.png`), s, true);
+// Bitmaps for the login screen and the boot splash (white wordmark on dark).
+textLogo(out('pixmaps/beslintu-logo-text-dark.png'), WHITE, 96, true);
+icon(out('pixmaps/beslintu-logo.png'), 256, true);
+print('logos written under packages/base/usr/share');

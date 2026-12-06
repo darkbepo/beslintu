@@ -1,5 +1,19 @@
 #!/bin/sh
 set -e
+# Give Ubuntu's name files back (also on remove: the branding goes with the package).
+if [ "$1" = remove ] || [ "$1" = purge ] || [ "$1" = abort-install ]; then
+  for f in /usr/lib/os-release /etc/issue /etc/issue.net /etc/lsb-release; do
+    if dpkg-divert --listpackage "$f" | grep -qx beslintu-base; then
+      rm -f "$f"
+      dpkg-divert --package beslintu-base --remove --rename --divert "$f.ubuntu" "$f" >/dev/null
+    fi
+  done
+  if [ -x /usr/sbin/update-grub ] && [ -e /boot/grub/grub.cfg ] && \
+     grep -q "menuentry 'Beslintu" /boot/grub/grub.cfg && \
+     ! systemd-detect-virt --container --quiet 2>/dev/null; then
+    update-grub >/dev/null 2>&1 || true
+  fi
+fi
 case "$1" in
   remove) rm -f /etc/apt/sources.list.d/beslintu.sources ;;
   purge)  rm -f /etc/apt/sources.list.d/beslintu.sources; rm -rf /etc/beslintu ;;

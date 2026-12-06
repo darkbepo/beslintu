@@ -30,6 +30,8 @@ UU_CONF=/etc/apt/apt.conf.d/52beslintu-unattended-upgrades
 
 BESLINTU_PKGS(){ dpkg-query -W -f '${Package} ' 'beslintu-*' 2>/dev/null; }
 purge_all(){ apt-get purge -y $(BESLINTU_PKGS) >/dev/null 2>&1; rm -rf /var/lib/beslintu /var/lib/apt/lists/*_repo_* /var/lib/apt/lists/*_prev_*; }
+# base-files as the image ships it, to compare with after purge.
+BF_VERIFY0=$(dpkg --verify base-files 2>&1)
 APPS="brave-browser anydesk discord parsec"
 HELPER=/usr/lib/beslintu/vendor-apps
 
@@ -134,6 +136,23 @@ for p in linux-firmware amd64-microcode intel-microcode mesa-vulkan-drivers mesa
   case " $REC " in *" $p "*) ;; *) fail "hardware package $p not recommended"; continue ;; esac
   check "hardware package $p recommended and in the archive" apt-cache show "$p"
 done
+
+if [ -x /usr/lib/beslintu/brand ]; then
+section "Branding (name and logo)"
+check "os-release: NAME is Beslintu" bash -c '[ "$(. /etc/os-release && echo "$NAME")" = Beslintu ]'
+check "os-release: PRETTY_NAME is Beslintu plus Ubuntu's version" bash -c '[ "$(. /etc/os-release && echo "$PRETTY_NAME")" = "Beslintu $(. /usr/lib/os-release.ubuntu && echo "$VERSION")" ]'
+check "os-release: ID stays ubuntu, version fields unchanged" bash -c 'for k in ID ID_LIKE VERSION_ID VERSION_CODENAME UBUNTU_CODENAME; do [ "$(. /usr/lib/os-release && eval echo \$$k)" = "$(. /usr/lib/os-release.ubuntu && eval echo \$$k)" ] || exit 1; done; [ "$(. /usr/lib/os-release && echo $ID)" = ubuntu ]'
+check "os-release: Beslintu logo and home page" bash -c '. /etc/os-release && [ "$LOGO" = beslintu-logo ] && [ "$HOME_URL" = https://beslintu.polisi.dk/ ]'
+check "Ubuntu's name files kept aside as *.ubuntu (diverted)" bash -c 'for f in /usr/lib/os-release /etc/issue /etc/issue.net /etc/lsb-release; do [ "$(dpkg-divert --listpackage $f)" = beslintu-base ] && [ -s $f.ubuntu ] || exit 1; done'
+check "console login and issue.net say Beslintu" bash -c 'grep -q "^Beslintu 26.04" /etc/issue && grep -q "^Beslintu 26.04" /etc/issue.net'
+check "lsb-release: Beslintu description, DISTRIB_ID stays Ubuntu" bash -c 'grep -q "^DISTRIB_DESCRIPTION=\"Beslintu 26.04" /etc/lsb-release && grep -qx DISTRIB_ID=Ubuntu /etc/lsb-release'
+check "logo icons and bitmaps installed" bash -c 'for f in scalable/apps/beslintu-logo.svg scalable/apps/beslintu-logo-text.svg scalable/apps/beslintu-logo-text-dark.svg 256x256/apps/beslintu-logo.png; do test -s /usr/share/icons/hicolor/$f || exit 1; done; test -s /usr/share/pixmaps/beslintu-logo-text-dark.png'
+# A base-files update must brand the files again, with no question asked.
+echo 'NAME="stale"' > /usr/lib/os-release; echo stale > /etc/issue
+OUT=$(apt-get install -y --reinstall base-files 2>&1 </dev/null); RC=$?
+if [ $RC -eq 0 ] && ! grep -qi 'configuration file' <<<"$OUT"; then pass "base-files update runs without questions"; else fail "base-files update"; tail -5 <<<"$OUT"; fi
+check "base-files update brands the name files again" bash -c '[ "$(. /etc/os-release && echo "$NAME")" = Beslintu ] && grep -q "^Beslintu" /etc/issue'
+fi
 fi
 
 if dpkg -s beslintu-desktop >/dev/null 2>&1 || apt-cache show beslintu-desktop >/dev/null 2>&1; then
@@ -282,6 +301,7 @@ if [ -z "$LEFT" ]; then pass "no Beslintu files left in /etc"; else fail "left i
 check "system settings files gone" bash -c "! ls $APT_CONF $UU_CONF $ZRAM_CONF $SYSCTL_CONF $JOURNAL_CONF"
 check "look files gone" bash -c '! ls /usr/share/gnome-shell/extensions/dash-to-panel@jderose9.github.com /usr/share/gnome-shell/extensions/status-card@beslintu.github.io /usr/share/backgrounds/beslintu /usr/share/glib-2.0/schemas/91_beslintu-look.gschema.override'
 
+check "Ubuntu's name files back, unchanged" bash -c '[ "$(dpkg --verify base-files 2>&1)" = "$1" ] && ! ls /usr/lib/os-release.ubuntu /etc/issue.ubuntu /etc/issue.net.ubuntu /etc/lsb-release.ubuntu 2>/dev/null && [ "$(. /etc/os-release && echo "$NAME")" = Ubuntu ] && [ -z "$(dpkg-divert --list | grep beslintu)" ]' _ "$BF_VERIFY0"
 check "apt still works after purge" apt-get update -qq
 
 echo; [ $FAIL -eq 0 ] && echo "ALL PASSED" || echo "SOME CHECKS FAILED"
