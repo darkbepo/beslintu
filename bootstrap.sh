@@ -68,6 +68,10 @@ if dpkg -s beslintu-base 2>/dev/null | grep -q '^Status: install ok installed' \
   echo "==> Beslintu repository already set up; switching to $CHANNEL"
   /usr/lib/beslintu/write-sources
 else
+  # Fresh Ubuntu lists first: beslintu-base needs universe and multiverse, which
+  # a machine installed without internet doesn't have lists for yet.
+  echo "==> Refreshing Ubuntu's package lists"
+  apt-get update
   printf 'Types: deb\nURIs: %s\nSuites: resolute-%s\nComponents: main\nSigned-By: %s\n' \
     "$REPO" "$CHANNEL" "$KEY" > "$SRC"
   echo "==> Adding the Beslintu repository ($CHANNEL)"
