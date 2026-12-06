@@ -35,5 +35,7 @@ for name, (channel, extra) in EXPECT.items():
     m = re.search(r"<<'END'\n(#!/bin/sh\n.*?)\nEND\n", late, re.S)
     check(m is not None and subprocess.run(["sh", "-n"], input=m.group(1), text=True).returncode == 0,
           f"{name}: first-boot script is valid shell")
+    check("geoip.ubuntu.com/lookup" in late and "/etc/localtime" in late,
+          f"{name}: sets the timezone from the location (the installer leaves UTC)")
     check(late.rstrip().endswith("|| true"), f"{name}: Beslintu setup never fails the installation")
 sys.exit(1 if fail else 0)

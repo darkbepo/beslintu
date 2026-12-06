@@ -30,6 +30,13 @@ autoinstall:
       CHANNEL=testing
       EXTRA="beslintu-portable"
       installed(){ [ "$(dpkg-query -W -f '${db:Status-Status}' "$1" 2>/dev/null)" = installed ]; }
+      # Timezone from the machine's location (the desktop installer leaves UTC).
+      case "$(readlink /etc/localtime)" in */Etc/UTC|*/UTC|"")
+        TZ_NAME=$(wget -qO- --timeout=15 https://geoip.ubuntu.com/lookup | sed -n 's:.*<TimeZone>\(.*\)</TimeZone>.*:\1:p')
+        if [ -n "$TZ_NAME" ] && [ -f "/usr/share/zoneinfo/$TZ_NAME" ]; then
+          ln -sf "/usr/share/zoneinfo/$TZ_NAME" /etc/localtime
+        fi ;;
+      esac
       if ! installed beslintu-desktop; then
         wget -qO /tmp/beslintu-bootstrap.sh https://darkbepo.github.io/beslintu/bootstrap.sh || exit 1
         sh /tmp/beslintu-bootstrap.sh --channel "$CHANNEL" || exit 1
