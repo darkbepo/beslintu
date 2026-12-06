@@ -86,6 +86,8 @@ else
   cp /repo/bootstrap.sh /tmp/bootstrap.sh
   set -- --channel "$CHANNEL" --repo file:///repo
 fi
+# No package lists at all, as on a machine installed without internet.
+rm -rf /var/lib/apt/lists/*
 if sh /tmp/bootstrap.sh "$@" >/tmp/bootstrap.log 2>&1; then
   pass "bootstrap.sh succeeded non-interactively"
 else
