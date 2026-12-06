@@ -9,7 +9,7 @@ Rules-Requires-Root: no
 
 Package: beslintu-base
 Architecture: all
-Depends: ${misc:Depends}, apt (>= 2.4), systemd-zram-generator
+Depends: ${misc:Depends}, apt (>= 2.4), systemd-zram-generator, unattended-upgrades
 Recommends: linux-firmware, amd64-microcode, intel-microcode,
  mesa-vulkan-drivers, mesa-va-drivers, intel-media-va-driver-non-free,
  i965-va-driver, thermald, power-profiles-daemon, switcheroo-control

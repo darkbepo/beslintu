@@ -1,0 +1,14 @@
+// Beslintu: automatic updates, installed daily in the background.
+// Added on top of Ubuntu's defaults (release and security, in
+// 50unattended-upgrades). Removing beslintu-base removes this file.
+Unattended-Upgrade::Origins-Pattern {
+	"origin=Ubuntu,archive=${distro_codename}-updates";
+	// Whichever channel /etc/apt/sources.list.d/beslintu.sources points at.
+	"origin=Beslintu";
+	"origin=Brave Software";
+	"origin=philandro Software GmbH";
+};
+// Never restart by itself; the usual "restart required" notice still shows.
+Unattended-Upgrade::Automatic-Reboot "false";
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";

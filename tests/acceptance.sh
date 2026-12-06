@@ -26,6 +26,7 @@ APT_CONF=/etc/apt/apt.conf.d/80beslintu-timeouts
 ZRAM_CONF=/usr/lib/systemd/zram-generator.conf.d/50-beslintu.conf
 SYSCTL_CONF=/usr/lib/sysctl.d/90-beslintu.conf
 JOURNAL_CONF=/usr/lib/systemd/journald.conf.d/50-beslintu.conf
+UU_CONF=/etc/apt/apt.conf.d/52beslintu-unattended-upgrades
 
 BESLINTU_PKGS(){ dpkg-query -W -f '${Package} ' 'beslintu-*' 2>/dev/null; }
 purge_all(){ apt-get purge -y $(BESLINTU_PKGS) >/dev/null 2>&1; rm -rf /var/lib/beslintu /var/lib/apt/lists/*_repo_* /var/lib/apt/lists/*_prev_*; }
@@ -44,6 +45,20 @@ if [ -z "$LIVE" ] && [ -f /prev/dists/resolute-$CHANNEL/InRelease ]; then
     /usr/lib/beslintu/write-sources
     apt-get update -qq >/dev/null 2>&1
     NEW=$(apt-cache policy beslintu-base | awk '/Candidate:/{print $2}')
+    # Would the automatic updater install the candidate? Use the candidate's
+    # own settings file (the published version may not ship it yet).
+    DEB=$(find /repo/pool -name "beslintu-base_${NEW}_all.deb" | head -1)
+    rm -rf /tmp/cand; mkdir -p /tmp/cand
+    if [ -n "$DEB" ] && dpkg-deb -x "$DEB" /tmp/cand && [ -f /tmp/cand$UU_CONF ]; then
+      apt-get install -y -qq unattended-upgrades >/dev/null 2>&1
+      [ -e $UU_CONF ] || { cp /tmp/cand$UU_CONF $UU_CONF; UU_TMP=1; }
+      unattended-upgrade --dry-run --debug >/tmp/uu.log 2>&1
+      UU_LIST=$(grep -E '^Packages that will be upgraded:' /tmp/uu.log | head -1)
+      if grep -qw beslintu-base <<<"$UU_LIST" && grep -qw beslintu-desktop <<<"$UU_LIST"; then
+        pass "automatic updater would install the newer Beslintu"
+      else fail "automatic updater would not install the newer Beslintu"; grep -iE 'beslintu|allowed origins|upgraded' /tmp/uu.log | tail -10; fi
+      [ -n "${UU_TMP:-}" ] && rm -f $UU_CONF
+    fi
     if apt-get install -y $(BESLINTU_PKGS) </dev/null >/tmp/upgrade.log 2>&1; then pass "upgrade ran non-interactively"
     else fail "upgrade failed"; tail -20 /tmp/upgrade.log; fi
     check "upgraded $OLD -> $NEW" test "$(dpkg-query -W -f '${Version}' beslintu-base)" = "$NEW" -a "$OLD" != "$NEW"
@@ -104,6 +119,13 @@ check "zram generator installed" dpkg -s systemd-zram-generator
 check "sysctl: swappiness 100" grep -qx 'vm.swappiness = 100' $SYSCTL_CONF
 check "sysctl: dirty ratios 5/10, cache pressure 50" bash -c "grep -qx 'vm.dirty_background_ratio = 5' $SYSCTL_CONF && grep -qx 'vm.dirty_ratio = 10' $SYSCTL_CONF && grep -qx 'vm.vfs_cache_pressure = 50' $SYSCTL_CONF"
 check "journal capped at 200 MB" grep -qx 'SystemMaxUse=200M' $JOURNAL_CONF
+if dpkg -L beslintu-base | grep -qx "$UU_CONF"; then
+UU=$(apt-config dump)
+check "automatic updates: Beslintu, Ubuntu updates, Brave, AnyDesk" bash -c 'for o in "origin=Beslintu" "origin=Ubuntu,archive=\${distro_codename}-updates" "origin=Brave Software" "origin=philandro Software GmbH"; do grep -qxF "Unattended-Upgrade::Origins-Pattern:: \"$o\";" <<<"$1" || exit 1; done' _ "$UU"
+check "automatic updates: no automatic reboot" grep -qxF 'Unattended-Upgrade::Automatic-Reboot "false";' <<<"$UU"
+check "automatic updates: daily list refresh and install on" bash -c 'grep -qxF "APT::Periodic::Update-Package-Lists \"1\";" <<<"$1" && grep -qxF "APT::Periodic::Unattended-Upgrade \"1\";" <<<"$1"' _ "$UU"
+check "unattended-upgrades installed" dpkg -s unattended-upgrades
+fi
 REC=$(dpkg-query -W -f '${Recommends}' beslintu-base | tr -d ' ' | tr ',' ' ')
 for p in linux-firmware amd64-microcode intel-microcode mesa-vulkan-drivers mesa-va-drivers \
          intel-media-va-driver-non-free i965-va-driver thermald power-profiles-daemon switcheroo-control; do
@@ -201,7 +223,7 @@ apt-get purge -y $(BESLINTU_PKGS) >/dev/null 2>&1
 check "all Beslintu packages gone" bash -c '! dpkg -l "beslintu-*" 2>/dev/null | grep -q "^[ir][ic]"'
 LEFT=$(find /etc -iname '*beslintu*' 2>/dev/null)
 if [ -z "$LEFT" ]; then pass "no Beslintu files left in /etc"; else fail "left in /etc: $LEFT"; fi
-check "system settings files gone" bash -c "! ls $APT_CONF $ZRAM_CONF $SYSCTL_CONF $JOURNAL_CONF"
+check "system settings files gone" bash -c "! ls $APT_CONF $UU_CONF $ZRAM_CONF $SYSCTL_CONF $JOURNAL_CONF"
 check "apt still works after purge" apt-get update -qq
 
 echo; [ $FAIL -eq 0 ] && echo "ALL PASSED" || echo "SOME CHECKS FAILED"
