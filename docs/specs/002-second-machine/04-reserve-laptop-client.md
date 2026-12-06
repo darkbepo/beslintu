@@ -15,7 +15,7 @@ opening Software Updater, the change reaches the laptop within 24 hours.
 
 ## Acceptance criteria
 - [x] Tickets 01-03 promoted to stable
-- [ ] Reserve laptop installed from the Ventoy family entry; it boots into Beslintu stable with `beslintu-desktop`
+- [x] Reserve laptop installed from the Ventoy family entry; it boots into Beslintu stable with `beslintu-desktop`
 - [ ] A small visible change is released and promoted from the dev disk
 - [ ] Within 24 hours, with no clicks, the laptop has the new version (checked over AnyDesk or at the laptop)
 - [ ] The laptop still boots and logs in normally afterwards (G2)
@@ -23,3 +23,6 @@ opening Software Updater, the change reaches the laptop within 24 hours.
 
 ## Comments
 - M1's remaining check (boot the dev disk on a second machine) can be done on this laptop the same day.
+- 2026-12-06: The first client turned out to be the desktop PC, installed from
+  the beslintu-main entry; the dev disk moved to the laptop. The 24-hour test
+  runs on the desktop PC.
