@@ -32,3 +32,9 @@ on screen during boot or shutdown, only the splash.
 - [ ] Dev disk reboot: straight into the splash, no menu, no text; Esc still opens the menu
 
 ## Comments
+- 2026-12-07 (Claude Code): 2026.12.07.1 on the dev disk: entries say
+  Beslintu, quiet options on the kernel line, splash in the initramfs (67
+  files). But Ubuntu's 30_os-prober found Windows on the laptop's internal
+  disk and forces `timeout_style=menu` with 10 s, which was the long wait the
+  owner saw. Portable now sets `GRUB_DISABLE_OS_PROBER=true`. Family machines
+  keep os-prober: on a dual-boot PC the menu is a real choice.

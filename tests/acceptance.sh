@@ -298,7 +298,7 @@ check "generic initramfs with USB/NVMe drivers" bash -c "grep -qx 'hostonly=\"no
 check "hibernation off" grep -qx 'AllowHibernation=no' /usr/lib/systemd/sleep.conf.d/90-beslintu-portable.conf
 check "TRIM and 'none' scheduler for the JMicron bridge" bash -c "grep -q '0583.*provisioning_mode}=\"unmap\"' /usr/lib/udev/rules.d/60-beslintu-usb-ssd.rules && grep -q '0583.*scheduler}=\"none\"' /usr/lib/udev/rules.d/60-beslintu-usb-ssd.rules"
 check "USB autosuspend off on the kernel command line" bash -c '. /etc/default/grub.d/90-beslintu-portable.cfg; case "$GRUB_CMDLINE_LINUX_DEFAULT" in *usbcore.autosuspend=-1*) true;; *) false;; esac'
-check "boot menu hidden, Esc opens it within 1 s, shown 5 s after a failed boot" bash -c '. /etc/default/grub.d/90-beslintu-portable.cfg; [ "$GRUB_TIMEOUT_STYLE" = hidden ] && [ "$GRUB_TIMEOUT" = 1 ] && [ "$GRUB_RECORDFAIL_TIMEOUT" = 5 ]'
+check "boot menu hidden, Esc opens it within 1 s, shown 5 s after a failed boot, no other-OS search" bash -c '. /etc/default/grub.d/90-beslintu-portable.cfg; [ "$GRUB_TIMEOUT_STYLE" = hidden ] && [ "$GRUB_TIMEOUT" = 1 ] && [ "$GRUB_RECORDFAIL_TIMEOUT" = 5 ] && [ "$GRUB_DISABLE_OS_PROBER" = true ]'
 G=$(GRUB_DEVICE=/dev/nonexistent GRUB_DEVICE_UUID=1111-TEST /etc/grub.d/41_beslintu_portable)
 if grep -q "menuentry 'Safe graphics (nomodeset)'" <<<"$G" && grep -q 'root=UUID=1111-TEST ro .*nomodeset' <<<"$G"; then pass "GRUB safe-graphics entry uses the live root UUID"
 else fail "GRUB safe-graphics entry"; echo "$G"; fi

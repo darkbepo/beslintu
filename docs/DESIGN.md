@@ -57,7 +57,9 @@ receives them as ordinary system updates.
 - `beslintu-portable` (USB-disk installs only): generic initramfs, removable
   boot path, hibernation off, TRIM, USB autosuspend off, and a boot menu
   (safe graphics, Ventoy) that stays hidden: Esc within the first second opens
-  it, and after a failed boot Ubuntu's recordfail shows it for 5 s.
+  it, and after a failed boot Ubuntu's recordfail shows it for 5 s. It does
+  not search for other systems (os-prober), which would force the menu open
+  for 10 s on a PC with Windows; the PC's own boot menu starts those.
 - Quiet boot (`beslintu-base`, every machine): kernel options in
   `/etc/default/grub.d/80-beslintu-quiet.cfg`, appended after Ubuntu's and
   the owner's own, hide the text the splash doesn't cover (`loglevel=3`,
