@@ -140,7 +140,7 @@ done
 if [ -x /usr/lib/beslintu/brand ]; then
 section "Branding (name and logo)"
 check "os-release: NAME is Beslintu" bash -c '[ "$(. /etc/os-release && echo "$NAME")" = Beslintu ]'
-check "os-release: PRETTY_NAME is Beslintu plus Ubuntu's version" bash -c '[ "$(. /etc/os-release && echo "$PRETTY_NAME")" = "Beslintu $(. /usr/lib/os-release.ubuntu && echo "$VERSION")" ]'
+check "os-release: PRETTY_NAME is Ubuntu's with Beslintu's name" bash -c 'u=$(. /usr/lib/os-release.ubuntu && echo "$PRETTY_NAME"); [ "$(. /etc/os-release && echo "$PRETTY_NAME")" = "Beslintu ${u#Ubuntu }" ] && [ "$u" != "${u#Ubuntu 26.04}" ]'
 check "os-release: ID stays ubuntu, version fields unchanged" bash -c 'for k in ID ID_LIKE VERSION_ID VERSION_CODENAME UBUNTU_CODENAME; do [ "$(. /usr/lib/os-release && eval echo \$$k)" = "$(. /usr/lib/os-release.ubuntu && eval echo \$$k)" ] || exit 1; done; [ "$(. /usr/lib/os-release && echo $ID)" = ubuntu ]'
 check "os-release: Beslintu logo and home page" bash -c '. /etc/os-release && [ "$LOGO" = beslintu-logo ] && [ "$HOME_URL" = https://beslintu.polisi.dk/ ]'
 check "Ubuntu's name files kept aside as *.ubuntu (diverted)" bash -c 'for f in /usr/lib/os-release /etc/issue /etc/issue.net /etc/lsb-release; do [ "$(dpkg-divert --listpackage $f)" = beslintu-base ] && [ -s $f.ubuntu ] || exit 1; done'
