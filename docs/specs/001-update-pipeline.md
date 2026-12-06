@@ -1,6 +1,6 @@
 # 001: Update pipeline
 
-Status: in-progress
+Status: done
 Blocked by: None
 Milestone: M1
 Goals: G1, G2

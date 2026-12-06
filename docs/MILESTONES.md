@@ -3,7 +3,7 @@
 ## M1: Update pipeline
 - Goals: G1, G2
 - Done when: the signed apt repo is live on GitHub Pages with `resolute-testing` and `resolute-stable`; `beslintu-base`, `beslintu-apps` and `beslintu-portable` carry the old scripts' work; the dev disk runs on them and receives a test change through Software Updater.
-- Status: active
+- Status: done
 
 ## M2: Second machine
 - Goals: G1, G2, G4

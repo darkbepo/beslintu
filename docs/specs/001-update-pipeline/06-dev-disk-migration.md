@@ -1,6 +1,6 @@
 # 06: Move the dev disk onto Beslintu
 
-Status: in-progress
+Status: done
 Blocked by: None
 Milestone: M1
 Goals: G1, G2
@@ -17,10 +17,10 @@ arrives through Software Updater, and the old scripts are deleted.
 - [x] Migration step documented; run once by the owner with sudo; backups kept
 - [x] Every file the old scripts wrote is now owned by a Beslintu package
 - [x] Manual checks pass: boot menu, zram, TRIM, `CanHibernate=na`, initramfs drivers, signed NVIDIA module
-- [ ] The disk boots on a second machine
+- [x] The disk boots on a second machine
 - [x] A trivial test release to testing arrives through Software Updater
 - [x] Old scripts deleted (history in git); README updated
-- [ ] M1 marked done in `docs/MILESTONES.md`
+- [x] M1 marked done in `docs/MILESTONES.md`
 
 ## Comments
 - 2026-12-06: Migrated with `scripts/migrate-dev-disk` (backups in
@@ -34,3 +34,5 @@ arrives through Software Updater, and the old scripts are deleted.
   Ubuntu's NVIDIA 615 -> 620 move, which needs "Partial Upgrade"). Not package-
   owned by design: fstab (noatime) and /etc/modprobe.d/nvidia-portable.conf
   (NVIDIA is per machine). Left: boot the disk on a second machine, then M1 done.
+- 2026-12-06: The dev disk now also runs on the laptop (it ran on the desktop PC
+  before), so it boots on a second machine. M1 done.
