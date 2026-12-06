@@ -1,7 +1,8 @@
 # 02: Ventoy answer files with first-boot retry
 
-Status: ready-for-agent
+Status: in-progress
 Blocked by: None
+Claimed by: Claude Code · manly-nvme · 2026-12-06 17:08
 Milestone: M2
 Goals: G4
 
