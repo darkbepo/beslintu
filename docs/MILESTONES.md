@@ -8,7 +8,7 @@
 ## M2: Second machine
 - Goals: G1, G2, G4
 - Done when: the one-command bootstrap and automatic updates work, and a change promoted to stable shows up on a family machine by itself.
-- Status: active
+- Status: done
 
 ## M3: Branding
 - Goals: G3
