@@ -2,6 +2,7 @@
 
 Status: in-progress
 Blocked by: None
+Claimed by: Claude Code · manly-nvme · 2026-12-08 00:16
 Milestone: none (owner request, dev-disk tool)
 Goals: none
 
@@ -30,6 +31,15 @@ ProxyCommand get no dot.
 - On for the dev disk's users through the look login script (once, so turning
   it off in Extensions sticks); family machines never get it.
 
+## Hiding hosts (added 2026-12-08)
+Right-click on a row opens a menu: "Copy “ssh <alias>”", "Hide from card",
+"Edit SSH hosts…" (opens `~/.ssh/config` in the text editor). Hiding keeps
+the host in `~/.ssh/config`, so `ssh <alias>` keeps working; the card only
+skips it. Hidden aliases live one per line in
+`~/.config/beslintu/ssh-card-hidden`. A small "N hidden" line at the bottom of
+the card opens a menu that shows each hidden host again. A hidden alias that
+no longer exists in the config is not counted.
+
 ## Acceptance criteria
 - [ ] Extension `ssh-card@beslintu.github.io` in beslintu-portable; parsing in
       a pure module tested with gjs in the release test
@@ -38,7 +48,11 @@ ProxyCommand get no dot.
 - [ ] Reachability dot, every minute, no login; none for ProxyJump hosts
 - [ ] Under the status card; clickable with DING running; windows cover it
 - [ ] Headless shell screenshot; release; checked by the owner on the dev disk
+- [ ] Right-click menu: copy, hide, edit; "N hidden" brings hosts back; hidden list logic tested with gjs
 
 ## Comments
 - 2026-12-07 (Claude Code): Design agreed with the owner: desktop card,
   reachability dot, alias large with user@host small.
+- 2026-12-08 (Claude Code): Owner asked for an easy way to remove unused
+  hosts; agreed: hide from a right-click menu (not delete), "N hidden" to
+  bring them back, and an Edit SSH hosts… entry.
