@@ -1,0 +1,15 @@
+#!/bin/sh
+# keyboard-toggle: turns GNOME's on-screen keyboard on or off for this user.
+# When on, the keyboard slides up whenever a text field is tapped or clicked.
+# Started from "On-Screen Keyboard" in Show Apps (beslintu-look).
+KEY="org.gnome.desktop.a11y.applications screen-keyboard-enabled"
+if [ "$(gsettings get $KEY)" = true ]; then
+  gsettings set $KEY false
+  msg="On-screen keyboard off"
+  body="Open On-Screen Keyboard again to turn it back on."
+else
+  gsettings set $KEY true
+  msg="On-screen keyboard on"
+  body="It appears when you tap a text field. Open On-Screen Keyboard again to turn it off."
+fi
+notify-send --app-name="On-Screen Keyboard" --icon=input-keyboard --transient "$msg" "$body" 2>/dev/null || true

@@ -44,6 +44,10 @@ receives them as ordinary system updates.
   keys, the Beslintu logo below the user list, dark style, red accent. GDM
   compiles that folder at every start; the package also rebuilds it on
   install and removal, so the next login screen changes without a reboot.
+  "On-Screen Keyboard" in Show Apps turns GNOME's built-in keyboard on or
+  off for the user (`screen-keyboard-enabled`), so a device without a keyboard
+  gets one that slides up on any text field; GNOME's own works on Wayland,
+  where add-on keyboards such as Onboard do not.
   The boot splash is a Plymouth `two-step` theme `beslintu` (the module
   Ubuntu's own splash uses, so the disk-password prompt and update screens
   are Plymouth's tested ones): black, the eclipse pulsing as the animation,

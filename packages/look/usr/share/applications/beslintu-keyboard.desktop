@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=On-Screen Keyboard
+Comment=Turn the on-screen keyboard on or off, for touch screens without a keyboard
+Keywords=keyboard;osk;touch;tablet;type;
+Icon=input-keyboard
+Exec=/usr/lib/beslintu/keyboard-toggle
+Terminal=false
+Categories=Utility;Accessibility;
+StartupNotify=false

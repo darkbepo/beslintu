@@ -268,6 +268,12 @@ gdm_settings_ok(){
 }
 check "login screen settings compile and read back" gdm_settings_ok
 check "login screen logo and background files exist" bash -c 'test -s /usr/share/pixmaps/beslintu-logo-text-dark.png && test -s /usr/share/backgrounds/beslintu/beslintu-eclipse-lock.jpg'
+# On-screen keyboard launcher in Show Apps: toggles GNOME's own keyboard.
+KBD=/usr/share/applications/beslintu-keyboard.desktop
+if [ -e $KBD ]; then
+check "on-screen keyboard launcher in Show Apps" bash -c "grep -qx 'Name=On-Screen Keyboard' $KBD && grep -qx 'Exec=/usr/lib/beslintu/keyboard-toggle' $KBD && test -x /usr/lib/beslintu/keyboard-toggle"
+check "on-screen keyboard launcher turns the keyboard on, then off" bash -c 'export XDG_CONFIG_HOME=$(mktemp -d) GSETTINGS_BACKEND=keyfile; K="org.gnome.desktop.a11y.applications screen-keyboard-enabled"; /usr/lib/beslintu/keyboard-toggle && [ "$(gsettings get $K)" = true ] && /usr/lib/beslintu/keyboard-toggle && [ "$(gsettings get $K)" = false ]'
+fi
 # Boot splash: Plymouth two-step theme, the default above Ubuntu's (bgrt 110).
 SPLASH=/usr/share/plymouth/themes/beslintu
 if [ -e $SPLASH/beslintu.plymouth ]; then
@@ -334,7 +340,7 @@ check "all Beslintu packages gone" bash -c '! dpkg -l "beslintu-*" 2>/dev/null |
 LEFT=$(find /etc -iname '*beslintu*' 2>/dev/null)
 if [ -z "$LEFT" ]; then pass "no Beslintu files left in /etc"; else fail "left in /etc: $LEFT"; fi
 check "system settings files gone" bash -c "! ls $APT_CONF $UU_CONF $ZRAM_CONF $SYSCTL_CONF $JOURNAL_CONF"
-check "look files gone" bash -c '! ls /usr/share/gnome-shell/extensions/dash-to-panel@jderose9.github.com /usr/share/gnome-shell/extensions/status-card@beslintu.github.io /usr/share/backgrounds/beslintu /usr/share/glib-2.0/schemas/91_beslintu-look.gschema.override /usr/share/gdm/dconf/95-beslintu-settings /usr/share/plymouth/themes/beslintu'
+check "look files gone" bash -c '! ls /usr/share/gnome-shell/extensions/dash-to-panel@jderose9.github.com /usr/share/gnome-shell/extensions/status-card@beslintu.github.io /usr/share/backgrounds/beslintu /usr/share/glib-2.0/schemas/91_beslintu-look.gschema.override /usr/share/gdm/dconf/95-beslintu-settings /usr/share/plymouth/themes/beslintu /usr/share/applications/beslintu-keyboard.desktop /usr/lib/beslintu/keyboard-toggle'
 
 check "Ubuntu's name files back, unchanged" bash -c '[ "$(dpkg --verify base-files 2>&1)" = "$1" ] && ! ls /usr/lib/os-release.ubuntu /etc/issue.ubuntu /etc/issue.net.ubuntu /etc/lsb-release.ubuntu 2>/dev/null && [ "$(. /etc/os-release && echo "$NAME")" = Ubuntu ] && [ -z "$(dpkg-divert --list | grep beslintu)" ]' _ "$BF_VERIFY0"
 check "Ubuntu's splash is the default again" bash -c '[ "$(readlink -f /usr/share/plymouth/themes/default.plymouth)" != /usr/share/plymouth/themes/beslintu/beslintu.plymouth ] && ! update-alternatives --query default.plymouth 2>/dev/null | grep -q beslintu'
