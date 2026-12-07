@@ -2,6 +2,13 @@
 
 Newest at the top.
 
+## 2026-12-08: Apps stop asking for the keyring password
+- By: Claude Code · manly-nvme
+- Done: The desktop PC logs in automatically, so nothing unlocked the login keyring and apps kept asking for its password. beslintu-apps now has a login script (keyring-setup): where the keyring is still locked after login, it asks for the password once and then removes the keyring's own password (decision 0022). Machines with a password login are unchanged. It is tested against a real gnome-keyring (tests/keyring-setup, also in the container test). Released as 2026.12.07.7 together with the SSH card from spec 005, and promoted to stable.
+- Next: Ask the owner whether the desktop PC showed the "Keyring" dialog once after its next update and login, and whether Brave and other apps have stopped asking. Then continue from docs/HANDOFF.md.
+- Blockers: None.
+- Spec status: no spec (small owner request); 004 and 005 in-progress, unchanged here.
+
 ## 2026-12-07: Beslintu branding, login screen, boot splash, quiet boot (spec 004)
 - By: Claude Code · manly-nvme
 - Done: The system is named Beslintu (About page, hostnamectl, console, lsb_release, boot menu) with the eclipse logo, while staying ubuntu inside. The login screen shows the eclipse and the logo; a Plymouth splash shows the pulsing eclipse; every machine boots without text, and the dev disk boots without the menu (Esc opens it; Windows on the host PC no longer forces it open). A floating on-screen keyboard (GJS OSK, vendored) opens from Show Apps or a panel button, and can be dragged by the grip bar along its top; on touch screens it also opens when a text field is tapped. Released as 2026.12.07.5. The owner confirmed the desktop PC ran a full day on its self-installed update (M2 done) and the dev disk boots with no menu or text; 2026.12.07.5 is promoted to stable. Handoff notes for the next session: docs/HANDOFF.md; headless shell test: tests/headless-shell/run.
