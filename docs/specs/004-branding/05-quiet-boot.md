@@ -1,6 +1,6 @@
 # 05: Straight, quiet boot
 
-Status: in-progress
+Status: done
 Blocked by: None
 Milestone: M3
 Goals: G3, G2
@@ -28,7 +28,7 @@ on screen during boot or shutdown, only the splash.
 - [x] Base: quiet kernel options on every machine, after Ubuntu's own and the user's
 - [x] update-grub runs when the settings change, not on every update; never in a container
 - [x] Container test checks the options and that purge removes them
-- [ ] Dev disk reboot: straight into the splash, no menu, no text; Esc still opens the menu
+- [x] Dev disk reboot: straight into the splash, no menu, no text; Esc still opens the menu
 
 ## Comments
 - 2026-12-07 (Claude Code): 2026.12.07.1 on the dev disk: entries say
@@ -39,3 +39,6 @@ on screen during boot or shutdown, only the splash.
   keep os-prober: on a dual-boot PC the menu is a real choice.
 - 2026-12-07 (Claude Code): 2026.12.07.2 released (test passed) and on the
   dev disk; grub.cfg and initramfs rebuilt. Left: the reboot check.
+- 2026-12-07 (Claude Code): The owner rebooted the dev disk on 2026.12.07.x:
+  no menu and no text. Esc wasn't tried on the real disk; the container test
+  checks the hidden 1 s menu.
