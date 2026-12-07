@@ -1,0 +1,40 @@
+#!/bin/bash
+# tests/headless-shell/run [OUTDIR]: starts a throwaway headless GNOME Shell
+# (1280x800) with the look package's extensions and settings straight from
+# packages/look, opens the floating keyboard through the Show Apps launcher,
+# drags it by its move bar and saves before.png / after.png in OUTDIR.
+# Needs gnome-shell on this machine (the dev disk); runs in about 30 s.
+#
+# Isolation: every XDG dir and the runtime dir are temporary, and they are set
+# BEFORE dbus-run-session, so the test's own dconf service writes to the temp
+# dir. (Set after it, dconf writes into the real user's settings.) The script
+# compares the real settings before and after and fails if they changed.
+set -euo pipefail
+REPO=$(cd "$(dirname "$0")/../.." && pwd)
+OUT=$(readlink -f "${1:-$(mktemp -d)}"); mkdir -p "$OUT"
+if [ "${BESLINTU_INNER:-}" != 1 ]; then
+  T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+  mkdir -p "$T"/{cfg,rt,schemas,data/gnome-shell/extensions}; chmod 700 "$T/rt"
+  cp /usr/share/glib-2.0/schemas/*.xml /usr/share/glib-2.0/schemas/*.override "$T/schemas/" 2>/dev/null || true
+  cp "$REPO"/packages/look/usr/share/glib-2.0/schemas/* "$T/schemas/"
+  glib-compile-schemas "$T/schemas"
+  cp -r "$REPO/tests/headless-shell/helper@beslintu.test" "$T/data/gnome-shell/extensions/"
+  before=$(dconf dump / | md5sum)
+  env XDG_CONFIG_HOME="$T/cfg" XDG_STATE_HOME="$T/state" XDG_CACHE_HOME="$T/cache" \
+      XDG_DATA_HOME="$T/dh" XDG_RUNTIME_DIR="$T/rt" GSETTINGS_SCHEMA_DIR="$T/schemas" \
+      XDG_DATA_DIRS="$T/data:$REPO/packages/look/usr/share:/usr/share" SHOTDIR="$OUT" \
+      BESLINTU_INNER=1 timeout 90 dbus-run-session "$0" "$OUT" >/dev/null 2>&1 || true
+  [ "$before" = "$(dconf dump / | md5sum)" ] || { echo "FAIL: the real user's settings changed" >&2; exit 1; }
+  cat "$OUT/result.txt"
+  grep -q "keyboard-visible=true" "$OUT/result.txt" && ls "$OUT"/after.png >/dev/null && echo "PASS: screenshots in $OUT"
+  exit
+fi
+# Inside the throwaway session.
+gsettings set org.gnome.shell enabled-extensions "['gjsosk@vishram1123.com','helper@beslintu.test']"
+gnome-shell --headless --wayland --no-x11 --virtual-monitor 1280x800 > "$OUT/shell.log" 2>&1 &
+P=$!
+sleep 9
+"$REPO/packages/look/usr/lib/beslintu/keyboard-toggle"
+sleep 2
+echo "keyboard-visible=$(gsettings get org.gnome.shell.extensions.gjsosk.indicator keyboard-visible)" > "$OUT/result.txt"
+sleep 6; kill $P; wait $P || true
