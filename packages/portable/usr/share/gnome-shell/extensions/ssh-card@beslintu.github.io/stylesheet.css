@@ -28,3 +28,11 @@
   background-color: rgba(255, 255, 255, 0.3);
 }
 .beslintu-ssh-card .bssh-dot.up { background-color: #33d17a; }
+.beslintu-ssh-card .bssh-more {
+  border-radius: 8px;
+  padding: 3px 8px;
+  margin-top: 4px;
+  font-size: 9pt;
+  color: rgba(255, 255, 255, 0.65);
+}
+.beslintu-ssh-card .bssh-more:hover { background-color: rgba(255, 255, 255, 0.12); color: #ffffff; }

@@ -59,6 +59,21 @@ check('subtitle: user@host', H.subtitle(g), 'manly@10.0.0.5');
 check('subtitle: port when not 22', H.subtitle({user: '', hostname: 'h', port: 2222}), 'h:2222');
 check('merge: first file wins, no duplicates', H.mergeHosts([['a', 'b'], ['b', 'c'], ['a']]), ['a', 'b', 'c']);
 
+// Hidden hosts (~/.config/beslintu/ssh-card-hidden).
+check('hidden: one per line, blanks, comments and duplicates skipped',
+    H.parseHidden('surface\n\n  rp2-build-lan \n# note\nsurface\n'), ['surface', 'rp2-build-lan']);
+check('hidden: missing file', H.parseHidden(null), []);
+check('hidden: written one per line', H.formatHidden(['a', 'b']), 'a\nb\n');
+check('hidden: written empty', H.formatHidden([]), '');
+check('split: config order kept, hidden ones apart',
+    H.splitHidden(['rp2-build', 'rp2-build-lan', 'surface', 'macmini'], ['surface', 'rp2-build-lan']),
+    {shown: ['rp2-build', 'macmini'], hidden: ['rp2-build-lan', 'surface']});
+check('split: a hidden alias gone from the config is not counted',
+    H.splitHidden(['a'], ['gone']), {shown: ['a'], hidden: []});
+check('hide: added once', H.hide(H.hide(['a'], 'b'), 'b'), ['a', 'b']);
+check('show: removed', H.show(['a', 'b'], 'a'), ['b']);
+check('hidden label', [H.hiddenLabel(1), H.hiddenLabel(3)], ['1 hidden', '3 hidden']);
+
 if (failed)
     print(`${failed} FAILED`);
 system.exit(failed ? 1 : 0);

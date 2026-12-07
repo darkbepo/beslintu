@@ -74,3 +74,30 @@ export function mergeHosts(lists) {
     const seen = new Set();
     return lists.flat().filter(h => !seen.has(h) && seen.add(h));
 }
+
+// Hidden hosts: one alias per line in ~/.config/beslintu/ssh-card-hidden.
+// Hiding only takes a host off the card; it stays in ~/.ssh/config.
+export function parseHidden(text) {
+    const out = [];
+    for (const line of (text ?? '').split('\n')) {
+        const a = line.trim();
+        if (a && !a.startsWith('#') && !out.includes(a))
+            out.push(a);
+    }
+    return out;
+}
+
+export const formatHidden = list => list.map(a => `${a}\n`).join('');
+
+// The card's rows and the hidden ones, both in config order. A hidden alias
+// that is no longer in the config is left out.
+export function splitHidden(aliases, hidden) {
+    return {
+        shown: aliases.filter(a => !hidden.includes(a)),
+        hidden: aliases.filter(a => hidden.includes(a)),
+    };
+}
+
+export const hide = (hidden, alias) => hidden.includes(alias) ? hidden : [...hidden, alias];
+export const show = (hidden, alias) => hidden.filter(a => a !== alias);
+export const hiddenLabel = n => `${n} hidden`;

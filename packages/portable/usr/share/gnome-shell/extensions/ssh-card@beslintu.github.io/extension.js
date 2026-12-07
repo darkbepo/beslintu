@@ -1,6 +1,8 @@
 // Beslintu SSH card (dev disk only): the hosts in ~/.ssh/config on the
 // desktop, under the status card. Click opens a terminal running
-// `ssh <alias>`; right-click copies that command. Parsing lives in hosts.js.
+// `ssh <alias>`; right-click opens a menu: copy that command, hide the host
+// from the card (it stays in the config), edit the config. "N hidden" at the
+// bottom brings hidden hosts back. Parsing lives in hosts.js.
 //
 // Stacking: Ubuntu's desktop icons (DING) are a full-screen window that takes
 // every click on the desktop, so the card can't live in the background layer
@@ -13,12 +15,15 @@ import Clutter from 'gi://Clutter';
 import Meta from 'gi://Meta';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+import * as BoxPointer from 'resource:///org/gnome/shell/ui/boxpointer.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Hosts from './hosts.js';
 
 Gio._promisify(Gio.File.prototype, 'load_contents_async');
 Gio._promisify(Gio.Subprocess.prototype, 'communicate_utf8_async');
 Gio._promisify(Gio.SocketClient.prototype, 'connect_to_host_async');
+Gio._promisify(Gio.File.prototype, 'replace_contents_bytes_async', 'replace_contents_finish');
 
 const MARGIN = 24;          // px from the work area's corner, as the status card
 const GAP = 12;             // px between the status card and this one
@@ -113,8 +118,38 @@ function openTerminal(alias) {
     }
 }
 
+// A menu under `source` with [label, action] items; gone once closed.
+function popup(source, items) {
+    const menu = new PopupMenu.PopupMenu(source, 0.1, St.Side.TOP);
+    const manager = new PopupMenu.PopupMenuManager(source);
+    manager.addMenu(menu);
+    Main.uiGroup.add_child(menu.actor);
+    for (const [label, action] of items)
+        menu.addAction(label, action);
+    menu.connect('open-state-changed', (_m, open) => {
+        if (!open)
+            GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+                menu.destroy();
+                return GLib.SOURCE_REMOVE;
+            });
+    });
+    menu.open(BoxPointer.PopupAnimation.FULL);
+}
+
+function editConfig(home) {
+    const path = `${home}/.ssh/config`;
+    try {
+        if (GLib.find_program_in_path('gnome-text-editor'))
+            Gio.Subprocess.new(['gnome-text-editor', path], Gio.SubprocessFlags.NONE);
+        else
+            Gio.AppInfo.launch_default_for_uri(`file://${path}`, null);
+    } catch (e) {
+        Main.notifyError('Could not open the SSH config', e.message);
+    }
+}
+
 class Row {
-    constructor(alias) {
+    constructor(alias, onMenu) {
         this.alias = alias;
         this.actor = new St.Button({style_class: 'bssh-row', x_expand: true,
             button_mask: St.ButtonMask.ONE | St.ButtonMask.THREE, can_focus: true});
@@ -128,13 +163,10 @@ class Row {
         box.add_child(text);
         this.actor.set_child(box);
         this.actor.connect('clicked', (_b, button) => {
-            if (button === Clutter.BUTTON_SECONDARY) {
-                St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, `ssh ${alias}`);
-                Main.osdWindowManager.showAll(Gio.ThemedIcon.new('edit-copy-symbolic'),
-                    `Copied “ssh ${alias}”`, null, null);
-            } else {
+            if (button === Clutter.BUTTON_SECONDARY)
+                onMenu(this);
+            else
                 openTerminal(alias);
-            }
         });
     }
 
@@ -158,6 +190,12 @@ export default class SshCardExtension extends Extension {
         this._card.add_child(new St.Label({style_class: 'bssh-title', text: 'SSH'}));
         this._list = new St.BoxLayout({vertical: true, style_class: 'bssh-list'});
         this._card.add_child(this._list);
+        this._more = new St.Button({style_class: 'bssh-more', x_align: Clutter.ActorAlign.END,
+            can_focus: true, visible: false});
+        this._more.connect('clicked', () => this._showMenu());
+        this._card.add_child(this._more);
+        this._hiddenPath = `${GLib.get_user_config_dir()}/beslintu/ssh-card-hidden`;
+        this._hidden = [];
         this._card.hide();   // until there is a host
         this._rows = [];
         global.window_group.add_child(this._card);
@@ -179,6 +217,11 @@ export default class SshCardExtension extends Extension {
         this._monitor = Gio.File.new_for_path(`${this._home}/.ssh`).monitor_directory(
             Gio.FileMonitorFlags.NONE, null);
         this._monitor.connect('changed', () => this._reloadSoon());
+        // The hidden list, also when another login changes it.
+        GLib.mkdir_with_parents(GLib.path_get_dirname(this._hiddenPath), 0o700);
+        this._hiddenMonitor = Gio.File.new_for_path(GLib.path_get_dirname(this._hiddenPath))
+            .monitor_directory(Gio.FileMonitorFlags.NONE, null);
+        this._hiddenMonitor.connect('changed', () => this._reloadSoon());
         this._reload();
         this._timer = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, CHECK_EVERY, () => {
             this._restack();
@@ -195,12 +238,14 @@ export default class SshCardExtension extends Extension {
             GLib.source_remove(id);
         this._restackIds = [];
         this._monitor.cancel();
+        this._hiddenMonitor.cancel();
         this._cancel.cancel();
         this._unfollow();
         for (const [obj, id] of this._signals)
             obj.disconnect(id);
         this._card.destroy();
         this._card = this._list = this._rows = this._signals = this._monitor = null;
+        this._more = this._hiddenMonitor = null;
         this._cancel = this._timer = this._soon = null;
     }
 
@@ -281,7 +326,9 @@ export default class SshCardExtension extends Extension {
         const cancel = this._cancel;
         try {
             const aliases = await readHosts(`${this._home}/.ssh/config`, this._home, cancel);
-            const rows = aliases.map(a => new Row(a));
+            this._hidden = Hosts.parseHidden(await readOpt(this._hiddenPath, cancel));
+            const {shown, hidden} = Hosts.splitHidden(aliases, this._hidden);
+            const rows = shown.map(a => new Row(a, row => this._rowMenu(row)));
             for (const row of rows)
                 row.resolved(await resolve(row.alias, cancel));
             if (cancel.is_cancelled())
@@ -290,12 +337,48 @@ export default class SshCardExtension extends Extension {
             this._rows = rows;
             for (const row of rows)
                 this._list.add_child(row.actor);
-            this._card.visible = rows.length > 0;
+            this._hiddenShown = hidden;
+            this._more.label = `${Hosts.hiddenLabel(hidden.length)} ▾`;
+            this._more.visible = hidden.length > 0;
+            this._card.visible = aliases.length > 0;
             this._check();
         } catch (e) {
             if (!isCancel(e))
                 console.warn(`Beslintu SSH card: ${e.message}`);
         }
+    }
+
+    _rowMenu(row) {
+        const alias = row.alias;
+        popup(row.actor, [
+            [`Copy “ssh ${alias}”`, () => {
+                St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, `ssh ${alias}`);
+                Main.osdWindowManager.showAll(Gio.ThemedIcon.new('edit-copy-symbolic'),
+                    `Copied “ssh ${alias}”`, null, null);
+            }],
+            ['Hide from card', () => this._saveHidden(Hosts.hide(this._hidden, alias))],
+            ['Edit SSH hosts…', () => editConfig(this._home)],
+        ]);
+    }
+
+    _showMenu() {
+        const hidden = this._hiddenShown ?? [];
+        popup(this._more, [
+            ...hidden.map(a => [`Show ${a}`, () => this._saveHidden(Hosts.show(this._hidden, a))]),
+            ...(hidden.length > 1 ? [['Show all', () => this._saveHidden(hidden.reduce(Hosts.show, this._hidden))]] : []),
+        ]);
+    }
+
+    async _saveHidden(list) {
+        this._hidden = list;
+        try {
+            await Gio.File.new_for_path(this._hiddenPath).replace_contents_bytes_async(
+                new GLib.Bytes(new TextEncoder().encode(Hosts.formatHidden(list))), null, false,
+                Gio.FileCreateFlags.PRIVATE, null);
+        } catch (e) {
+            Main.notifyError('Could not save the hidden SSH hosts', e.message);
+        }
+        this._reloadSoon();
     }
 
     async _check() {
