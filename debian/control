@@ -52,11 +52,14 @@ Description: Beslintu desktop look
 Package: beslintu-portable
 Architecture: all
 Depends: ${misc:Depends}, beslintu-base (= ${binary:Version})
+Recommends: openssh-client
 Description: Beslintu for USB-disk installs
  For a Beslintu system that runs from an external disk and boots on many
  machines: a generic initramfs with every USB/NVMe/Thunderbolt storage driver,
  a visible boot menu with safe-graphics and Ventoy entries, the
  removable-media EFI boot path kept current, hibernation off, USB autosuspend
  off, and TRIM plus the 'none' I/O scheduler on known USB-NVMe bridges.
+ Also a desktop card listing the hosts in ~/.ssh/config: click one to open a
+ terminal connected to it.
  .
  Internal-disk machines should not install this.

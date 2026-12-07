@@ -305,6 +305,17 @@ for f in /usr/lib/dracut/dracut.conf.d/90-beslintu-portable.conf /usr/lib/system
          /etc/grub.d/41_beslintu_portable /etc/apt/apt.conf.d/90beslintu-efi-fallback; do
   check "present: $f" test -s "$f"
 done
+# The SSH card: our own extension, dev disk only; its parsing tested with gjs.
+SSHC=/usr/share/gnome-shell/extensions/ssh-card@beslintu.github.io
+check "SSH card installed, supports GNOME Shell 50" python3 -c "import json,sys; m=json.load(open('$SSHC/metadata.json')); sys.exit(not (m['uuid']=='ssh-card@beslintu.github.io' and '50' in m['shell-version']))"
+OUT=$(gjs -m /tests/ssh-card.js $SSHC 2>&1); RC=$?
+if [ $RC -eq 0 ]; then pass "SSH card logic: $(grep -c '^PASS' <<<"$OUT") gjs tests"
+else fail "SSH card logic"; grep -A2 FAIL <<<"$OUT"; fi
+if [ -x /usr/lib/beslintu/look-setup ]; then
+printf "%s" "['dash-to-panel@jderose9.github.com', 'gjsosk@vishram1123.com']" > /tmp/ks/enabled-extensions
+look
+check "look login script turns the SSH card on where portable is installed" grep -qx "\['dash-to-panel@jderose9.github.com', 'gjsosk@vishram1123.com', 'ssh-card@beslintu.github.io'\]" /tmp/ks/enabled-extensions
+fi
 check "generic initramfs with USB/NVMe drivers" bash -c "grep -qx 'hostonly=\"no\"' /usr/lib/dracut/dracut.conf.d/90-beslintu-portable.conf && grep -q ' uas usb_storage nvme ' /usr/lib/dracut/dracut.conf.d/90-beslintu-portable.conf"
 check "hibernation off" grep -qx 'AllowHibernation=no' /usr/lib/systemd/sleep.conf.d/90-beslintu-portable.conf
 check "TRIM and 'none' scheduler for the JMicron bridge" bash -c "grep -q '0583.*provisioning_mode}=\"unmap\"' /usr/lib/udev/rules.d/60-beslintu-usb-ssd.rules && grep -q '0583.*scheduler}=\"none\"' /usr/lib/udev/rules.d/60-beslintu-usb-ssd.rules"
@@ -317,7 +328,7 @@ if ! grep -q Ventoy <<<"$G"; then pass "no Ventoy entry without a Ventoy partiti
 apt-get remove -y beslintu-portable >/dev/null 2>&1
 check "removed: GRUB settings and entries inactive" bash -c '[ -z "$(/etc/grub.d/41_beslintu_portable)" ] && GRUB_CMDLINE_LINUX_DEFAULT=x && . /etc/default/grub.d/90-beslintu-portable.cfg && [ "$GRUB_CMDLINE_LINUX_DEFAULT" = x ]'
 apt-get purge -y beslintu-portable >/dev/null 2>&1
-check "purged: no portable files left" bash -c '! ls /usr/lib/dracut/dracut.conf.d/90-beslintu-portable.conf /usr/lib/systemd/sleep.conf.d/90-beslintu-portable.conf /usr/lib/udev/rules.d/60-beslintu-usb-ssd.rules /etc/default/grub.d/90-beslintu-portable.cfg /etc/grub.d/41_beslintu_portable /etc/apt/apt.conf.d/90beslintu-efi-fallback /usr/lib/beslintu/grub-entries'
+check "purged: no portable files left" bash -c '! ls /usr/lib/dracut/dracut.conf.d/90-beslintu-portable.conf /usr/lib/systemd/sleep.conf.d/90-beslintu-portable.conf /usr/lib/udev/rules.d/60-beslintu-usb-ssd.rules /etc/default/grub.d/90-beslintu-portable.cfg /etc/grub.d/41_beslintu_portable /etc/apt/apt.conf.d/90beslintu-efi-fallback /usr/lib/beslintu/grub-entries /usr/share/gnome-shell/extensions/ssh-card@beslintu.github.io'
 check "fstab untouched" bash -c "[ \"\$(md5sum /etc/fstab)\" = '$FSTAB0' ]"
 fi
 

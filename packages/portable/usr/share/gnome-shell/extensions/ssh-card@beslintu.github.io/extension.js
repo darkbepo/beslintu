@@ -1,0 +1,313 @@
+// Beslintu SSH card (dev disk only): the hosts in ~/.ssh/config on the
+// desktop, under the status card. Click opens a terminal running
+// `ssh <alias>`; right-click copies that command. Parsing lives in hosts.js.
+//
+// Stacking: Ubuntu's desktop icons (DING) are a full-screen window that takes
+// every click on the desktop, so the card can't live in the background layer
+// like the status card. It sits in the window group just above the desktop
+// window and is put back there whenever the windows restack, so normal
+// windows still cover it.
+import GLib from 'gi://GLib';
+import Gio from 'gi://Gio';
+import Clutter from 'gi://Clutter';
+import Meta from 'gi://Meta';
+import St from 'gi://St';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
+import * as Hosts from './hosts.js';
+
+Gio._promisify(Gio.File.prototype, 'load_contents_async');
+Gio._promisify(Gio.Subprocess.prototype, 'communicate_utf8_async');
+Gio._promisify(Gio.SocketClient.prototype, 'connect_to_host_async');
+
+const MARGIN = 24;          // px from the work area's corner, as the status card
+const GAP = 12;             // px between the status card and this one
+const CHECK_EVERY = 60;     // s between reachability checks
+const CONNECT_TIMEOUT = 3;  // s
+const MAX_DEPTH = 4;        // Include nesting
+
+const isCancel = e => e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED);
+
+async function readOpt(path, cancel) {
+    try {
+        const [bytes] = await Gio.File.new_for_path(path).load_contents_async(cancel);
+        return new TextDecoder().decode(bytes);
+    } catch (e) {
+        if (isCancel(e))
+            throw e;
+        return null;
+    }
+}
+
+// Paths an Include pattern names; * and ? only in the last component.
+function expandInclude(pattern, home) {
+    const path = Hosts.includePath(pattern, home);
+    const slash = path.lastIndexOf('/');
+    const dir = path.slice(0, slash), base = path.slice(slash + 1);
+    if (!/[*?]/.test(base))
+        return [path];
+    const re = Hosts.globRegExp(base);
+    const names = [];
+    try {
+        const en = Gio.File.new_for_path(dir).enumerate_children('standard::name',
+            Gio.FileQueryInfoFlags.NONE, null);
+        let info;
+        while ((info = en.next_file(null)))
+            if (re.test(info.get_name()))
+                names.push(info.get_name());
+        en.close(null);
+    } catch (e) {
+        // No such directory: nothing to include.
+    }
+    return names.sort().map(n => `${dir}/${n}`);
+}
+
+async function readHosts(path, home, cancel, depth = 0) {
+    const text = await readOpt(path, cancel);
+    if (text === null)
+        return [];
+    const {hosts, includes} = Hosts.parseConfig(text);
+    const lists = [hosts];
+    if (depth < MAX_DEPTH)
+        for (const pattern of includes)
+            for (const p of expandInclude(pattern, home))
+                lists.push(await readHosts(p, home, cancel, depth + 1));
+    return Hosts.mergeHosts(lists);
+}
+
+async function resolve(alias, cancel) {
+    try {
+        const proc = Gio.Subprocess.new(['ssh', '-G', '--', alias],
+            Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE);
+        const [out] = await proc.communicate_utf8_async(null, cancel);
+        return Hosts.parseResolved(out ?? '');
+    } catch (e) {
+        if (isCancel(e))
+            throw e;
+        return {user: '', hostname: alias, port: 22, proxied: true};   // unknown: no dot
+    }
+}
+
+// Does something answer on the host's SSH port? A TCP connect, no login.
+async function reachable(r, cancel) {
+    const client = new Gio.SocketClient({timeout: CONNECT_TIMEOUT});
+    try {
+        const conn = await client.connect_to_host_async(r.hostname, r.port, cancel);
+        conn.close(null);
+        return true;
+    } catch (e) {
+        if (isCancel(e))
+            throw e;
+        return false;
+    }
+}
+
+function openTerminal(alias) {
+    const argv = GLib.find_program_in_path('xdg-terminal-exec')
+        ? ['xdg-terminal-exec', 'ssh', alias]
+        : ['ptyxis', '--new-window', '--', 'ssh', alias];
+    try {
+        Gio.Subprocess.new(argv, Gio.SubprocessFlags.NONE);
+    } catch (e) {
+        Main.notifyError('Could not open a terminal', e.message);
+    }
+}
+
+class Row {
+    constructor(alias) {
+        this.alias = alias;
+        this.actor = new St.Button({style_class: 'bssh-row', x_expand: true,
+            button_mask: St.ButtonMask.ONE | St.ButtonMask.THREE, can_focus: true});
+        const box = new St.BoxLayout({style_class: 'bssh-box', x_expand: true});
+        this._dot = new St.Widget({style_class: 'bssh-dot', y_align: Clutter.ActorAlign.CENTER});
+        const text = new St.BoxLayout({vertical: true, x_expand: true});
+        text.add_child(new St.Label({style_class: 'bssh-name', text: alias}));
+        this._sub = new St.Label({style_class: 'bssh-sub', text: ''});
+        text.add_child(this._sub);
+        box.add_child(this._dot);
+        box.add_child(text);
+        this.actor.set_child(box);
+        this.actor.connect('clicked', (_b, button) => {
+            if (button === Clutter.BUTTON_SECONDARY) {
+                St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, `ssh ${alias}`);
+                Main.osdWindowManager.showAll(Gio.ThemedIcon.new('edit-copy-symbolic'),
+                    `Copied “ssh ${alias}”`, null, null);
+            } else {
+                openTerminal(alias);
+            }
+        });
+    }
+
+    resolved(r) {
+        this.r = r;
+        this._sub.text = Hosts.subtitle(r);
+        this._dot.visible = !r.proxied;
+    }
+
+    online(up) {
+        up ? this._dot.add_style_class_name('up') : this._dot.remove_style_class_name('up');
+    }
+}
+
+export default class SshCardExtension extends Extension {
+    enable() {
+        this._home = GLib.get_home_dir();
+        this._cancel = new Gio.Cancellable();
+        this._card = new St.BoxLayout({style_class: 'beslintu-ssh-card', vertical: true,
+            reactive: true});
+        this._card.add_child(new St.Label({style_class: 'bssh-title', text: 'SSH'}));
+        this._list = new St.BoxLayout({vertical: true, style_class: 'bssh-list'});
+        this._card.add_child(this._list);
+        this._card.hide();   // until there is a host
+        this._rows = [];
+        global.window_group.add_child(this._card);
+
+        this._signals = [
+            [global.display, global.display.connect('restacked', () => this._restack())],
+            // A new window (DING's among them) gets its marker a moment after
+            // it appears, without always restacking: look again shortly after.
+            [global.window_group, global.window_group.connect('child-added', () => this._restackSoon())],
+            [global.display, global.display.connect('workareas-changed', () => this._place())],
+            [Main.layoutManager, Main.layoutManager.connect('monitors-changed', () => this._place())],
+            [Main.layoutManager._backgroundGroup,
+                Main.layoutManager._backgroundGroup.connect('child-added', () => this._followStatusCard())],
+        ];
+        this._followStatusCard();
+        this._restack();
+
+        // ~/.ssh changes (config edited, an Include added): read again.
+        this._monitor = Gio.File.new_for_path(`${this._home}/.ssh`).monitor_directory(
+            Gio.FileMonitorFlags.NONE, null);
+        this._monitor.connect('changed', () => this._reloadSoon());
+        this._reload();
+        this._timer = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, CHECK_EVERY, () => {
+            this._restack();
+            this._check();
+            return GLib.SOURCE_CONTINUE;
+        });
+    }
+
+    disable() {
+        GLib.source_remove(this._timer);
+        if (this._soon)
+            GLib.source_remove(this._soon);
+        for (const id of this._restackIds ?? [])
+            GLib.source_remove(id);
+        this._restackIds = [];
+        this._monitor.cancel();
+        this._cancel.cancel();
+        this._unfollow();
+        for (const [obj, id] of this._signals)
+            obj.disconnect(id);
+        this._card.destroy();
+        this._card = this._list = this._rows = this._signals = this._monitor = null;
+        this._cancel = this._timer = this._soon = null;
+    }
+
+    // Under the status card when there is one (it changes height with the
+    // disks mounted), else in its place.
+    _followStatusCard() {
+        const status = Main.layoutManager._backgroundGroup.get_children()
+            .find(a => a.has_style_class_name?.('beslintu-status-card'));
+        if (status !== this._status) {
+            this._unfollow();
+            this._status = status;
+            this._statusIds = status ? ['notify::height', 'notify::visible', 'notify::y', 'destroy']
+                .map(s => status.connect(s, () => s === 'destroy' ? this._lost() : this._place())) : [];
+        }
+        this._place();
+    }
+
+    _lost() {
+        this._status = null;
+        this._statusIds = [];
+        this._place();
+    }
+
+    _unfollow() {
+        for (const id of this._statusIds ?? [])
+            this._status?.disconnect(id);
+        this._statusIds = [];
+        this._status = null;
+    }
+
+    _place() {
+        const lm = Main.layoutManager;
+        if (lm.primaryIndex < 0 || !this._card)
+            return;
+        const area = lm.getWorkAreaForMonitor(lm.primaryIndex);
+        const scale = St.ThemeContext.get_for_stage(global.stage).scale_factor;
+        let y = area.y + MARGIN * scale;
+        if (this._status?.visible)
+            y = this._status.y + this._status.height + GAP * scale;
+        this._card.set_position(area.x + MARGIN * scale, y);
+    }
+
+    // DING's windows (one per monitor) are desktop-type where Mutter allows
+    // it, and always carry DING's own `customJS_ding._keepAtBottom` marker.
+    _restack() {
+        const isDesktop = w => w && (w.get_window_type() === Meta.WindowType.DESKTOP ||
+            w.customJS_ding?._keepAtBottom);
+        // The window group's own children: DING's window isn't always in
+        // global.get_window_actors() yet when it first appears.
+        const top = global.window_group.get_children()
+            .filter(a => a instanceof Meta.WindowActor && isDesktop(a.get_meta_window())).pop();
+        global.window_group.set_child_above_sibling(this._card,
+            top ?? Main.layoutManager._backgroundGroup);
+    }
+
+    _restackSoon() {
+        this._restackIds ??= [];
+        for (const ms of [200, 2000])
+            this._restackIds.push(GLib.timeout_add(GLib.PRIORITY_LOW, ms, () => {
+                this._restackIds.shift();
+                if (this._card)
+                    this._restack();
+                return GLib.SOURCE_REMOVE;
+            }));
+    }
+
+    _reloadSoon() {
+        if (this._soon)
+            GLib.source_remove(this._soon);
+        this._soon = GLib.timeout_add(GLib.PRIORITY_LOW, 500, () => {
+            this._soon = null;
+            this._reload();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    async _reload() {
+        const cancel = this._cancel;
+        try {
+            const aliases = await readHosts(`${this._home}/.ssh/config`, this._home, cancel);
+            const rows = aliases.map(a => new Row(a));
+            for (const row of rows)
+                row.resolved(await resolve(row.alias, cancel));
+            if (cancel.is_cancelled())
+                return;
+            this._list.destroy_all_children();
+            this._rows = rows;
+            for (const row of rows)
+                this._list.add_child(row.actor);
+            this._card.visible = rows.length > 0;
+            this._check();
+        } catch (e) {
+            if (!isCancel(e))
+                console.warn(`Beslintu SSH card: ${e.message}`);
+        }
+    }
+
+    async _check() {
+        const cancel = this._cancel;
+        await Promise.all(this._rows.filter(r => r.r && !r.r.proxied).map(async row => {
+            try {
+                const up = await reachable(row.r, cancel);
+                if (!cancel.is_cancelled())
+                    row.online(up);
+            } catch (e) {
+                // Cancelled: the extension is going away.
+            }
+        }));
+    }
+}

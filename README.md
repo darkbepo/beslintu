@@ -21,7 +21,8 @@ updates. See `docs/DESIGN.md` and `docs/MILESTONES.md`; taking over the work:
 - `beslintu-desktop`: base + apps + look. What a normal machine installs.
 - `beslintu-portable`: only for a system running from a USB disk (the dev
   disk): generic initramfs, a hidden boot menu (Esc) with safe-graphics and Ventoy entries,
-  removable-media EFI path, hibernation and USB autosuspend off, TRIM.
+  removable-media EFI path, hibernation and USB autosuspend off, TRIM;
+  an SSH card on the desktop with the hosts in `~/.ssh/config` (click to connect).
 
 Package files live in `packages/<name>/` laid out as on the target system;
 `debian/` says which files go where.

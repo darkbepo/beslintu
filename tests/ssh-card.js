@@ -1,0 +1,64 @@
+// Tests for the SSH card's pure module (hosts.js).
+//   gjs -m tests/ssh-card.js [DIR]   DIR holds hosts.js; default: the source tree
+// Prints PASS/FAIL lines and exits 1 on any failure.
+import system from 'system';
+
+const here = import.meta.url.replace(/\/[^/]*$/, '');
+const dir = system.programArgs[0] ??
+    `${here.replace('file://', '')}/../packages/portable/usr/share/gnome-shell/extensions/ssh-card@beslintu.github.io`;
+const H = await import(`file://${dir}/hosts.js`);
+
+let failed = 0;
+function check(name, got, want) {
+    const g = JSON.stringify(got), w = JSON.stringify(want);
+    if (g === w) {
+        print(`PASS  ${name}`);
+    } else {
+        print(`FAIL  ${name}\n      got  ${g}\n      want ${w}`);
+        failed++;
+    }
+}
+
+const config = `# my machines
+Host rp2-build
+    HostName 10.0.0.5
+    User manly
+Host rp2-build-lan
+    HostName 192.168.1.5
+Host surface  macmini
+    User augustr
+Host *.example.org !bad box?
+Host=gateway
+Include config.d/*
+  include ~/other "/etc/ssh/with space"
+Match host foo
+    User x
+Host *
+    ServerAliveInterval 30
+`;
+const p = H.parseConfig(config);
+check('aliases in order; several per line; "=" form', p.hosts,
+    ['rp2-build', 'rp2-build-lan', 'surface', 'macmini', 'gateway']);
+check('wildcard and negated patterns skipped', p.hosts.some(h => /[*?!]/.test(h)), false);
+check('Include patterns, any case, quoted', p.includes, ['config.d/*', '~/other', '/etc/ssh/with space']);
+check('comments ignored', H.parseConfig('# Host secret\nHost a # Host b\n').hosts, ['a']);
+check('empty file', H.parseConfig('').hosts, []);
+
+check('include: relative is under ~/.ssh', H.includePath('config.d/*', '/home/u'), '/home/u/.ssh/config.d/*');
+check('include: ~ is home', H.includePath('~/x', '/home/u'), '/home/u/x');
+check('include: absolute kept', H.includePath('/etc/ssh/a', '/home/u'), '/etc/ssh/a');
+check('glob: * and ?', ['work.conf', 'home.conf', 'notes.txt', 'a.conf'].filter(n => H.globRegExp('*.conf').test(n)),
+    ['work.conf', 'home.conf', 'a.conf']);
+check('glob: dots are literal', H.globRegExp('a.b').test('axb'), false);
+
+const g = H.parseResolved('user manly\nhostname 10.0.0.5\nport 22\nproxycommand none\nidentityfile ~/.ssh/id\n');
+check('ssh -G: user, hostname, port, not proxied', g, {user: 'manly', hostname: '10.0.0.5', port: 22, proxied: false});
+check('ssh -G: ProxyJump counts as proxied', H.parseResolved('hostname h\nport 2222\nproxyjump gw\n').proxied, true);
+check('ssh -G: ProxyCommand counts as proxied', H.parseResolved('hostname h\nproxycommand nc %h %p\n').proxied, true);
+check('subtitle: user@host', H.subtitle(g), 'manly@10.0.0.5');
+check('subtitle: port when not 22', H.subtitle({user: '', hostname: 'h', port: 2222}), 'h:2222');
+check('merge: first file wins, no duplicates', H.mergeHosts([['a', 'b'], ['b', 'c'], ['a']]), ['a', 'b', 'c']);
+
+if (failed)
+    print(`${failed} FAILED`);
+system.exit(failed ? 1 : 0);

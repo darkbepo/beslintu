@@ -67,6 +67,16 @@ receives them as ordinary system updates.
   it, and after a failed boot Ubuntu's recordfail shows it for 5 s. It does
   not search for other systems (os-prober), which would force the menu open
   for 10 s on a PC with Windows; the PC's own boot menu starts those.
+  It also carries the dev disk's **SSH card**: a second desktop card under
+  the status card listing the `Host` aliases in `~/.ssh/config` (and its
+  Includes; patterns skipped). Click opens `xdg-terminal-exec ssh <alias>`;
+  right-click copies `ssh <alias>`; a green dot when the host's SSH port
+  answers (a TCP connect each minute, none for proxied hosts). The alias is
+  the name to give Claude. Ubuntu's desktop icons (DING) are a full-screen
+  window that takes every desktop click, so this card sits in the window
+  group just above DING's window (found by its `customJS_ding` marker) and is
+  put back there on every restack; normal windows still cover it. The look
+  login script turns it on once where it is installed.
 - Quiet boot (`beslintu-base`, every machine): kernel options in
   `/etc/default/grub.d/80-beslintu-quiet.cfg`, appended after Ubuntu's and
   the owner's own, hide the text the splash doesn't cover (`loglevel=3`,

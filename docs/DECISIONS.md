@@ -128,3 +128,9 @@ shell can't type on Wayland; its only subprocess unpacks its own keycode archive
 Patched in one place: a grip on its move bar (stylesheet.css, grip.svg and a
 larger icon size in extension.js) so it is clear the keyboard can be dragged;
 reapply when updating the vendored copy.
+
+## 0021: SSH card on the dev disk, stacked above the desktop icons
+The owner wants saved SSH hosts one click away on the dev disk, with the name
+to tell Claude visible (2026-12-07). It ships in beslintu-portable (dev disk
+only) as Beslintu's own extension; unlike the status card it takes clicks, so
+it sits above DING's desktop window instead of in the background layer.

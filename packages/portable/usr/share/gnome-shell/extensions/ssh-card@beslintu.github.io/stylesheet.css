@@ -1,0 +1,30 @@
+.beslintu-ssh-card {
+  background-color: rgba(0, 0, 0, 0.55);
+  border-radius: 12px;
+  padding: 10px 8px 8px 8px;
+  width: 272px;
+  color: #ffffff;
+  font-size: 10pt;
+}
+.beslintu-ssh-card .bssh-title {
+  font-weight: bold;
+  padding: 0 6px 6px 6px;
+}
+.beslintu-ssh-card .bssh-list { spacing: 2px; }
+.beslintu-ssh-card .bssh-row {
+  border-radius: 8px;
+  padding: 5px 6px;
+  color: #ffffff;
+}
+.beslintu-ssh-card .bssh-row:hover { background-color: rgba(255, 255, 255, 0.12); }
+.beslintu-ssh-card .bssh-row:active { background-color: rgba(224, 27, 36, 0.45); }
+.beslintu-ssh-card .bssh-box { spacing: 10px; }
+.beslintu-ssh-card .bssh-name { font-size: 12pt; font-weight: bold; }
+.beslintu-ssh-card .bssh-sub { font-size: 9pt; color: rgba(255, 255, 255, 0.65); }
+.beslintu-ssh-card .bssh-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 5px;
+  background-color: rgba(255, 255, 255, 0.3);
+}
+.beslintu-ssh-card .bssh-dot.up { background-color: #33d17a; }

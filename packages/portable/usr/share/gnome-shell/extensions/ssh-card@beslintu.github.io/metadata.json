@@ -1,0 +1,7 @@
+{
+  "uuid": "ssh-card@beslintu.github.io",
+  "name": "Beslintu SSH card",
+  "description": "The hosts saved in ~/.ssh/config on the desktop, under the status card. Click one to open a terminal connected to it; right-click copies \"ssh <name>\". A green dot means the host answers.",
+  "shell-version": ["50"],
+  "url": "https://github.com/darkbepo/beslintu"
+}
