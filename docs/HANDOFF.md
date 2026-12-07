@@ -10,29 +10,27 @@ work stopped). `README.md` covers the packages and the release commands;
   owner's ThinkPad (which also has Windows on its internal disk). On the
   `resolute-testing` channel. This is where all work happens.
 - **Desktop PC**: the first client, on `resolute-stable`, installed from the
-  Ventoy `beslintu-main` entry. Runs 2026.12.06.7 (the status card).
-- **Testing** has 2026.12.07.5 (branding, splash, quiet boot, floating
-  keyboard). **Stable** still has 2026.12.06.7: nothing newer is promoted
-  until the M2 24-hour test is checked.
-- **Milestones**: M1 done; M2 and M3 active; M4 (installer ISO) planned.
+  Ventoy `beslintu-main` entry. It updates itself daily.
+- **Testing and stable** both have 2026.12.07.5 (branding, splash, quiet
+  boot, floating keyboard), promoted on 2026-12-07 after the M2 test.
+- **Milestones**: M1 and M2 done; M3 active; M4 (installer ISO) planned.
 
 ## Open work, in order
-1. **M2 check** (spec 002 ticket 04): the desktop PC should still be on
-   2026.12.06.7 with the status card, updated by itself and booting normally.
-   The owner checks it at the PC or over AnyDesk; ask them. Then close the
-   ticket and mark M2 done.
-2. **Dev disk reboot check** (spec 004 tickets 03, 04, 05): after a reboot
-   the owner should see no boot menu (Esc opens it), no text, the eclipse
-   splash, the new login screen and Beslintu in Settings > About. Ask them
-   what they saw; you can't see the screen during boot.
+1. **Desktop PC got the branding**: on its next daily update the desktop PC
+   should get 2026.12.07.5. After it reboots, ask the owner: no text at boot,
+   the eclipse splash and login screen, Beslintu in Settings > About. It
+   keeps os-prober, so a boot menu there is expected only if it dual-boots.
+2. **Dev disk splash**: the owner saw no menu and no text (ticket 05 done),
+   but hasn't confirmed the eclipse splash or the login screen (ticket 04's
+   "Dev disk reboot" criterion). Ask.
 3. **VM checks** (ticket 04): fresh plain and encrypted installs in the test
-   VM, upgraded to testing; screenshot the splash, disk-password prompt
-   (ticket 03's last criterion), login screen and About page. VM tooling:
+   VM; screenshot the splash, disk-password prompt (ticket 03's last
+   criterion), login screen and About page. VM tooling:
    `~/.cache/beslintu-vm/run.sh install|boot [net|nonet]` (QEMU with the
    Ventoy ISO and answer file, QMP socket for screenshots). The old VM disk is
    gone, so start with `install`.
-4. Update `docs/BRANDING.md`, then `scripts/promote` (after 1), and mark M3
-   done if the checklist allows (the installer row belongs to M4).
+4. Update `docs/BRANDING.md` and mark M3 done if the checklist allows (the
+   installer row belongs to M4).
 5. Spec 004 is the last planned spec. The next step is agreeing on M4 with
    the owner.
 

@@ -4,10 +4,10 @@ Newest at the top.
 
 ## 2026-12-07: Beslintu branding, login screen, boot splash, quiet boot (spec 004)
 - By: Claude Code · manly-nvme
-- Done: The system is named Beslintu (About page, hostnamectl, console, lsb_release, boot menu) with the eclipse logo, while staying ubuntu inside. The login screen shows the eclipse and the logo; a Plymouth splash shows the pulsing eclipse; every machine boots without text, and the dev disk boots without the menu (Esc opens it; Windows on the host PC no longer forces it open). A floating on-screen keyboard (GJS OSK, vendored) opens from Show Apps or a panel button, and can be dragged by the grip bar along its top; on touch screens it also opens when a text field is tapped. Released as 2026.12.07.5. Handoff notes for the next session: docs/HANDOFF.md; headless shell test: tests/headless-shell/run.
-- Next: Start with docs/HANDOFF.md. Reboot the dev disk and check: no menu, no text, Beslintu splash, new login screen, About page (tickets 03-05). Then the VM checks (fresh plain and encrypted installs). By 2026-12-07 23:10 check the desktop PC (M2), then promote to stable.
+- Done: The system is named Beslintu (About page, hostnamectl, console, lsb_release, boot menu) with the eclipse logo, while staying ubuntu inside. The login screen shows the eclipse and the logo; a Plymouth splash shows the pulsing eclipse; every machine boots without text, and the dev disk boots without the menu (Esc opens it; Windows on the host PC no longer forces it open). A floating on-screen keyboard (GJS OSK, vendored) opens from Show Apps or a panel button, and can be dragged by the grip bar along its top; on touch screens it also opens when a text field is tapped. Released as 2026.12.07.5. The owner confirmed the desktop PC ran a full day on its self-installed update (M2 done) and the dev disk boots with no menu or text; 2026.12.07.5 is promoted to stable. Handoff notes for the next session: docs/HANDOFF.md; headless shell test: tests/headless-shell/run.
+- Next: Start with docs/HANDOFF.md. Ask the owner how the desktop PC looks after its next daily update and reboot, and whether the dev disk showed the eclipse splash and login screen. Then the VM checks (fresh plain and encrypted installs), BRANDING.md, and M3.
 - Blockers: None.
-- Spec status: 001 done; 002 in-progress (ticket 04: 24-hour test running); 003 done; 004 in-progress (01, 02 done; 03, 04, 05 wait for the reboot and VM checks).
+- Spec status: 001, 002, 003 done (M1, M2 done); 004 in-progress (01, 02, 05 done; 03 and 04 wait for the VM checks; 2026.12.07.5 promoted to stable).
 
 ## 2026-12-06: Desktop status card, M1 done, beslintu.polisi.dk
 - By: Claude Code · manly-nvme

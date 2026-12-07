@@ -16,7 +16,7 @@ M2 24-hour test is checked.
 - [ ] VM (plain and encrypted disk) upgraded and rebooted: splash, password prompt, login screen and About page screenshot-checked
 - [ ] Dev disk reboot: splash through dracut, branded boot menu
 - [ ] `docs/BRANDING.md` updated with what is now Beslintu
-- [ ] Promoted to stable after the M2 24-hour test is checked; M3 marked done if the checklist allows
+- [ ] Promoted to stable after the M2 24-hour test is checked (done: 2026.12.07.5, ALL PASSED on stable); M3 marked done if the checklist allows
 
 ## Comments
 - 2026-12-06 (Claude Code): 2026.12.06.12 released to testing, ALL PASSED
@@ -24,3 +24,6 @@ M2 24-hour test is checked.
 - 2026-12-07 (Claude Code): 2026.12.07.1 and .2 added ticket 05 (straight,
   quiet boot). Dev disk runs .2; next: reboot it, then the VM checks (the VM
   disk is gone, so fresh plain and encrypted installs from the Ventoy ISO).
+- 2026-12-07 (Claude Code): The owner rebooted the dev disk: no menu, no text
+  (ticket 05 done); splash and login screen not yet confirmed. M2 checked, so
+  2026.12.07.5 is promoted to stable at the owner's request.
