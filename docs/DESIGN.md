@@ -23,6 +23,11 @@ receives them as ordinary system updates.
   Discord and Parsec current, Firefox removed and pinned away, Brave as
   default browser and dock entry (schema override plus a once-per-user login
   script for existing users).
+  A second login script (`keyring-setup`) stops apps asking for the keyring
+  password on machines that log in automatically: if the login keyring is
+  still locked after login, it asks for the password once and then takes the
+  keyring's own password away (no login keyring yet: makes one without a
+  password). Where a password login unlocked the keyring it does nothing.
 - `beslintu-look` (in beslintu-desktop): Dash to Panel installed system-wide
   (without its own compiled schema, so the system defaults reach it), the
   eclipse wallpaper and lock screen, and a gschema override that makes the

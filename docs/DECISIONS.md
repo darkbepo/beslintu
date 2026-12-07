@@ -134,3 +134,11 @@ The owner wants saved SSH hosts one click away on the dev disk, with the name
 to tell Claude visible (2026-12-07). It ships in beslintu-portable (dev disk
 only) as Beslintu's own extension; unlike the status card it takes clicks, so
 it sits above DING's desktop window instead of in the background layer.
+
+## 0022: The login keyring has no password on automatic-login machines
+The desktop PC logs in without a password, so nothing unlocks the login
+keyring and Brave and other apps keep asking for it; the owner wants no such
+prompts (2026-12-07). beslintu-apps asks for the password once and removes the
+keyring's password, so saved secrets are stored unencrypted in the user's home
+folder. That adds little risk on a machine anyone at the keyboard can already
+open; machines with a password login keep an encrypted keyring.

@@ -193,6 +193,12 @@ printf "%s" "['org.gnome.Nautilus.desktop']" > /tmp/stub/fav
 HOME=/tmp/u PATH=/tmp/stub:$PATH /usr/lib/beslintu/user-setup
 check "login script: runs only once per user" grep -qx "\['org.gnome.Nautilus.desktop'\]" /tmp/stub/fav
 check "login script starts at login" grep -qx 'Exec=/usr/lib/beslintu/user-setup' /etc/xdg/autostart/beslintu-user-setup.desktop
+# Keyring script, against a real gnome-keyring in a throwaway session.
+check "keyring script starts at login" grep -qx 'Exec=/usr/lib/beslintu/keyring-setup' /etc/xdg/autostart/beslintu-keyring-setup.desktop
+apt-get install -y -qq gnome-keyring python3-gi dbus-daemon >/dev/null 2>&1
+OUT=$(timeout 300 /tests/keyring-setup 2>&1); RC=$?
+if [ $RC -eq 0 ]; then pass "keyring script: $(grep -c '^PASS' <<<"$OUT") checks (asks once, then apps never ask)"
+else fail "keyring script"; grep -E 'FAIL|Error' <<<"$OUT"; fi
 
 apt-get remove -y beslintu-apps >/dev/null 2>&1
 check "removing beslintu-apps keeps the apps" bash -c 'for a in brave-browser anydesk discord parsec; do dpkg -s $a | grep -q "Status: install ok installed" || exit 1; done; test -x /usr/bin/brave-browser -a -x /usr/bin/anydesk -a -x /usr/bin/discord -a -x /usr/bin/parsecd'

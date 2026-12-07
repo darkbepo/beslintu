@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Beslintu keyring setup
+Comment=Apps stop asking for the keyring password on automatic-login machines
+Exec=/usr/lib/beslintu/keyring-setup
+NoDisplay=true

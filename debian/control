@@ -24,7 +24,7 @@ Description: Beslintu base system
 Package: beslintu-apps
 Architecture: all
 Depends: ${misc:Depends}, beslintu-base (= ${binary:Version}), curl, ca-certificates
-Recommends: brave-browser, anydesk
+Recommends: brave-browser, anydesk, python3-gi, zenity
 Conflicts: firefox
 Description: Beslintu apps: Brave, AnyDesk, Discord and Parsec
  Sets up Brave's and AnyDesk's official apt repositories and installs them,

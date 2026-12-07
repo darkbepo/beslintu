@@ -1,0 +1,96 @@
+#!/usr/bin/python3
+# keyring-setup: runs at login (autostart). Stops apps (Brave, Discord, ...)
+# asking "Authentication required ... the login keyring did not get unlocked"
+# on machines that log in automatically, where no password unlocks the keyring.
+#
+# - Keyring already unlocked (the user typed a password at login): nothing.
+# - Locked: asks for the password once, then takes the keyring's own password
+#   away, so it opens by itself at every later login. Cancel or three wrong
+#   passwords: nothing changes; asks again at the next login.
+# - No login keyring yet: makes one without a password.
+#
+# Without a password the saved secrets sit on disk unencrypted (as readable as
+# the user's other files). That is the trade the owner chose; see
+# docs/DECISIONS.md.
+import shutil, subprocess, sys
+try:
+    import gi
+    gi.require_version('Gio', '2.0')
+    from gi.repository import Gio, GLib
+except (ImportError, ValueError):
+    sys.exit(0)
+
+BUS = 'org.freedesktop.secrets'
+ROOT = '/org/freedesktop/secrets'
+LOGIN = ROOT + '/collection/login'
+SVC = 'org.freedesktop.Secret.Service'
+GNOME = 'org.gnome.keyring.InternalUnsupportedGuiltRiddenInterface'
+TITLE = 'Keyring'
+ASK = ('Apps keep asking for your keyring password because this computer logs '
+       'you in automatically.\n\nType your login password once and they will '
+       'not ask again.')
+
+conn = Gio.bus_get_sync(Gio.BusType.SESSION)
+
+
+def call(path, iface, method, args, rtype=None):
+    r = conn.call_sync(BUS, path, iface, method, args,
+                       GLib.VariantType(rtype) if rtype else None,
+                       Gio.DBusCallFlags.NONE, 30000, None)
+    return r.unpack() if r else None
+
+
+def prop(path, iface, name):
+    return call(path, 'org.freedesktop.DBus.Properties', 'Get',
+                GLib.Variant('(ss)', (iface, name)), '(v)')[0]
+
+
+def secret(session, text):
+    return (session, b'', text.encode(), 'text/plain')
+
+
+def ask(text):
+    """The password, or None for Cancel."""
+    if not shutil.which('zenity'):
+        return None
+    r = subprocess.run(['zenity', '--entry', '--hide-text', '--title', TITLE,
+                        '--text', text, '--ok-label', 'Unlock', '--cancel-label', 'Not now'],
+                       stdout=subprocess.PIPE, text=True)
+    return r.stdout.rstrip('\n') if r.returncode == 0 else None
+
+
+def main():
+    try:
+        session = call(ROOT, SVC, 'OpenSession',
+                       GLib.Variant('(sv)', ('plain', GLib.Variant('s', ''))), '(vo)')[1]
+        cols = prop(ROOT, SVC, 'Collections')
+    except GLib.Error:
+        return  # no keyring service in this session
+
+    if LOGIN not in cols:
+        path = call(ROOT, GNOME, 'CreateWithMasterPassword', GLib.Variant(
+            '(a{sv}(oayays))', ({'org.freedesktop.Secret.Collection.Label': GLib.Variant('s', 'login')},
+                                secret(session, ''))), '(o)')[0]
+        call(ROOT, SVC, 'SetAlias', GLib.Variant('(so)', ('default', path)))
+        return
+
+    if not prop(LOGIN, 'org.freedesktop.Secret.Collection', 'Locked'):
+        return
+
+    text = ASK
+    for _ in range(3):
+        password = ask(text)
+        if password is None:
+            return
+        try:
+            call(ROOT, GNOME, 'ChangeWithMasterPassword', GLib.Variant(
+                '(o(oayays)(oayays))', (LOGIN, secret(session, password), secret(session, ''))))
+        except GLib.Error:
+            text = 'That password did not open the keyring. Try again:'
+            continue
+        call(ROOT, GNOME, 'UnlockWithMasterPassword', GLib.Variant(
+            '(o(oayays))', (LOGIN, secret(session, ''))))
+        return
+
+
+main()

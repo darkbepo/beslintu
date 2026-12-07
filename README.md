@@ -12,7 +12,9 @@ updates. See `docs/DESIGN.md` and `docs/MILESTONES.md`; taking over the work:
   Ubuntu, Brave, AnyDesk; never an automatic restart); recommends firmware and
   drivers.
 - `beslintu-apps`: Brave and AnyDesk from their repos, Discord and Parsec kept
-  current by a daily helper, Firefox removed, Brave as default browser.
+  current by a daily helper, Firefox removed, Brave as default browser;
+  on machines that log in automatically, apps stop asking for the keyring
+  password (asked once, then never again).
 - `beslintu-look`: the desktop look: panel at the bottom (Dash to Panel), dark
   red theme, eclipse wallpaper and lock screen, and the status card (free disk
   space, CPU and GPU temperature on the desktop), as defaults users can change;
