@@ -2,7 +2,6 @@
 
 Status: in-progress
 Blocked by: None
-Claimed by: Claude Code · manly-nvme · 2026-12-06 23:57
 Milestone: M3
 Goals: G3, G2
 
@@ -22,3 +21,6 @@ M2 24-hour test is checked.
 ## Comments
 - 2026-12-06 (Claude Code): 2026.12.06.12 released to testing, ALL PASSED
   (.11 was stopped by a wrong PRETTY_NAME check, fixed in 1fb56b0).
+- 2026-12-07 (Claude Code): 2026.12.07.1 and .2 added ticket 05 (straight,
+  quiet boot). Dev disk runs .2; next: reboot it, then the VM checks (the VM
+  disk is gone, so fresh plain and encrypted installs from the Ventoy ISO).

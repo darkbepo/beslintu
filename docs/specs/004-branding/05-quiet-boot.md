@@ -2,7 +2,6 @@
 
 Status: in-progress
 Blocked by: None
-Claimed by: Claude Code · manly-nvme · 2026-12-07 00:02
 Milestone: M3
 Goals: G3, G2
 
@@ -25,10 +24,10 @@ on screen during boot or shutdown, only the splash.
 - GRUB's menu is rebuilt once when these settings change.
 
 ## Acceptance criteria
-- [ ] Portable: menu hidden, 1 s, Esc opens it; recordfail still shows it
-- [ ] Base: quiet kernel options on every machine, after Ubuntu's own and the user's
-- [ ] update-grub runs when the settings change, not on every update; never in a container
-- [ ] Container test checks the options and that purge removes them
+- [x] Portable: menu hidden, 1 s, Esc opens it; recordfail still shows it
+- [x] Base: quiet kernel options on every machine, after Ubuntu's own and the user's
+- [x] update-grub runs when the settings change, not on every update; never in a container
+- [x] Container test checks the options and that purge removes them
 - [ ] Dev disk reboot: straight into the splash, no menu, no text; Esc still opens the menu
 
 ## Comments
@@ -38,3 +37,5 @@ on screen during boot or shutdown, only the splash.
   disk and forces `timeout_style=menu` with 10 s, which was the long wait the
   owner saw. Portable now sets `GRUB_DISABLE_OS_PROBER=true`. Family machines
   keep os-prober: on a dual-boot PC the menu is a real choice.
+- 2026-12-07 (Claude Code): 2026.12.07.2 released (test passed) and on the
+  dev disk; grub.cfg and initramfs rebuilt. Left: the reboot check.

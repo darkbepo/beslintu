@@ -2,6 +2,13 @@
 
 Newest at the top.
 
+## 2026-12-07: Beslintu branding, login screen, boot splash, quiet boot (spec 004)
+- By: Claude Code · manly-nvme
+- Done: The system is named Beslintu (About page, hostnamectl, console, lsb_release, boot menu) with the eclipse logo, while staying ubuntu inside. The login screen shows the eclipse and the logo; a Plymouth splash shows the pulsing eclipse; every machine boots without text, and the dev disk boots without the menu (Esc opens it; Windows on the host PC no longer forces it open). 2026.12.07.2 is on testing and on the dev disk. Tickets 01 and 02 done.
+- Next: Reboot the dev disk and check: no menu, no text, Beslintu splash, new login screen, About page (tickets 03-05). Then the VM checks (fresh plain and encrypted installs). By 2026-12-07 23:10 check the desktop PC (M2), then promote to stable.
+- Blockers: None.
+- Spec status: 001 done; 002 in-progress (ticket 04: 24-hour test running); 003 done; 004 in-progress (01, 02 done; 03, 04, 05 wait for the reboot and VM checks).
+
 ## 2026-12-06: Desktop status card, M1 done, beslintu.polisi.dk
 - By: Claude Code · manly-nvme
 - Done: beslintu-look (dark red theme, Dash to Panel, wallpaper) shipped, plus the new status card: free disk space and CPU/GPU temperature on the desktop, top left (spec 003 done). 2026.12.06.7 is on testing and stable. M1 is done: the dev disk now also runs on the laptop. The desktop PC was installed from beslintu-main as the first client. Placeholder site live at https://beslintu.polisi.dk (Mac mini, Caddy; DNS CNAME at dns.services).
