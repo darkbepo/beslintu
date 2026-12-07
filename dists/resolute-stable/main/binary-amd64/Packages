@@ -1,20 +1,20 @@
 Package: beslintu-apps
 Source: beslintu
-Version: 2026.12.07.5
+Version: 2026.12.07.7
 Architecture: all
 Maintainer: Manly <13454055+darkbepo@users.noreply.github.com>
-Installed-Size: 48
-Depends: dconf-gsettings-backend | gsettings-backend, beslintu-base (= 2026.12.07.5), curl, ca-certificates
-Recommends: brave-browser, anydesk
+Installed-Size: 53
+Depends: dconf-gsettings-backend | gsettings-backend, beslintu-base (= 2026.12.07.7), curl, ca-certificates
+Recommends: brave-browser, anydesk, python3-gi, zenity
 Conflicts: firefox
 Homepage: https://github.com/darkbepo/beslintu
 Priority: optional
 Section: misc
-Filename: pool/main/b/beslintu/beslintu-apps_2026.12.07.5_all.deb
-Size: 12036
-SHA256: 793a9bb7f003df01547457cc2772c7d29d6ce82b5f387ff4fe8c8e2fff5e8850
-SHA1: 9bcdeb80f5f7e7a8f95a37dcf9a9e74f738cb917
-MD5sum: 91578d0e5c753a3ec6844988819c4e63
+Filename: pool/main/b/beslintu/beslintu-apps_2026.12.07.7_all.deb
+Size: 13608
+SHA256: c2d1c755c80a6d149efebd25158848272ac589dd4c4ed500f16c6634e3cc6fd2
+SHA1: a597a5f377436f27661deb827ae7fd6aa0b0eea8
+MD5sum: 2c969c9d957a98f8d5fa9d478154709d
 Description: Beslintu apps: Brave, AnyDesk, Discord and Parsec
  Sets up Brave's and AnyDesk's official apt repositories and installs them,
  replaces Firefox with Brave (default browser and dock), and keeps Discord
@@ -24,7 +24,7 @@ Description: Beslintu apps: Brave, AnyDesk, Discord and Parsec
 
 Package: beslintu-base
 Source: beslintu
-Version: 2026.12.07.5
+Version: 2026.12.07.7
 Architecture: all
 Maintainer: Manly <13454055+darkbepo@users.noreply.github.com>
 Installed-Size: 207
@@ -33,11 +33,11 @@ Recommends: linux-firmware, amd64-microcode, intel-microcode, mesa-vulkan-driver
 Homepage: https://github.com/darkbepo/beslintu
 Priority: optional
 Section: misc
-Filename: pool/main/b/beslintu/beslintu-base_2026.12.07.5_all.deb
-Size: 96926
-SHA256: 313f824b2e42bdc8c9677b47f00d07a1e739ad615cdbcf795a494bcff6e0b47a
-SHA1: 9b55de3fc57f2f868819cd53832383445a4c98fb
-MD5sum: c866433215f42a5a24bd294662321a80
+Filename: pool/main/b/beslintu/beslintu-base_2026.12.07.7_all.deb
+Size: 96954
+SHA256: bbf02fd57f6550efe1a4d68dee7332c297e85f9e36ddddace820d3ba6da61da1
+SHA1: 65a3823815fda2cd9062717daf8f455d466de14d
+MD5sum: e8f32bb56b8f9df0e1410740326dc129
 Description: Beslintu base system
  Core of every Beslintu machine: the Beslintu apt repository and its
  signing key, so Beslintu changes arrive as ordinary system updates.
@@ -48,39 +48,39 @@ Description: Beslintu base system
 
 Package: beslintu-desktop
 Source: beslintu
-Version: 2026.12.07.5
+Version: 2026.12.07.7
 Architecture: all
 Maintainer: Manly <13454055+darkbepo@users.noreply.github.com>
 Installed-Size: 8
-Depends: beslintu-base (= 2026.12.07.5), beslintu-apps (= 2026.12.07.5), beslintu-look (= 2026.12.07.5)
+Depends: beslintu-base (= 2026.12.07.7), beslintu-apps (= 2026.12.07.7), beslintu-look (= 2026.12.07.7)
 Homepage: https://github.com/darkbepo/beslintu
 Priority: optional
 Section: misc
-Filename: pool/main/b/beslintu/beslintu-desktop_2026.12.07.5_all.deb
-Size: 1436
-SHA256: e7f8c209e8a07d15852272f16edb329122b552608a66e99fd21305861ae9b538
-SHA1: ec5b0c74e67efbfdbd04775f1fcc25b487a1e2b7
-MD5sum: 383b27b2c8ec4d01c7acdc199ea786a5
+Filename: pool/main/b/beslintu/beslintu-desktop_2026.12.07.7_all.deb
+Size: 1440
+SHA256: 5ca78e7f2ec14457ba3e12c268d7b952d410e0426694c31a98f5ec8a8e6fb173
+SHA1: 1429e210b312bf0b8caf0612c47b19fb97b0eee5
+MD5sum: 2e6072225f01774c97215743513cd1d5
 Description: Beslintu desktop (metapackage)
  Installs everything a normal Beslintu machine has. USB-disk installs add
  beslintu-portable on top.
 
 Package: beslintu-look
 Source: beslintu
-Version: 2026.12.07.5
+Version: 2026.12.07.7
 Architecture: all
 Maintainer: Manly <13454055+darkbepo@users.noreply.github.com>
-Installed-Size: 5196
-Depends: dconf-gsettings-backend | gsettings-backend, beslintu-base (= 2026.12.07.5)
+Installed-Size: 5197
+Depends: dconf-gsettings-backend | gsettings-backend, beslintu-base (= 2026.12.07.7)
 Recommends: gnome-shell, yaru-theme-gtk, yaru-theme-icon, plymouth
 Homepage: https://github.com/darkbepo/beslintu
 Priority: optional
 Section: misc
-Filename: pool/main/b/beslintu/beslintu-look_2026.12.07.5_all.deb
-Size: 2965982
-SHA256: df025fd6a254b094c216b483df6de7ec5804162f4ce9249bcf0d1817ed6e2ccc
-SHA1: f7d2567c6ab98c0301f7b79f69536350f307fcab
-MD5sum: e59e2ad16f778d2b5179c2900794e7b8
+Filename: pool/main/b/beslintu/beslintu-look_2026.12.07.7_all.deb
+Size: 2965726
+SHA256: 6e13d7dede5b8da51390664d25a177fe1652602a1ff23ac9ca40218ac34b2631
+SHA1: 828f4485da445dac94df0d429ee30e68c64bcdc0
+MD5sum: b103bcdfa6aa599758378aa462006178
 Description: Beslintu desktop look
  The Beslintu desktop: a panel at the bottom (Dash to Panel) instead of
  Ubuntu's side dock, the dark red theme, and the Beslintu eclipse wallpaper and
@@ -88,25 +88,28 @@ Description: Beslintu desktop look
 
 Package: beslintu-portable
 Source: beslintu
-Version: 2026.12.07.5
+Version: 2026.12.07.7
 Architecture: all
 Maintainer: Manly <13454055+darkbepo@users.noreply.github.com>
-Installed-Size: 34
-Depends: beslintu-base (= 2026.12.07.5)
+Installed-Size: 54
+Depends: beslintu-base (= 2026.12.07.7)
+Recommends: openssh-client
 Homepage: https://github.com/darkbepo/beslintu
 Priority: optional
 Section: misc
-Filename: pool/main/b/beslintu/beslintu-portable_2026.12.07.5_all.deb
-Size: 4842
-SHA256: 21ba8b84ec550a120db480e0af1f99aa4d8bdebac469b1374b0cc71bba9d0d09
-SHA1: a8eb29ab29dfb8a07c55ed38c649c90036cf6bb5
-MD5sum: d2de8df0d5df457cce223c767b4861cd
+Filename: pool/main/b/beslintu/beslintu-portable_2026.12.07.7_all.deb
+Size: 10420
+SHA256: bd8d64e57efe0748b30bde17668da4cf02246105d71621d07f38ee516b639a93
+SHA1: b8cf8a24dccaf2ece1372f55473a437d4eaa44c6
+MD5sum: 75fcf8b85ba5ca985c470c6aec89500a
 Description: Beslintu for USB-disk installs
  For a Beslintu system that runs from an external disk and boots on many
  machines: a generic initramfs with every USB/NVMe/Thunderbolt storage driver,
  a visible boot menu with safe-graphics and Ventoy entries, the
  removable-media EFI boot path kept current, hibernation off, USB autosuspend
  off, and TRIM plus the 'none' I/O scheduler on known USB-NVMe bridges.
+ Also a desktop card listing the hosts in ~/.ssh/config: click one to open a
+ terminal connected to it.
  .
  Internal-disk machines should not install this.
 
