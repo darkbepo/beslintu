@@ -1,20 +1,20 @@
 Package: beslintu-apps
 Source: beslintu
-Version: 2026.12.07.4
+Version: 2026.12.07.5
 Architecture: all
 Maintainer: Manly <13454055+darkbepo@users.noreply.github.com>
 Installed-Size: 48
-Depends: dconf-gsettings-backend | gsettings-backend, beslintu-base (= 2026.12.07.4), curl, ca-certificates
+Depends: dconf-gsettings-backend | gsettings-backend, beslintu-base (= 2026.12.07.5), curl, ca-certificates
 Recommends: brave-browser, anydesk
 Conflicts: firefox
 Homepage: https://github.com/darkbepo/beslintu
 Priority: optional
 Section: misc
-Filename: pool/main/b/beslintu/beslintu-apps_2026.12.07.4_all.deb
-Size: 12040
-SHA256: 5c3ebaeec3715b9b6ee088169d19cc697adfbb612d43eecaf050f1212675e2cd
-SHA1: 7a167bd0f20c5bbdd03f88f10185d6de6b8925c3
-MD5sum: f3d5e5a27e11e00c64085c680deda2fc
+Filename: pool/main/b/beslintu/beslintu-apps_2026.12.07.5_all.deb
+Size: 12036
+SHA256: 793a9bb7f003df01547457cc2772c7d29d6ce82b5f387ff4fe8c8e2fff5e8850
+SHA1: 9bcdeb80f5f7e7a8f95a37dcf9a9e74f738cb917
+MD5sum: 91578d0e5c753a3ec6844988819c4e63
 Description: Beslintu apps: Brave, AnyDesk, Discord and Parsec
  Sets up Brave's and AnyDesk's official apt repositories and installs them,
  replaces Firefox with Brave (default browser and dock), and keeps Discord
@@ -24,7 +24,7 @@ Description: Beslintu apps: Brave, AnyDesk, Discord and Parsec
 
 Package: beslintu-base
 Source: beslintu
-Version: 2026.12.07.4
+Version: 2026.12.07.5
 Architecture: all
 Maintainer: Manly <13454055+darkbepo@users.noreply.github.com>
 Installed-Size: 207
@@ -33,11 +33,11 @@ Recommends: linux-firmware, amd64-microcode, intel-microcode, mesa-vulkan-driver
 Homepage: https://github.com/darkbepo/beslintu
 Priority: optional
 Section: misc
-Filename: pool/main/b/beslintu/beslintu-base_2026.12.07.4_all.deb
-Size: 96938
-SHA256: 8f86ababf08425c6da15d2fd124a5f937a55a59be10d005b4bf6148e4be24b04
-SHA1: b739c6751097a852513e7384d1868e058c5c900c
-MD5sum: bb500d71f9f2230fe7db37288ac0c31b
+Filename: pool/main/b/beslintu/beslintu-base_2026.12.07.5_all.deb
+Size: 96926
+SHA256: 313f824b2e42bdc8c9677b47f00d07a1e739ad615cdbcf795a494bcff6e0b47a
+SHA1: 9b55de3fc57f2f868819cd53832383445a4c98fb
+MD5sum: c866433215f42a5a24bd294662321a80
 Description: Beslintu base system
  Core of every Beslintu machine: the Beslintu apt repository and its
  signing key, so Beslintu changes arrive as ordinary system updates.
@@ -48,39 +48,39 @@ Description: Beslintu base system
 
 Package: beslintu-desktop
 Source: beslintu
-Version: 2026.12.07.4
+Version: 2026.12.07.5
 Architecture: all
 Maintainer: Manly <13454055+darkbepo@users.noreply.github.com>
 Installed-Size: 8
-Depends: beslintu-base (= 2026.12.07.4), beslintu-apps (= 2026.12.07.4), beslintu-look (= 2026.12.07.4)
+Depends: beslintu-base (= 2026.12.07.5), beslintu-apps (= 2026.12.07.5), beslintu-look (= 2026.12.07.5)
 Homepage: https://github.com/darkbepo/beslintu
 Priority: optional
 Section: misc
-Filename: pool/main/b/beslintu/beslintu-desktop_2026.12.07.4_all.deb
-Size: 1432
-SHA256: 78a8dfc5fe21084f20d3a2b1b301407a8a0c4adc232619ecdc03bd624233369e
-SHA1: e2bb791a0259e0a1e55fded9c74d6f2cda442f90
-MD5sum: b8bbfd64522368af80b7f200e6938f60
+Filename: pool/main/b/beslintu/beslintu-desktop_2026.12.07.5_all.deb
+Size: 1436
+SHA256: e7f8c209e8a07d15852272f16edb329122b552608a66e99fd21305861ae9b538
+SHA1: ec5b0c74e67efbfdbd04775f1fcc25b487a1e2b7
+MD5sum: 383b27b2c8ec4d01c7acdc199ea786a5
 Description: Beslintu desktop (metapackage)
  Installs everything a normal Beslintu machine has. USB-disk installs add
  beslintu-portable on top.
 
 Package: beslintu-look
 Source: beslintu
-Version: 2026.12.07.4
+Version: 2026.12.07.5
 Architecture: all
 Maintainer: Manly <13454055+darkbepo@users.noreply.github.com>
-Installed-Size: 5195
-Depends: dconf-gsettings-backend | gsettings-backend, beslintu-base (= 2026.12.07.4)
+Installed-Size: 5196
+Depends: dconf-gsettings-backend | gsettings-backend, beslintu-base (= 2026.12.07.5)
 Recommends: gnome-shell, yaru-theme-gtk, yaru-theme-icon, plymouth
 Homepage: https://github.com/darkbepo/beslintu
 Priority: optional
 Section: misc
-Filename: pool/main/b/beslintu/beslintu-look_2026.12.07.4_all.deb
-Size: 2965756
-SHA256: 9568ba2e8c6288d63de8f63091898bd14119b7713f6513098b9a95282e91ff97
-SHA1: a5e1c491980c213bfbeeb5ef314a4922da166e0a
-MD5sum: 11c9af5b2a63992933e0d7ba089592e6
+Filename: pool/main/b/beslintu/beslintu-look_2026.12.07.5_all.deb
+Size: 2965982
+SHA256: df025fd6a254b094c216b483df6de7ec5804162f4ce9249bcf0d1817ed6e2ccc
+SHA1: f7d2567c6ab98c0301f7b79f69536350f307fcab
+MD5sum: e59e2ad16f778d2b5179c2900794e7b8
 Description: Beslintu desktop look
  The Beslintu desktop: a panel at the bottom (Dash to Panel) instead of
  Ubuntu's side dock, the dark red theme, and the Beslintu eclipse wallpaper and
@@ -88,19 +88,19 @@ Description: Beslintu desktop look
 
 Package: beslintu-portable
 Source: beslintu
-Version: 2026.12.07.4
+Version: 2026.12.07.5
 Architecture: all
 Maintainer: Manly <13454055+darkbepo@users.noreply.github.com>
 Installed-Size: 34
-Depends: beslintu-base (= 2026.12.07.4)
+Depends: beslintu-base (= 2026.12.07.5)
 Homepage: https://github.com/darkbepo/beslintu
 Priority: optional
 Section: misc
-Filename: pool/main/b/beslintu/beslintu-portable_2026.12.07.4_all.deb
-Size: 4838
-SHA256: fdd5cbc56473ef02b2ba11677876f06cd3de203f4e71852eda4d25eaff3446ec
-SHA1: f55e6328272ff2af63a829e222a310537aa35552
-MD5sum: 5b8fd18aa7c67c3593deecb9e418c9a8
+Filename: pool/main/b/beslintu/beslintu-portable_2026.12.07.5_all.deb
+Size: 4842
+SHA256: 21ba8b84ec550a120db480e0af1f99aa4d8bdebac469b1374b0cc71bba9d0d09
+SHA1: a8eb29ab29dfb8a07c55ed38c649c90036cf6bb5
+MD5sum: d2de8df0d5df457cce223c767b4861cd
 Description: Beslintu for USB-disk installs
  For a Beslintu system that runs from an external disk and boots on many
  machines: a generic initramfs with every USB/NVMe/Thunderbolt storage driver,
