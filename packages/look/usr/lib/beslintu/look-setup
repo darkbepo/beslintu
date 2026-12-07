@@ -16,17 +16,21 @@ if [ ! -e "$STATE/look-setup-1" ]; then
   fi
 fi
 
-# 2: the status card on, also for users who changed their extension list.
-# Once only, so turning it off in Extensions sticks.
-if [ ! -e "$STATE/look-setup-2" ]; then
-  CARD=status-card@beslintu.github.io
-  if ext=$(gsettings get org.gnome.shell enabled-extensions 2>/dev/null); then
-    case "$ext" in
-      *"'$CARD'"*) ok=1 ;;
-      "[]"|"@as []") gsettings set org.gnome.shell enabled-extensions "['$CARD']" && ok=1 ;;
-      *) gsettings set org.gnome.shell enabled-extensions "$(printf '%s' "$ext" | sed "s/]\$/, '$CARD']/")" && ok=1 ;;
-    esac
-    [ -n "${ok:-}" ] && : > "$STATE/look-setup-2"
-  fi
-fi
+# Turns extension $2 on once (marker $1), also for users who changed their
+# extension list. Once only, so turning it off in Extensions sticks.
+enable_once() {
+  [ -e "$STATE/$1" ] && return 0
+  ok=
+  ext=$(gsettings get org.gnome.shell enabled-extensions 2>/dev/null) || return 0
+  case "$ext" in
+    *"'$2'"*) ok=1 ;;
+    "[]"|"@as []") gsettings set org.gnome.shell enabled-extensions "['$2']" && ok=1 ;;
+    *) gsettings set org.gnome.shell enabled-extensions "$(printf '%s' "$ext" | sed "s/]\$/, '$2']/")" && ok=1 ;;
+  esac
+  [ -n "$ok" ] && : > "$STATE/$1"
+}
+
+# 2: the status card. 3: the floating on-screen keyboard (closed until opened).
+enable_once look-setup-2 status-card@beslintu.github.io
+enable_once look-setup-3 gjsosk@vishram1123.com
 exit 0

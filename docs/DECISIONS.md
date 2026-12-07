@@ -118,3 +118,10 @@ The owner wants no menu to wait through and no text during boot or shutdown
 (needed on unfamiliar PCs) and shows by itself after a failed boot; every
 machine gets kernel options that leave only the splash on screen, while errors
 still reach the journal and Esc during the splash shows the text.
+
+## 0020: Floating keyboard from GJS OSK, vendored
+GNOME's built-in keyboard only appears when an app reports a focused text field
+(Brave doesn't), and the owner wants a keyboard that floats and opens on demand
+(2026-12-07). GJS OSK (GPL-3, a GNOME Shell extension, supports Shell 50) is
+vendored in beslintu-look like Dash to Panel, as add-on keyboards outside the
+shell can't type on Wayland; its only subprocess unpacks its own keycode archive.

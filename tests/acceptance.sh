@@ -232,7 +232,7 @@ printf "%s" "['ubuntu-desktop-bootstrap_ubuntu-desktop-bootstrap.desktop', 'brav
 printf "%s" "['dash-to-panel@jderose9.github.com', 'my-ext@example.org']" > /tmp/ks/enabled-extensions
 look
 check "look login script: stock apps out, own pins kept, BESTV added" grep -qx "\['brave-browser.desktop', 'org.gnome.Nautilus.desktop', 'my-own.desktop', 'bestv.desktop'\]" /tmp/ks/favorite-apps
-check "look login script: status card added to the user's extensions" grep -qx "\['dash-to-panel@jderose9.github.com', 'my-ext@example.org', 'status-card@beslintu.github.io'\]" /tmp/ks/enabled-extensions
+check "look login script: status card and keyboard added to the user's extensions" grep -qx "\['dash-to-panel@jderose9.github.com', 'my-ext@example.org', 'status-card@beslintu.github.io', 'gjsosk@vishram1123.com'\]" /tmp/ks/enabled-extensions
 printf "%s" "['org.gnome.Yelp.desktop']" > /tmp/ks/favorite-apps
 printf "%s" "['dash-to-panel@jderose9.github.com']" > /tmp/ks/enabled-extensions
 look
@@ -240,12 +240,12 @@ check "look login script: runs only once per user (a card turned off stays off)"
 rm -rf /tmp/u; mkdir -p /tmp/u
 printf "%s" "['status-card@beslintu.github.io', 'x@y']" > /tmp/ks/enabled-extensions; printf "%s" "@as []" > /tmp/ks/favorite-apps
 look
-check "look login script: a list that has the card is left alone; empty dock gets BESTV" bash -c "grep -qx \"\['status-card@beslintu.github.io', 'x@y'\]\" /tmp/ks/enabled-extensions && grep -qx \"\['bestv.desktop'\]\" /tmp/ks/favorite-apps"
+check "look login script: the card isn't added twice, the keyboard is; empty dock gets BESTV" bash -c "grep -qx \"\['status-card@beslintu.github.io', 'x@y', 'gjsosk@vishram1123.com'\]\" /tmp/ks/enabled-extensions && grep -qx \"\['bestv.desktop'\]\" /tmp/ks/favorite-apps"
 # The status card: our own extension, on by default; its logic tested with gjs.
 CARD=/usr/share/gnome-shell/extensions/status-card@beslintu.github.io
 check "status card installed system-wide" bash -c "test -s $CARD/extension.js && test -s $CARD/card.js && test -s $CARD/stylesheet.css"
 check "status card supports GNOME Shell 50" python3 -c "import json,sys; m=json.load(open('$CARD/metadata.json')); sys.exit(not (m['uuid']=='status-card@beslintu.github.io' and '50' in m['shell-version']))"
-check "status card on by default" bash -c "grep -qx \"enabled-extensions = \[ 'dash-to-panel@jderose9.github.com', 'status-card@beslintu.github.io' \]\" $LOOK_OVR"
+check "status card and keyboard on by default" bash -c "grep -qx \"enabled-extensions = \[ 'dash-to-panel@jderose9.github.com', 'status-card@beslintu.github.io', 'gjsosk@vishram1123.com' \]\" $LOOK_OVR"
 apt-get install -y -qq gjs >/dev/null 2>&1
 OUT=$(gjs -m /tests/status-card.js $CARD 2>&1); RC=$?
 if [ $RC -eq 0 ]; then pass "status card logic: $(grep -c '^PASS' <<<"$OUT") gjs tests"
@@ -268,11 +268,15 @@ gdm_settings_ok(){
 }
 check "login screen settings compile and read back" gdm_settings_ok
 check "login screen logo and background files exist" bash -c 'test -s /usr/share/pixmaps/beslintu-logo-text-dark.png && test -s /usr/share/backgrounds/beslintu/beslintu-eclipse-lock.jpg'
-# On-screen keyboard launcher in Show Apps: toggles GNOME's own keyboard.
+# Floating on-screen keyboard (GJS OSK), opened from Show Apps or its panel button.
 KBD=/usr/share/applications/beslintu-keyboard.desktop
-if [ -e $KBD ]; then
+OSK=/usr/share/gnome-shell/extensions/gjsosk@vishram1123.com
+if [ -e $OSK ]; then
+check "floating keyboard installed system-wide, supports GNOME Shell 50" python3 -c "import json,sys; m=json.load(open('$OSK/metadata.json')); sys.exit(not (m['uuid']=='gjsosk@vishram1123.com' and '50' in m['shell-version']))"
+check "floating keyboard files complete, schema in the system schemas" bash -c "for f in extension.js prefs.js stylesheet.css keycodes.tar.xz physicalLayouts.json; do test -s $OSK/\$f || exit 1; done; ! test -e $OSK/schemas && test -s /usr/share/glib-2.0/schemas/org.gnome.shell.extensions.gjsosk.gschema.xml"
+check "floating keyboard: red keys, panel button, closed by default" bash -c 'g(){ GSETTINGS_SCHEMA_DIR=/tmp/schemas GSETTINGS_BACKEND=memory gsettings get "$@"; }; [ "$(g org.gnome.shell.extensions.gjsosk system-accent-col)" = true ] && [ "$(g org.gnome.shell.extensions.gjsosk indicator-enabled)" = true ] && [ "$(g org.gnome.shell.extensions.gjsosk.indicator keyboard-visible)" = false ]'
 check "on-screen keyboard launcher in Show Apps" bash -c "grep -qx 'Name=On-Screen Keyboard' $KBD && grep -qx 'Exec=/usr/lib/beslintu/keyboard-toggle' $KBD && test -x /usr/lib/beslintu/keyboard-toggle"
-check "on-screen keyboard launcher turns the keyboard on, then off" bash -c 'export XDG_CONFIG_HOME=$(mktemp -d) GSETTINGS_BACKEND=keyfile; K="org.gnome.desktop.a11y.applications screen-keyboard-enabled"; /usr/lib/beslintu/keyboard-toggle && [ "$(gsettings get $K)" = true ] && /usr/lib/beslintu/keyboard-toggle && [ "$(gsettings get $K)" = false ]'
+check "on-screen keyboard launcher asks the keyboard to open or close" bash -c 'export XDG_CONFIG_HOME=$(mktemp -d) GSETTINGS_BACKEND=keyfile; /usr/lib/beslintu/keyboard-toggle && [ "$(gsettings get org.gnome.shell.extensions.gjsosk.indicator opened)" = true ]'
 fi
 # Boot splash: Plymouth two-step theme, the default above Ubuntu's (bgrt 110).
 SPLASH=/usr/share/plymouth/themes/beslintu
@@ -340,7 +344,7 @@ check "all Beslintu packages gone" bash -c '! dpkg -l "beslintu-*" 2>/dev/null |
 LEFT=$(find /etc -iname '*beslintu*' 2>/dev/null)
 if [ -z "$LEFT" ]; then pass "no Beslintu files left in /etc"; else fail "left in /etc: $LEFT"; fi
 check "system settings files gone" bash -c "! ls $APT_CONF $UU_CONF $ZRAM_CONF $SYSCTL_CONF $JOURNAL_CONF"
-check "look files gone" bash -c '! ls /usr/share/gnome-shell/extensions/dash-to-panel@jderose9.github.com /usr/share/gnome-shell/extensions/status-card@beslintu.github.io /usr/share/backgrounds/beslintu /usr/share/glib-2.0/schemas/91_beslintu-look.gschema.override /usr/share/gdm/dconf/95-beslintu-settings /usr/share/plymouth/themes/beslintu /usr/share/applications/beslintu-keyboard.desktop /usr/lib/beslintu/keyboard-toggle'
+check "look files gone" bash -c '! ls /usr/share/gnome-shell/extensions/dash-to-panel@jderose9.github.com /usr/share/gnome-shell/extensions/status-card@beslintu.github.io /usr/share/backgrounds/beslintu /usr/share/glib-2.0/schemas/91_beslintu-look.gschema.override /usr/share/gdm/dconf/95-beslintu-settings /usr/share/plymouth/themes/beslintu /usr/share/applications/beslintu-keyboard.desktop /usr/lib/beslintu/keyboard-toggle /usr/share/gnome-shell/extensions/gjsosk@vishram1123.com /usr/share/glib-2.0/schemas/org.gnome.shell.extensions.gjsosk.gschema.xml'
 
 check "Ubuntu's name files back, unchanged" bash -c '[ "$(dpkg --verify base-files 2>&1)" = "$1" ] && ! ls /usr/lib/os-release.ubuntu /etc/issue.ubuntu /etc/issue.net.ubuntu /etc/lsb-release.ubuntu 2>/dev/null && [ "$(. /etc/os-release && echo "$NAME")" = Ubuntu ] && [ -z "$(dpkg-divert --list | grep beslintu)" ]' _ "$BF_VERIFY0"
 check "Ubuntu's splash is the default again" bash -c '[ "$(readlink -f /usr/share/plymouth/themes/default.plymouth)" != /usr/share/plymouth/themes/beslintu/beslintu.plymouth ] && ! update-alternatives --query default.plymouth 2>/dev/null | grep -q beslintu'

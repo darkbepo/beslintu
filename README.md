@@ -15,7 +15,8 @@ updates. See `docs/DESIGN.md` and `docs/MILESTONES.md`.
 - `beslintu-look`: the desktop look: panel at the bottom (Dash to Panel), dark
   red theme, eclipse wallpaper and lock screen, and the status card (free disk
   space, CPU and GPU temperature on the desktop), as defaults users can change;
-  also the login screen, boot splash and an On-Screen Keyboard switch in Show Apps.
+  also the login screen, boot splash and a floating On-Screen Keyboard (Show Apps
+  or the panel button).
 - `beslintu-desktop`: base + apps + look. What a normal machine installs.
 - `beslintu-portable`: only for a system running from a USB disk (the dev
   disk): generic initramfs, a hidden boot menu (Esc) with safe-graphics and Ventoy entries,

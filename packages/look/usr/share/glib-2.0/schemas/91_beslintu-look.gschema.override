@@ -3,7 +3,7 @@
 # Panel at the bottom (Dash to Panel) instead of Ubuntu's dock.
 
 [org.gnome.shell]
-enabled-extensions = [ 'dash-to-panel@jderose9.github.com', 'status-card@beslintu.github.io' ]
+enabled-extensions = [ 'dash-to-panel@jderose9.github.com', 'status-card@beslintu.github.io', 'gjsosk@vishram1123.com' ]
 disabled-extensions = [ 'ubuntu-dock@ubuntu.com' ]
 favorite-apps = [ 'brave-browser.desktop', 'org.gnome.Nautilus.desktop', 'bestv.desktop' ]
 
@@ -15,6 +15,11 @@ trans-use-custom-bg = true
 trans-bg-color = '#000000'
 trans-use-custom-opacity = true
 trans-panel-opacity = 0.55
+
+# Floating on-screen keyboard (GJS OSK): closed until opened from its panel
+# button or Show Apps; red keys from the accent colour.
+[org.gnome.shell.extensions.gjsosk]
+system-accent-col = true
 
 [org.gnome.desktop.interface]
 color-scheme = 'prefer-dark'
