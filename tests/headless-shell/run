@@ -1,9 +1,15 @@
 #!/bin/bash
-# tests/headless-shell/run [OUTDIR]: starts a throwaway headless GNOME Shell
-# (1280x800) with the look package's extensions and settings straight from
-# packages/look, opens the floating keyboard through the Show Apps launcher,
-# drags it by its move bar and saves before.png / after.png in OUTDIR.
-# Needs gnome-shell on this machine (the dev disk); runs in about 30 s.
+# tests/headless-shell/run [keyboard|ssh] [OUTDIR]: starts a throwaway
+# headless GNOME Shell (1280x800) with Beslintu's extensions and settings
+# straight from packages/, drives it with a helper extension and saves
+# before.png / after.png (and helper.txt) in OUTDIR. Needs gnome-shell on
+# this machine (the dev disk); runs in about 30 s.
+#   keyboard: opens the floating keyboard through the Show Apps launcher and
+#             drags it by its move bar.
+#   ssh:      status card + SSH card with Ubuntu's desktop icons (DING)
+#             running; clicks the first host (the terminal command is a stub
+#             that only records what it was asked to run) and right-clicks it.
+#             Reads the real ~/.ssh/config and checks the hosts' SSH ports.
 #
 # Isolation: every XDG dir and the runtime dir are temporary, and they are set
 # BEFORE dbus-run-session, so the test's own dconf service writes to the temp
@@ -11,30 +17,52 @@
 # compares the real settings before and after and fails if they changed.
 set -euo pipefail
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
-OUT=$(readlink -f "${1:-$(mktemp -d)}"); mkdir -p "$OUT"
 if [ "${BESLINTU_INNER:-}" != 1 ]; then
+  SCENARIO=${1:-keyboard}
+  OUT=$(readlink -f "${2:-$(mktemp -d)}"); mkdir -p "$OUT"; rm -f "$OUT"/*.png "$OUT"/*.txt
   T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
-  mkdir -p "$T"/{cfg,rt,schemas,data/gnome-shell/extensions}; chmod 700 "$T/rt"
+  mkdir -p "$T"/{cfg,rt,schemas,bin,data/gnome-shell/extensions}; chmod 700 "$T/rt"
   cp /usr/share/glib-2.0/schemas/*.xml /usr/share/glib-2.0/schemas/*.override "$T/schemas/" 2>/dev/null || true
   cp "$REPO"/packages/look/usr/share/glib-2.0/schemas/* "$T/schemas/"
   glib-compile-schemas "$T/schemas"
   cp -r "$REPO/tests/headless-shell/helper@beslintu.test" "$T/data/gnome-shell/extensions/"
-  before=$(dconf dump / | md5sum)
+  printf '#!/bin/sh\necho "$*" >> "%s/terminal.txt"\n' "$OUT" > "$T/bin/xdg-terminal-exec"; chmod +x "$T/bin/xdg-terminal-exec"
+  dconf dump / > "$T/before.ini"
   env XDG_CONFIG_HOME="$T/cfg" XDG_STATE_HOME="$T/state" XDG_CACHE_HOME="$T/cache" \
       XDG_DATA_HOME="$T/dh" XDG_RUNTIME_DIR="$T/rt" GSETTINGS_SCHEMA_DIR="$T/schemas" \
-      XDG_DATA_DIRS="$T/data:$REPO/packages/look/usr/share:/usr/share" SHOTDIR="$OUT" \
-      BESLINTU_INNER=1 timeout 90 dbus-run-session "$0" "$OUT" >/dev/null 2>&1 || true
-  [ "$before" = "$(dconf dump / | md5sum)" ] || { echo "FAIL: the real user's settings changed" >&2; exit 1; }
-  cat "$OUT/result.txt"
-  grep -q "keyboard-visible=true" "$OUT/result.txt" && ls "$OUT"/after.png >/dev/null && echo "PASS: screenshots in $OUT"
+      XDG_DATA_DIRS="$T/data:$REPO/packages/look/usr/share:$REPO/packages/portable/usr/share:/usr/share" \
+      PATH="$T/bin:$PATH" SHOTDIR="$OUT" SCENARIO="$SCENARIO" \
+      BESLINTU_INNER=1 timeout 120 dbus-run-session "$0" "$SCENARIO" "$OUT" >/dev/null 2>&1 || true
+  dconf dump / > "$T/after.ini"
+  if ! cmp -s "$T/before.ini" "$T/after.ini"; then
+    echo "FAIL: the real user's settings changed during the test (a leak, or the live desktop itself):" >&2
+    diff "$T/before.ini" "$T/after.ini" >&2 || true; exit 1
+  fi
+  cat "$OUT"/result.txt "$OUT"/helper.txt "$OUT"/terminal.txt 2>/dev/null || true
+  grep -h "JS ERROR" -A2 "$OUT/shell.log" | grep -i "beslintu\|ssh-card\|status-card\|gjsosk" || true
+  case $SCENARIO in
+    keyboard) grep -q "keyboard-visible=true" "$OUT/result.txt" ;;
+    ssh) grep -q "card above desktop window: true" "$OUT/helper.txt" && grep -q "^ssh " "$OUT/terminal.txt" &&
+         grep -q "^clipboard=ssh " "$OUT/helper.txt" ;;
+  esac && test -s "$OUT/after.png" && echo "PASS: screenshots in $OUT"
   exit
 fi
 # Inside the throwaway session.
-gsettings set org.gnome.shell enabled-extensions "['gjsosk@vishram1123.com','helper@beslintu.test']"
+SCENARIO=$1 OUT=$2
+case $SCENARIO in
+  keyboard) EXT="'gjsosk@vishram1123.com'" ;;
+  ssh) EXT="'status-card@beslintu.github.io','ssh-card@beslintu.github.io','ding@rastersoft.com'" ;;
+esac
+gsettings set org.gnome.shell enabled-extensions "[$EXT,'helper@beslintu.test']"
 gnome-shell --headless --wayland --no-x11 --virtual-monitor 1280x800 > "$OUT/shell.log" 2>&1 &
 P=$!
 sleep 9
-"$REPO/packages/look/usr/lib/beslintu/keyboard-toggle"
-sleep 2
-echo "keyboard-visible=$(gsettings get org.gnome.shell.extensions.gjsosk.indicator keyboard-visible)" > "$OUT/result.txt"
-sleep 6; kill $P; wait $P || true
+if [ "$SCENARIO" = keyboard ]; then
+  "$REPO/packages/look/usr/lib/beslintu/keyboard-toggle"
+  sleep 2
+  echo "keyboard-visible=$(gsettings get org.gnome.shell.extensions.gjsosk.indicator keyboard-visible)" > "$OUT/result.txt"
+  sleep 6
+else
+  for i in $(seq 60); do [ -s "$OUT/after.png" ] && break; sleep 1; done; sleep 1
+fi
+kill $P; wait $P || true
