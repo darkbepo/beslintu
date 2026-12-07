@@ -8,7 +8,8 @@
 #             drags it by its move bar.
 #   ssh:      status card + SSH card with Ubuntu's desktop icons (DING)
 #             running; clicks the first host (the terminal command is a stub
-#             that only records what it was asked to run) and right-clicks it.
+#             that only records what it was asked to run), copies it, hides
+#             it and shows it again through the right-click and "N hidden" menus.
 #             Reads the real ~/.ssh/config and checks the hosts' SSH ports.
 #
 # Isolation: every XDG dir and the runtime dir are temporary, and they are set
@@ -43,7 +44,8 @@ if [ "${BESLINTU_INNER:-}" != 1 ]; then
   case $SCENARIO in
     keyboard) grep -q "keyboard-visible=true" "$OUT/result.txt" ;;
     ssh) grep -q "card above desktop window: true" "$OUT/helper.txt" && grep -q "^ssh " "$OUT/terminal.txt" &&
-         grep -q "^clipboard=ssh " "$OUT/helper.txt" ;;
+         grep -q "^clipboard=ssh " "$OUT/helper.txt" &&
+         grep -q "hidden ok: true" "$OUT/helper.txt" && grep -q "shown again: true" "$OUT/helper.txt" ;;
   esac && test -s "$OUT/after.png" && echo "PASS: screenshots in $OUT"
   exit
 fi
@@ -63,6 +65,6 @@ if [ "$SCENARIO" = keyboard ]; then
   echo "keyboard-visible=$(gsettings get org.gnome.shell.extensions.gjsosk.indicator keyboard-visible)" > "$OUT/result.txt"
   sleep 6
 else
-  for i in $(seq 60); do [ -s "$OUT/after.png" ] && break; sleep 1; done; sleep 1
+  for i in $(seq 60); do [ -s "$OUT/after.png" ] && { [ "$SCENARIO" != ssh ] || [ -s "$OUT/done.png" ]; } && break; sleep 1; done; sleep 1
 fi
 kill $P; wait $P || true

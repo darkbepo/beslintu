@@ -6,6 +6,7 @@ import Shell from 'gi://Shell';
 import Clutter from 'gi://Clutter';
 import Meta from 'gi://Meta';
 import St from 'gi://St';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 const OUT = GLib.getenv('SHOTDIR');
 const log_ = [];
@@ -76,11 +77,70 @@ export default class X {
             }
             shot('before');
         });
+        // Centre of the first visible actor under `root` showing `text`.
+        const find = (root, text) => {
+            const walk = a => {
+                if (a instanceof St.Label && a.text === text && a.is_mapped())
+                    return a;
+                for (const c of a.get_children()) {
+                    const r = walk(c);
+                    if (r)
+                        return r;
+                }
+                return null;
+            };
+            const l = walk(root);
+            if (!l)
+                return null;
+            const [x, y] = l.get_transformed_position(), [w, h] = l.get_transformed_size();
+            return [Math.round(x + w / 2), Math.round(y + h / 2)];
+        };
+        const clickText = (root, text) => {
+            const c = find(root, text);
+            note(`${text}: ${c ? 'found' : 'NOT FOUND'}`);
+            if (c)
+                click(0, ...c, Clutter.BUTTON_PRIMARY);
+        };
+        const more = () => card()?.get_children().find(a => a.has_style_class_name?.('bssh-more'));
+        const moreShown = () => !!more()?.visible && more().label === '1 hidden ▾';
+        const clickMore = () => {
+            const m = more();
+            note(`hidden button: ${m?.visible ? m.label : 'NOT FOUND'}`);
+            if (m?.visible) {
+                const [x, y] = m.get_transformed_position(), [w, h] = m.get_transformed_size();
+                click(0, Math.round(x + w / 2), Math.round(y + h / 2), Clutter.BUTTON_PRIMARY);
+            }
+        };
+        const card = () => global.window_group.get_children().find(a => a.has_style_class_name?.('beslintu-ssh-card'));
+        const rows = () => card()?.get_child_at_index(1)?.get_children().length ?? 0;
+        let alias, n0;
         at(1500, () => { if (row) click(0, ...row._c, Clutter.BUTTON_PRIMARY); });
-        at(2500, () => { if (row) click(0, ...row._c, Clutter.BUTTON_SECONDARY); });
-        at(3500, () => St.Clipboard.get_default().get_text(St.ClipboardType.CLIPBOARD,
+        // Right-click: the menu; copy.
+        at(2500, () => {
+            alias = row?.get_child().get_child_at_index(1).get_child_at_index(0).text;
+            n0 = rows();
+            if (row) click(0, ...row._c, Clutter.BUTTON_SECONDARY);
+        });
+        at(3300, () => shot('menu'));
+        at(3800, () => clickText(Main.uiGroup, `Copy “ssh ${alias}”`));
+        at(4600, () => St.Clipboard.get_default().get_text(St.ClipboardType.CLIPBOARD,
             (_c, text) => note(`clipboard=${text}`)));
-        at(4000, () => shot('after'));
+        // Hide it: one row fewer, "1 hidden", the file has it.
+        at(5000, () => { if (row) click(0, ...row._c, Clutter.BUTTON_SECONDARY); });
+        at(5800, () => clickText(Main.uiGroup, 'Hide from card'));
+        at(7500, () => {
+            const [ok, bytes] = GLib.file_get_contents(`${GLib.get_user_config_dir()}/beslintu/ssh-card-hidden`);
+            note(`hidden file=${ok ? new TextDecoder().decode(bytes).trim() : ''}`);
+            note(`hide: rows ${n0} -> ${rows()}, hidden button=${moreShown()}`);
+            note(`hidden ok: ${rows() === n0 - 1 && moreShown()}`);
+            shot('after');
+        });
+        // Show it again from "1 hidden".
+        at(8500, () => clickMore());
+        at(9300, () => shot('hidden-menu'));
+        at(9800, () => clickText(Main.uiGroup, `Show ${alias}`));
+        at(11500, () => note(`shown again: ${rows() === n0 && !more()?.visible}`));
+        at(11800, () => shot('done'));
     }
 
     disable() {}
