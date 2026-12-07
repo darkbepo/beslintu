@@ -124,4 +124,6 @@ GNOME's built-in keyboard only appears when an app reports a focused text field
 (Brave doesn't), and the owner wants a keyboard that floats and opens on demand
 (2026-12-07). GJS OSK (GPL-3, a GNOME Shell extension, supports Shell 50) is
 vendored in beslintu-look like Dash to Panel, as add-on keyboards outside the
-shell can't type on Wayland; its only subprocess unpacks its own keycode archive.
+shell can't type on Wayland; its only subprocess unpacks its own keycode archive. Patched in one place: a grip on its move bar (stylesheet.css, grip.svg and a
+larger icon size in extension.js) so it is clear the keyboard can be dragged;
+reapply when updating the vendored copy.

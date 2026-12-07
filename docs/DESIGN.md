@@ -47,7 +47,8 @@ receives them as ordinary system updates.
   A floating on-screen keyboard: the GJS OSK extension, vendored like Dash
   to Panel and on by default, closed until opened. "On-Screen Keyboard" in
   Show Apps and a keyboard button in the panel open and close it; it can be
-  dragged anywhere and types into every app on Wayland. On a touch screen it
+  dragged anywhere by the grip bar along its top and types into every app on
+  Wayland. On a touch screen it
   also opens when a text field is tapped. It takes over from GNOME's built-in
   keyboard while it is on. Its keys use the red accent.
   The boot splash is a Plymouth `two-step` theme `beslintu` (the module

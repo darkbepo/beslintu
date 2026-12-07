@@ -30,6 +30,12 @@
      background-repeat: no-repeat;
 }
 
+/* Beslintu: a grip on the move bar, so it's clear the keyboard can be dragged. */
+.moveHandle {
+     background-image: url(ui/icons/hicolor/scalable/actions/grip.svg);
+     background-position: center;
+}
+
 .dr-b {
      border: 0;
      background-clip: padding-box;
