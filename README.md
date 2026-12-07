@@ -3,7 +3,8 @@
 Beslintu is a personal OS built on Ubuntu 26.04 LTS. The portable NVMe disk is
 the development machine; changes made here are packaged, published to Beslintu's
 own apt repo, and arrive on every other Beslintu machine as ordinary system
-updates. See `docs/DESIGN.md` and `docs/MILESTONES.md`.
+updates. See `docs/DESIGN.md` and `docs/MILESTONES.md`; taking over the work:
+`docs/HANDOFF.md`.
 
 ## Packages
 - `beslintu-base`: the Beslintu apt source and key, zram swap, memory and
