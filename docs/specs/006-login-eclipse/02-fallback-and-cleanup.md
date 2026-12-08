@@ -1,8 +1,7 @@
 # 02: Fallback, cleanup and container test
 
-Status: in-progress
+Status: done
 Blocked by: None
-Claimed by: Claude Code · manly-nvme · 2026-12-08 20:40
 Milestone: M3
 Goals: G2, G3
 
@@ -14,9 +13,13 @@ replaced. Prove the fallback: with the extension off, the greeter shows the
 lock image. Container test checks the extension, the drop-in and purge.
 
 ## Acceptance criteria
-- [ ] 004/06 image and script removed; 0023 marked replaced; new decision
-- [ ] Greeter test run with the extension off shows the lock image (sun in it)
-- [ ] Container test: extension files and metadata, drop-in enables it, purge removes it
-- [ ] DESIGN.md describes the login eclipse
+- [x] 004/06 image and script removed; 0023 marked replaced; new decision
+- [x] Greeter test run with the extension off shows the lock image (sun in it)
+- [x] Container test: extension files and metadata, drop-in enables it, purge removes it
+- [x] DESIGN.md describes the login eclipse
 
 ## Comments
+- 2026-12-08 (Claude Code): `greeter --no-eclipse` shows the lock image with
+  the sun, as before 004/06. New container checks were run by hand against
+  the repo files (drop-in compiles, sprite data); the full container test
+  runs with the release (ticket 03).

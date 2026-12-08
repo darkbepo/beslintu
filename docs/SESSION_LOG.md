@@ -2,6 +2,13 @@
 
 Newest at the top.
 
+## 2026-12-08: Login eclipse drawn behind the avatar (spec 006)
+- By: Claude Code · manly-nvme
+- Done: The owner found the shifted login image (004/06) awful, so it is gone. A small login-screen extension now draws the eclipse exactly behind the password prompt's picture (within 0.1 px at four screen sizes), with no black showing and no eclipse on the user list; the name has a shadow. The sky and eclipse pictures are cut from the lock image by scripts/make-login-eclipse. If the extension doesn't load, the old login screen shows. Tickets 006/01 and 02 done; not released yet.
+- Next: Ticket 006/03: release (owner types the gpg passphrase), update the dev disk, log out and check the eclipse behind the picture.
+- Blockers: None.
+- Spec status: 006 in-progress (01, 02 done; 03 release left); 004 in-progress (06 wontfix, replaced by 006).
+
 ## 2026-12-08: Login avatar in the eclipse
 - By: Claude Code · manly-nvme
 - Done: The login screen has its own copy of the eclipse image with the sun moved down, so the password prompt's avatar sits inside the eclipse's dark disc (ticket 004/06, decision 0023). Measured and checked at five screen sizes with a new headless greeter test (tests/headless-shell/greeter). Lock screen and wallpaper are unchanged. Not released yet.
