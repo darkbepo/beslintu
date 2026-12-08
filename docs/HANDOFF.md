@@ -28,13 +28,15 @@ work stopped). `README.md` covers the packages and the release commands;
    but hasn't confirmed the eclipse splash or the login screen (ticket 04's
    "Dev disk reboot" criterion). Ask.
 4. **VM checks** (ticket 04): fresh plain and encrypted installs in the test
-   VM; screenshot the splash, disk-password prompt (ticket 03's last
+   VM (plug in the Ventoy stick first; the ISO is read from it); screenshot the splash, disk-password prompt (ticket 03's last
    criterion), login screen and About page. VM tooling:
    `~/.cache/beslintu-vm/run.sh install|boot [net|nonet]` (QEMU with the
    Ventoy ISO and answer file, QMP socket for screenshots). The old VM disk is
    gone, so start with `install`.
-5. Update `docs/BRANDING.md` and mark M3 done if the checklist allows (the
-   installer row belongs to M4).
+5. M3 end: `docs/BRANDING.md` is current (2026-12-09), but three rows are
+   still Ubuntu and unplanned (first-login welcome, Software Updater, motd
+   texts). Ask the owner whether to plan them in M3 or move them to the
+   backlog, then mark M3 done (the installer row belongs to M4).
 6. Spec 004 is the last planned spec. The next step is agreeing on M4 with
    the owner.
 
