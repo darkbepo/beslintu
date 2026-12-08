@@ -1,5 +1,5 @@
 #!/bin/bash
-# tests/headless-shell/greeter [WxH ...] [-o OUTDIR]: starts a throwaway
+# tests/headless-shell/greeter [--no-eclipse] [WxH ...] [-o OUTDIR]: starts a throwaway
 # headless greeter (GNOME Shell in a session mode whose parent is `gdm`) with
 # Beslintu's login screen settings from packages/look, once per screen size
 # (default 1280x800 1920x1080 2560x1440). For each size it saves
@@ -7,6 +7,11 @@
 # and prints where the avatars are. The user list is the real one from
 # AccountsService; there is no GDM behind it, so the password prompt may show
 # an error line, but its layout is the real one. Needs gnome-shell (the dev disk).
+# The login eclipse extension (spec 006) runs from packages/look, switched on
+# by the drop-in as on a real machine; the test fails unless its disc is
+# hidden on the user list and, on the prompt, centred on the avatar within
+# 1 px with a radius 1 px inside it. --no-eclipse switches it off, to see
+# the fallback (the lock image).
 # Isolation as in tests/headless-shell/run: every XDG dir is temporary and set
 # before dbus-run-session; the real settings are compared before and after.
 set -euo pipefail
@@ -17,6 +22,7 @@ if [ "${BESLINTU_INNER:-}" = 1 ]; then
   # than from what is installed.
   sed "s#file:///usr/share/#file://$REPO/packages/look/usr/share/#; s#'/usr/share/pixmaps/#'$REPO/packages/base/usr/share/pixmaps/#" \
     "$REPO/packages/look/usr/share/gdm/dconf/95-beslintu-settings" | dconf load /
+  if [ "${NO_ECLIPSE:-}" = 1 ]; then gsettings set org.gnome.shell enabled-extensions '[]'; fi
   gnome-shell --headless --wayland --no-x11 --mode=beslintu-greeter --virtual-monitor "$SIZE" > "$SHOTDIR/shell.log" 2>&1 &
   P=$!
   for i in $(seq 25); do [ -s "$SHOTDIR/prompt.png" ] && break; sleep 1; done; sleep 1
@@ -24,7 +30,8 @@ if [ "${BESLINTU_INNER:-}" = 1 ]; then
   exit
 fi
 SIZES=() OUT=
-while [ $# -gt 0 ]; do case $1 in -o) OUT=$2; shift 2 ;; *) SIZES+=("$1"); shift ;; esac; done
+NO_ECLIPSE=
+while [ $# -gt 0 ]; do case $1 in -o) OUT=$2; shift 2 ;; --no-eclipse) NO_ECLIPSE=1; shift ;; *) SIZES+=("$1"); shift ;; esac; done
 [ ${#SIZES[@]} -gt 0 ] || SIZES=(1280x800 1920x1080 2560x1440)
 OUT=$(readlink -f "${OUT:-$(mktemp -d)}"); mkdir -p "$OUT"
 dconf dump / > "$OUT/.before.ini"
@@ -40,10 +47,17 @@ for SIZE in "${SIZES[@]}"; do
   env XDG_CONFIG_HOME="$T/cfg" XDG_STATE_HOME="$T/state" XDG_CACHE_HOME="$T/cache" \
       XDG_DATA_HOME="$T/dh" XDG_RUNTIME_DIR="$T/rt" GSETTINGS_SCHEMA_DIR="$T/schemas" \
       XDG_DATA_DIRS="$T/data:$REPO/packages/look/usr/share:/usr/share" \
-      SHOTDIR="$T/shot" BESLINTU_INNER=1 timeout 60 dbus-run-session "$0" "$SIZE" >/dev/null 2>&1 || true
+      SHOTDIR="$T/shot" NO_ECLIPSE="$NO_ECLIPSE" BESLINTU_INNER=1 timeout 60 dbus-run-session "$0" "$SIZE" >/dev/null 2>&1 || true
   for f in list prompt; do [ -s "$T/shot/$f.png" ] && cp "$T/shot/$f.png" "$OUT/$SIZE-$f.png" || fail=1; done
   cp "$T/shot/shell.log" "$OUT/$SIZE-shell.log" 2>/dev/null || true
   sed "s/^/$SIZE /" "$T/shot/helper.txt" 2>/dev/null || { echo "$SIZE: no helper output" >&2; fail=1; }
+  if grep -h "JS ERROR" -A2 "$T/shot/shell.log" | grep -i "login-eclipse"; then fail=1; fi
+  if [ -z "$NO_ECLIPSE" ]; then
+    grep -q "^list eclipse hidden" "$T/shot/helper.txt" || { echo "$SIZE: FAIL eclipse not hidden on the user list" >&2; fail=1; }
+    awk '/^prompt eclipse offset=/ { split(substr($3, 8), o, ","); r = substr($4, 8); a = substr($5, 15);
+           ok = (o[1] <= 1 && o[1] >= -1 && o[2] <= 1 && o[2] >= -1 && r - (a - 1) <= 0.5 && r - (a - 1) >= -0.5) }
+         END { exit !ok }' "$T/shot/helper.txt" || { echo "$SIZE: FAIL eclipse not centred on the prompt avatar" >&2; fail=1; }
+  fi
   rm -rf "$T"
 done
 dconf dump / > "$OUT/.after.ini"

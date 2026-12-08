@@ -1,0 +1,5 @@
+/* The user name sits on the eclipse's glow: give it a soft dark shadow. */
+.login-dialog .user-widget-label,
+.login-dialog-user-list-item .user-widget-label {
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95);
+}

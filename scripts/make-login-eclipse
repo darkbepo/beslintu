@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+"""make-login-eclipse: splits the lock screen image into the two pictures the
+login eclipse extension shows (spec 006). Run after changing the lock image;
+the outputs are committed.
+
+    scripts/make-login-eclipse
+
+Needs numpy and scipy on this PC only (sudo apt install python3-numpy
+python3-scipy, or a venv); the packages don't.
+
+  sky.jpg      the lock image without the sun and its glow. The sky under
+               the glow is filled smoothly from the sky around it (solving
+               Laplace's equation at 1/8 size), and stars are copied in from
+               the sky further left. The hills are left alone.
+  eclipse.png  the sun and its glow on a transparent background, the disc
+               solid black: the glow is the lock image minus the filled sky,
+               stored as colour + alpha so that drawn over the dark sky it
+               adds back what was taken away. Half size, square, the disc in
+               the middle.
+  eclipse.json the sprite's size and the disc's centre and radius in it.
+"""
+import json
+import os
+
+import numpy as np
+from PIL import Image
+from scipy import ndimage, sparse
+from scipy.sparse.linalg import spsolve
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SRC = os.path.join(HERE, '..', 'packages', 'look', 'usr', 'share', 'backgrounds', 'beslintu',
+                   'beslintu-eclipse-lock.jpg')
+EXT = os.path.join(HERE, '..', 'packages', 'look', 'usr', 'share', 'gnome-shell', 'extensions',
+                   'login-eclipse@beslintu.github.io')
+
+GLOW_R = 1050    # how far the glow reaches from the disc centre (lock image px)
+FADE = 150       # the cut-out fades in over this many px at GLOW_R and HILLS_Y
+HILLS_Y = 1550   # nothing at or below this row is changed (the hills start lower)
+STAR_SHIFT = 2000  # stars for the filled sky come from this many px to the left
+SCALE = 0.5      # sprite size relative to the lock image
+
+
+def find_disc(grey):
+    """Centre and radius of the black disc, found from the image's middle."""
+    h, w = grey.shape
+    x, y = w // 2, int(h * 0.3)
+    def edge(x, y, dx, dy):
+        while grey[y, x] < 60:
+            x += dx; y += dy
+        return x if dx else y
+    l, r = edge(x, y, -1, 0), edge(x, y, 1, 0); x = (l + r) // 2
+    t, b = edge(x, y, 0, -1), edge(x, y, 0, 1); y = (t + b) // 2
+    l, r = edge(x, y, -1, 0), edge(x, y, 1, 0)
+    return (l + r) / 2, (t + b) / 2, (r - l) / 2
+
+
+def fill_sky(img, cx, cy):
+    """The sky under the glow, filled from around it, at full size."""
+    h, w = img.shape[:2]
+    s = 8
+    sh, sw = h // s, w // s
+    small = np.asarray(Image.fromarray(img.clip(0, 255).astype(np.uint8)).resize((sw, sh), Image.BOX),
+                       dtype=np.float64)
+    sy, sx = np.mgrid[0:sh, 0:sw]
+    hole = (np.hypot(sx * s + s / 2 - cx, sy * s + s / 2 - cy) < GLOW_R) & (sy * s < HILLS_Y + FADE)
+    idx = -np.ones((sh, sw), int); n = int(hole.sum()); idx[hole] = np.arange(n)
+    rows, cols, vals, b = [], [], [], np.zeros((n, 3))
+    for k, (y, x) in enumerate(zip(*np.nonzero(hole))):
+        rows.append(k); cols.append(k); vals.append(4.0)
+        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            y2, x2 = min(max(y + dy, 0), sh - 1), min(max(x + dx, 0), sw - 1)
+            if hole[y2, x2]:
+                rows.append(k); cols.append(idx[y2, x2]); vals.append(-1.0)
+            else:
+                b[k] += small[y2, x2]
+    a = sparse.csr_matrix((vals, (rows, cols)), shape=(n, n))
+    for c in range(3):
+        small[..., c][hole] = spsolve(a, b[:, c])
+    return np.asarray(Image.fromarray(small.clip(0, 255).astype(np.uint8)).resize((w, h), Image.BICUBIC),
+                      dtype=np.float32)
+
+
+def main():
+    img = np.asarray(Image.open(SRC).convert('RGB'), dtype=np.float32)
+    h, w = img.shape[:2]
+    cx, cy, r = find_disc(img.mean(-1))
+    starless = np.stack([ndimage.median_filter(img[..., c], size=9) for c in range(3)], -1)
+    sky = fill_sky(starless, cx, cy)
+    yy, xx = np.mgrid[0:h, 0:w]
+    rr = np.hypot(xx - cx, yy - cy)
+    m = (np.clip((GLOW_R - rr) / FADE, 0, 1) * np.clip((HILLS_Y - yy) / FADE + 1, 0, 1))[..., None]
+
+    stars = np.roll(np.clip(img - starless, 0, 255), STAR_SHIFT, axis=1)
+    out = img * (1 - m) + (sky + stars) * m
+    Image.fromarray(out.clip(0, 255).astype(np.uint8)).save(
+        os.path.join(EXT, 'sky.jpg'), 'JPEG', quality=90, optimize=True, progressive=True)
+
+    # Sprite: a square of side 2*GLOW_R around the disc (rows above the
+    # image's top stay transparent).
+    glow = np.clip(starless - sky, 0, 255) * m
+    alpha = glow.max(-1) / 255.0
+    rgb = np.where(alpha[..., None] > 0, glow / np.maximum(alpha[..., None], 1e-6), 0)
+    disc = rr < r + 0.5
+    alpha = np.where(disc, 1.0, alpha)
+    rgb = np.where(disc[..., None], img, rgb)
+    rgba = np.dstack([rgb, alpha * 255]).clip(0, 255).astype(np.uint8)
+    side = 2 * GLOW_R
+    sprite = Image.new('RGBA', (side, side), (0, 0, 0, 0))
+    x0, y0 = round(cx - GLOW_R), round(cy - GLOW_R)
+    crop = Image.fromarray(rgba, 'RGBA').crop((x0, max(y0, 0), x0 + side, min(y0 + side, h)))
+    sprite.paste(crop, (0, max(y0, 0) - y0))
+    size = round(side * SCALE)
+    sprite = sprite.resize((size, size), Image.LANCZOS)
+    sprite.save(os.path.join(EXT, 'eclipse.png'), optimize=True)
+    centre = (cx - x0) * SCALE
+    meta = {'size': size, 'cx': round(centre, 2), 'cy': round((cy - y0) * SCALE, 2), 'r': round(r * SCALE, 2)}
+    with open(os.path.join(EXT, 'eclipse.json'), 'w') as f:
+        json.dump(meta, f)
+        f.write('\n')
+    print(f'disc in the lock image: centre {cx},{cy}, radius {r}; sprite {meta}')
+
+
+if __name__ == '__main__':
+    main()

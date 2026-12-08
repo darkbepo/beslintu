@@ -1,0 +1,8 @@
+{
+  "uuid": "login-eclipse@beslintu.github.io",
+  "name": "Beslintu login eclipse",
+  "description": "Keeps the eclipse behind the avatar on the login screen's password prompt.",
+  "shell-version": ["50"],
+  "session-modes": ["gdm"],
+  "url": "https://github.com/darkbepo/beslintu"
+}

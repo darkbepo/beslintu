@@ -3,7 +3,9 @@
 // each visible avatar's centre and size to helper.txt in $SHOTDIR. There is
 // no GDM behind the test greeter, so its own start-up stops before the user
 // list; the helper calls the login dialog's steps itself (its private
-// methods, as of GNOME Shell 50).
+// methods, as of GNOME Shell 50). It also reports where the login eclipse
+// (spec 006) is: hidden or not on the list, and on the prompt how far its
+// disc centre is from the avatar's and its radius against the avatar's.
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
 import Shell from 'gi://Shell';
@@ -33,6 +35,7 @@ export default class X {
                     const [x, y] = a.get_transformed_position();
                     const [w, h] = a.get_transformed_size();
                     found.push(a);
+                    this._lastAvatar = [x + w / 2, y + h / 2, Math.min(w, h) / 2];
                     note(`${stage} avatar centre=${Math.round(x + w / 2)},${Math.round(y + h / 2)} size=${Math.round(w)}x${Math.round(h)}`);
                 }
             });
@@ -40,11 +43,37 @@ export default class X {
                 note(`${stage} avatar NONE`);
             return found;
         };
+        const eclipse = stage => {
+            let sun = null;
+            walk(global.stage, a => { if (!sun && a.has_style_class_name?.('beslintu-login-eclipse-sun')) sun = a; });
+            if (!sun) {
+                note(`${stage} eclipse NONE`);
+                return;
+            }
+            if (!sun.visible || sun.opacity === 0 || !sun.is_mapped()) {
+                note(`${stage} eclipse hidden`);
+                return;
+            }
+            const ext = Main.extensionManager.lookup('login-eclipse@beslintu.github.io');
+            const [, bytes] = GLib.file_get_contents(`${ext.path}/eclipse.json`);
+            const sprite = JSON.parse(new TextDecoder().decode(bytes));
+            const [x, y] = sun.get_transformed_position();
+            const [w] = sun.get_transformed_size();
+            const k = w / sprite.size;
+            const disc = [x + sprite.cx * k, y + sprite.cy * k, sprite.r * k];
+            const av = this._lastAvatar;
+            if (!av) {
+                note(`${stage} eclipse shown but no avatar`);
+                return;
+            }
+            note(`${stage} eclipse offset=${(disc[0] - av[0]).toFixed(1)},${(disc[1] - av[1]).toFixed(1)} ` +
+                 `radius=${disc[2].toFixed(1)} avatar-radius=${av[2].toFixed(1)} opacity=${sun.opacity}`);
+        };
         const [sw, sh] = global.stage.get_size();
         note(`screen=${sw}x${sh}`);
         const dialog = () => Main.screenShield._dialog;
         at(5000, () => dialog()._showUserList());
-        at(8000, () => { avatars('list'); shot('list'); });
+        at(8000, () => { avatars('list'); eclipse('list'); shot('list'); });
         at(9000, () => {
             const d = dialog();
             const item = d._userList._box.get_children()[0];
@@ -57,6 +86,6 @@ export default class X {
             d._authPrompt.setQuestion('Password');
             d._authPrompt.show();
         });
-        at(11000, () => { avatars('prompt'); shot('prompt'); });
+        at(11000, () => { avatars('prompt'); eclipse('prompt'); shot('prompt'); });
     }
 }
