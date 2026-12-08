@@ -159,3 +159,10 @@ avatar instead, from a sky without the sun and a separate eclipse sprite
 cut from the lock image; GDM's own background stays the lock image so a
 broken extension falls back to it. The cutting script needs numpy and scipy
 on the PC that makes the images only; the packages don't.
+
+## 0025: TV colour range decided by the EDID flag, else by asking once
+A TV can't report which colour range it expects, and full range on a TV that
+expects limited crushes dark detail (2026-12-09). Full range is applied only
+when the EDID's CTA video capability block marks the range selectable, or
+after the user sees all squares on a dark test card; the owner's Samsung has
+no flag, so the check is what helps it. Applied per session, not saved.

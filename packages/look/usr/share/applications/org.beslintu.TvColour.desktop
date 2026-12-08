@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=TV colour
+Comment=Full-range colour on TVs that can show it
+Icon=video-display
+Exec=/usr/lib/beslintu/tv-colour/tv-colour
+NoDisplay=true

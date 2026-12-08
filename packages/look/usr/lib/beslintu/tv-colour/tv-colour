@@ -1,0 +1,4 @@
+#!/bin/sh
+# Beslintu TV colour service (spec 007); started at login by
+# /etc/xdg/autostart/beslintu-tv-colour.desktop.
+exec gjs -m /usr/lib/beslintu/tv-colour/main.js "$@"

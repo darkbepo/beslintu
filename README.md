@@ -19,7 +19,7 @@ updates. See `docs/DESIGN.md` and `docs/MILESTONES.md`; taking over the work:
   red theme, eclipse wallpaper and lock screen, and the status card (free disk
   space, CPU and GPU temperature on the desktop), as defaults users can change;
   also the login screen, boot splash and a floating On-Screen Keyboard (Show Apps
-  or the panel button).
+  or the panel button); full-range colour on TVs that can show it (asked once per TV).
 - `beslintu-desktop`: base + apps + look. What a normal machine installs.
 - `beslintu-portable`: only for a system running from a USB disk (the dev
   disk): generic initramfs, a hidden boot menu (Esc) with safe-graphics and Ventoy entries,

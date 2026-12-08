@@ -258,6 +258,13 @@ OUT=$(gjs -m /tests/status-card.js $CARD 2>&1); RC=$?
 if [ $RC -eq 0 ]; then pass "status card logic: $(grep -c '^PASS' <<<"$OUT") gjs tests"
 else fail "status card logic"; grep -A2 '^FAIL' <<<"$OUT"; tail -3 <<<"$OUT"; fi
 check "look login script starts at login" grep -qx 'Exec=/usr/lib/beslintu/look-setup' /etc/xdg/autostart/beslintu-look-setup.desktop
+# TV colour (spec 007): full range on TVs that can show it; logic tested with gjs.
+TVC=/usr/lib/beslintu/tv-colour
+check "TV colour service installed, starts at login in GNOME" bash -c "test -x $TVC/tv-colour && test -s $TVC/main.js && test -s $TVC/edid.js && grep -qx 'Exec=$TVC/tv-colour' /etc/xdg/autostart/beslintu-tv-colour.desktop && grep -qx 'OnlyShowIn=GNOME;' /etc/xdg/autostart/beslintu-tv-colour.desktop"
+check "TV colour has an app entry (needed for its notification buttons), hidden from Show Apps" bash -c "grep -qx 'NoDisplay=true' /usr/share/applications/org.beslintu.TvColour.desktop && grep -qx 'Exec=$TVC/tv-colour' /usr/share/applications/org.beslintu.TvColour.desktop"
+OUT=$(gjs -m /tests/tv-colour.js $TVC 2>&1); RC=$?
+if [ $RC -eq 0 ]; then pass "TV colour logic: $(grep -c '^PASS' <<<"$OUT") gjs tests"
+else fail "TV colour logic"; grep -A2 FAIL <<<"$OUT"; fi
 # Login screen: GDM settings drop-in (logo, eclipse background, dark, red).
 GDMD=/usr/share/gdm/dconf/95-beslintu-settings
 check "login screen settings installed" test -s $GDMD
@@ -372,7 +379,7 @@ check "all Beslintu packages gone" bash -c '! dpkg -l "beslintu-*" 2>/dev/null |
 LEFT=$(find /etc -iname '*beslintu*' 2>/dev/null)
 if [ -z "$LEFT" ]; then pass "no Beslintu files left in /etc"; else fail "left in /etc: $LEFT"; fi
 check "system settings files gone" bash -c "! ls $APT_CONF $UU_CONF $ZRAM_CONF $SYSCTL_CONF $JOURNAL_CONF"
-check "look files gone" bash -c '! ls /usr/share/gnome-shell/extensions/dash-to-panel@jderose9.github.com /usr/share/gnome-shell/extensions/status-card@beslintu.github.io /usr/share/backgrounds/beslintu /usr/share/glib-2.0/schemas/91_beslintu-look.gschema.override /usr/share/gdm/dconf/95-beslintu-settings /usr/share/gnome-shell/extensions/login-eclipse@beslintu.github.io /usr/share/plymouth/themes/beslintu /usr/share/applications/beslintu-keyboard.desktop /usr/lib/beslintu/keyboard-toggle /usr/share/gnome-shell/extensions/gjsosk@vishram1123.com /usr/share/glib-2.0/schemas/org.gnome.shell.extensions.gjsosk.gschema.xml'
+check "look files gone" bash -c '! ls /usr/share/gnome-shell/extensions/dash-to-panel@jderose9.github.com /usr/share/gnome-shell/extensions/status-card@beslintu.github.io /usr/share/backgrounds/beslintu /usr/share/glib-2.0/schemas/91_beslintu-look.gschema.override /usr/share/gdm/dconf/95-beslintu-settings /usr/share/gnome-shell/extensions/login-eclipse@beslintu.github.io /usr/share/plymouth/themes/beslintu /usr/share/applications/beslintu-keyboard.desktop /usr/lib/beslintu/keyboard-toggle /usr/share/gnome-shell/extensions/gjsosk@vishram1123.com /usr/share/glib-2.0/schemas/org.gnome.shell.extensions.gjsosk.gschema.xml /usr/lib/beslintu/tv-colour /etc/xdg/autostart/beslintu-tv-colour.desktop /usr/share/applications/org.beslintu.TvColour.desktop'
 
 check "Ubuntu's name files back, unchanged" bash -c '[ "$(dpkg --verify base-files 2>&1)" = "$1" ] && ! ls /usr/lib/os-release.ubuntu /etc/issue.ubuntu /etc/issue.net.ubuntu /etc/lsb-release.ubuntu 2>/dev/null && [ "$(. /etc/os-release && echo "$NAME")" = Ubuntu ] && [ -z "$(dpkg-divert --list | grep beslintu)" ]' _ "$BF_VERIFY0"
 check "Ubuntu's splash is the default again" bash -c '[ "$(readlink -f /usr/share/plymouth/themes/default.plymouth)" != /usr/share/plymouth/themes/beslintu/beslintu.plymouth ] && ! update-alternatives --query default.plymouth 2>/dev/null | grep -q beslintu'

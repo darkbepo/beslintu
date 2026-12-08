@@ -43,7 +43,7 @@ Description: Beslintu desktop (metapackage)
 Package: beslintu-look
 Architecture: all
 Depends: ${misc:Depends}, beslintu-base (= ${binary:Version})
-Recommends: gnome-shell, yaru-theme-gtk, yaru-theme-icon, plymouth
+Recommends: gnome-shell, yaru-theme-gtk, yaru-theme-icon, plymouth, gjs, gir1.2-gtk-4.0
 Description: Beslintu desktop look
  The Beslintu desktop: a panel at the bottom (Dash to Panel) instead of
  Ubuntu's side dock, the dark red theme, and the Beslintu eclipse wallpaper and

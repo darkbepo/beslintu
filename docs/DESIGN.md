@@ -63,6 +63,17 @@ receives them as ordinary system updates.
   Wayland. On a touch screen it
   also opens when a text field is tapped. It takes over from GNOME's built-in
   keyboard while it is on. Its keys use the red accent.
+  TV colour (`/usr/lib/beslintu/tv-colour`, a gjs service started at login,
+  spec 007): Intel sends TVs limited-range colour by default and doesn't
+  dither, so videos show bands. For an external display on automatic range
+  at a TV resolution with a CTA EDID, the service switches to full range when
+  the EDID says the range is selectable (QS flag); otherwise it offers a
+  one-time check per TV (notification, then a full-screen test card with
+  squares at 8, 11 and 14 of 255 that a limited-range TV turns black). The
+  answer is kept per TV (EDID maker/model/serial) in
+  `~/.local/state/beslintu/tv-colour.json`. Full range is applied through
+  Mutter's DisplayConfig as a session change, never saved; ranges set by
+  hand and built-in screens are left alone.
   The boot splash is a Plymouth `two-step` theme `beslintu` (the module
   Ubuntu's own splash uses, so the disk-password prompt and update screens
   are Plymouth's tested ones): black, the eclipse pulsing as the animation,
