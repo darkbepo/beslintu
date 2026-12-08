@@ -52,8 +52,10 @@ work stopped). `README.md` covers the packages and the release commands;
   pattern for other shell tests. Set every XDG dir **before**
   `dbus-run-session`, or the test's dconf writes into the owner's real
   settings. That happened once on 2026-12-07 and was undone.
-- **Login screen tests**: the greeter can be run the same way with a custom
-  session mode whose `parentMode` is `gdm`. The mode file must be in an XDG
+- **Login screen tests**: `tests/headless-shell/greeter [WxH ...]` runs the
+  greeter headless at several screen sizes and saves the user list and
+  password prompt (with your real user from AccountsService). It works with a
+  custom session mode whose `parentMode` is `gdm`. The mode file must be in an XDG
   system data dir, and helper extensions must be system extensions with
   `session-modes` in their metadata.
 - **Boot changes** (GRUB, Plymouth, initramfs) can't be seen from a running

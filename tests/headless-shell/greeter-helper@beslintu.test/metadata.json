@@ -1,0 +1,1 @@
+{"uuid":"greeter-helper@beslintu.test","name":"Headless greeter test helper","description":"Screenshots of the login screen and where its avatars sit, for tests/headless-shell/greeter","shell-version":["50"],"session-modes":["gdm"]}
