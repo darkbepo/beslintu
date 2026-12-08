@@ -2,6 +2,13 @@
 
 Newest at the top.
 
+## 2026-12-09: TV colour service; 2026.12.09.1 on stable
+- By: Claude Code · manly-nvme
+- Done: Videos on the X13's Samsung TV showed colour bands because Intel sends limited range to TVs; full range fixed it and is saved there. beslintu-look now has a TV colour service (spec 007, decision 0025): on TVs that report they can take full range it switches at once; on others it asks once per TV and shows a test card. Released as 2026.12.09.1 together with the login eclipse (spec 006) and promoted to stable.
+- Next: Owner checks: the login eclipse on the dev disk (006/03) and the TV colour check on the X13 (set its range to automatic first). Then docs/HANDOFF.md open work: desktop PC after its update, dev disk splash, VM checks.
+- Blockers: None.
+- Spec status: 006 in-progress (03 waits for the owner's look); 007 in-progress (owner's TV check open); 004 and 005 in-progress.
+
 ## 2026-12-08: Login eclipse drawn behind the avatar (spec 006)
 - By: Claude Code · manly-nvme
 - Done: The owner found the shifted login image (004/06) awful, so it is gone. A small login-screen extension now draws the eclipse exactly behind the password prompt's picture (within 0.1 px at four screen sizes), with no black showing and no eclipse on the user list; the name has a shadow. The sky and eclipse pictures are cut from the lock image by scripts/make-login-eclipse. If the extension doesn't load, the old login screen shows. Tickets 006/01 and 02 done; not released yet.
