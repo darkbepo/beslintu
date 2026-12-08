@@ -11,16 +11,16 @@ rows still marked **Ubuntu**. Status: **Beslintu** (done), **Ubuntu** (open),
 | Text console login | `/etc/issue` banner | Beslintu | diverted `/etc/issue` (004/01) |
 | SSH/telnet banner | `/etc/issue.net` | Beslintu | diverted `/etc/issue.net` (004/01) |
 | `lsb_release -d` | description | Beslintu | `DISTRIB_DESCRIPTION` (004/01) |
-| Boot menu (GRUB) | entry names | Beslintu | GRUB reads os-release `NAME` (004/01) |
+| Boot menu (GRUB) | entry names | Beslintu | GRUB reads os-release `NAME` (004/01); hidden unless Esc (004/05) |
 | Boot splash | logo and name | Beslintu | Plymouth theme (004/03) |
 | Disk-password prompt | splash style | Beslintu | Plymouth theme (004/03) |
-| Login screen | background and logo | Beslintu | GDM settings drop-in (004/02) |
+| Login screen | background, logo, eclipse behind the picture | Beslintu | GDM settings drop-in (004/02), login eclipse extension (006) |
 | Lock screen | background | Beslintu | eclipse lock image (beslintu-look) |
 | Desktop | wallpaper, theme, panel | Beslintu | beslintu-look |
 | Installer | Ubuntu installer | Ubuntu | M4 |
 | First-login welcome | "Welcome to Ubuntu" | Ubuntu | not covered yet |
 | Software Updater | Ubuntu in its texts | Ubuntu | not covered yet |
-| Login message of the day (SSH) | Ubuntu help texts | Ubuntu | not covered yet |
+| Login message of the day (SSH) | header says Beslintu (from `lsb_release`); Ubuntu help and news texts | Ubuntu | not covered yet |
 
 Ubuntu's name stays where it is the truth: package names, Ubuntu's servers,
 `ubuntu-*` tools, "Ubuntu Pro", licence texts, and `ID=ubuntu` /
