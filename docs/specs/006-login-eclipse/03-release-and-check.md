@@ -1,7 +1,7 @@
 # 03: Release and owner check
 
-Status: ready-for-agent
-Blocked by: 02
+Status: in-progress
+Blocked by: None
 Milestone: M3
 Goals: G3
 
@@ -12,7 +12,9 @@ Release to testing (`scripts/release`, owner types the gpg passphrase),
 update the dev disk, log out and look.
 
 ## Acceptance criteria
-- [ ] Release test ends with ALL PASSED; on testing
+- [x] Release test ends with ALL PASSED; on testing
 - [ ] Owner: on the dev disk login screen the eclipse sits behind the picture and fades in when the name is clicked
 
 ## Comments
+- 2026-12-09 (Claude Code): Shipped in 2026.12.09.1 together with spec 007
+  (testing, then stable). Open: the owner's look at the dev disk login screen.

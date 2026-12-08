@@ -36,14 +36,14 @@ resolution (720p, 1080p, 4K and so on) with a CTA EDID extension:
   without "Broadcast RGB") and built-in screens are skipped.
 
 ## Acceptance criteria
-- [ ] EDID parsing (identity, name, CTA extension, QS flag) and the decision
+- [x] EDID parsing (identity, name, CTA extension, QS flag) and the decision
       are a pure module tested with gjs in the release test, using the
       Samsung's real EDID and synthetic ones
 - [ ] QS display: full range at login and on hotplug, no question
 - [ ] No-QS display: one notification; Check shows the test card on that
       display; both answers and Esc behave as above; remembered per TV
-- [ ] A range set by hand (like the X13's saved full) is never touched
-- [ ] Service starts at login on every machine; removing beslintu-look
+- [x] A range set by hand (like the X13's saved full) is never touched
+- [x] Service starts at login on every machine; removing beslintu-look
       removes it
 - [ ] Checked on the X13 with the Samsung by the owner
 
@@ -52,3 +52,9 @@ resolution (720p, 1080p, 4K and so on) with a CTA EDID extension:
   plus a one-time per-TV check). The Samsung (EDID 2017) has no QS flag; the
   X13 keeps its hand-saved full range, so testing there needs it set back to
   automatic for a moment.
+- 2026-12-09 (Claude Code): Released in 2026.12.09.1 and promoted to stable
+  at the owner's request before the TV check. On the X13 (range set back to
+  automatic for the test) the service decided "ask" and showed the
+  notification; the Check button and test card weren't tried, and no QS
+  display was available. Open: the owner's check on the X13 (set its range
+  to automatic in Settings > Displays first, or the service leaves it alone).
