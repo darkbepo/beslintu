@@ -6,8 +6,10 @@
 logo='/usr/share/pixmaps/beslintu-logo-text-dark.png'
 
 # Ubuntu's own login-screen background keys (shown behind the user list).
+# The login image is the lock image with the eclipse moved to where the
+# password prompt's avatar sits (scripts/make-login-background).
 [com/ubuntu/login-screen]
-background-picture-uri='file:///usr/share/backgrounds/beslintu/beslintu-eclipse-lock.jpg'
+background-picture-uri='file:///usr/share/backgrounds/beslintu/beslintu-eclipse-login.jpg'
 background-color='#000000'
 background-size='cover'
 background-repeat='no-repeat'

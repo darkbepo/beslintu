@@ -142,3 +142,11 @@ prompts (2026-12-07). beslintu-apps asks for the password once and removes the
 keyring's password, so saved secrets are stored unencrypted in the user's home
 folder. That adds little risk on a machine anyone at the keyboard can already
 open; machines with a password login keep an encrypted keyring.
+
+## 0023: The login avatar sits in the eclipse through a login-only image
+The owner wanted the login avatar inside the eclipse. GNOME Shell places the
+password prompt's avatar 95 px above the screen's middle at any size, while
+a "cover" background scales with the screen height, so a login-only copy of
+the lock image with the sun at 40% of its height (and a slightly bigger sun)
+keeps the avatar inside the disc from 800 to 2160 px tall, without touching
+the theme (0017).

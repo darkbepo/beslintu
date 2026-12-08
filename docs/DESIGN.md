@@ -44,9 +44,11 @@ receives them as ordinary system updates.
   by default and added once per user by the login script, so turning it off
   sticks.
   The login screen gets the Beslintu look from a GDM settings drop-in
-  (`/usr/share/gdm/dconf/95-beslintu-settings`, spec 004): the eclipse
-  lock image as background through Ubuntu's own `com.ubuntu.login-screen`
-  keys, the Beslintu logo below the user list, dark style, red accent. GDM
+  (`/usr/share/gdm/dconf/95-beslintu-settings`, spec 004): a login copy
+  of the eclipse lock image as background through Ubuntu's own
+  `com.ubuntu.login-screen` keys, with the eclipse moved so the password
+  prompt's avatar sits in its dark disc (`scripts/make-login-background`,
+  tuned with `tests/headless-shell/greeter`; decision 0023), the Beslintu logo below the user list, dark style, red accent. GDM
   compiles that folder at every start; the package also rebuilds it on
   install and removal, so the next login screen changes without a reboot.
   A floating on-screen keyboard: the GJS OSK extension, vendored like Dash
