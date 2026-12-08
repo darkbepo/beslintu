@@ -58,7 +58,8 @@ if [ -z "$LIVE" ] && [ -f /prev/dists/resolute-$CHANNEL/InRelease ]; then
       UU_LIST=$(grep -E '^Packages that will be upgraded:' /tmp/uu.log | head -1)
       if grep -qw beslintu-base <<<"$UU_LIST" && grep -qw beslintu-desktop <<<"$UU_LIST"; then
         pass "automatic updater would install the newer Beslintu"
-      else fail "automatic updater would not install the newer Beslintu"; grep -iE 'beslintu|allowed origins|upgraded' /tmp/uu.log | tail -10; fi
+      else fail "automatic updater would not install the newer Beslintu"; grep -iE 'beslintu|allowed origins|upgraded' /tmp/uu.log | tail -10
+           echo "-- end of the dry-run log:"; tail -15 /tmp/uu.log; fi
       [ -n "${UU_TMP:-}" ] && rm -f $UU_CONF
     fi
     if apt-get install -y $(BESLINTU_PKGS) </dev/null >/tmp/upgrade.log 2>&1; then pass "upgrade ran non-interactively"
@@ -195,7 +196,7 @@ check "login script: runs only once per user" grep -qx "\['org.gnome.Nautilus.de
 check "login script starts at login" grep -qx 'Exec=/usr/lib/beslintu/user-setup' /etc/xdg/autostart/beslintu-user-setup.desktop
 # Keyring script, against a real gnome-keyring in a throwaway session.
 check "keyring script starts at login" grep -qx 'Exec=/usr/lib/beslintu/keyring-setup' /etc/xdg/autostart/beslintu-keyring-setup.desktop
-apt-get install -y -qq gnome-keyring python3-gi dbus-daemon >/dev/null 2>&1
+apt-get install -y -qq gnome-keyring python3-gi dbus-daemon > /tmp/keyring-apt.log 2>&1 || { echo "APT FAILED:"; tail -20 /tmp/keyring-apt.log; }
 OUT=$(timeout 300 /tests/keyring-setup 2>&1); RC=$?
 if [ $RC -eq 0 ]; then pass "keyring script: $(grep -c '^PASS' <<<"$OUT") checks (asks once, then apps never ask)"
 else fail "keyring script"; grep -E 'FAIL|Error' <<<"$OUT"; fi
