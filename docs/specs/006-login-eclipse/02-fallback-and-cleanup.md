@@ -1,7 +1,8 @@
 # 02: Fallback, cleanup and container test
 
-Status: ready-for-agent
-Blocked by: 01
+Status: in-progress
+Blocked by: None
+Claimed by: Claude Code · manly-nvme · 2026-12-08 20:40
 Milestone: M3
 Goals: G2, G3
 
