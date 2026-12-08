@@ -218,7 +218,7 @@ LOOK_OVR=/usr/share/glib-2.0/schemas/91_beslintu-look.gschema.override
 check "beslintu-desktop brings the look" dpkg -s beslintu-look
 check "Dash to Panel installed system-wide" bash -c "grep -q '\"uuid\": \"dash-to-panel@jderose9.github.com\"' $D2P/metadata.json && test -s $D2P/extension.js"
 check "Dash to Panel uses the system schema (so Beslintu's defaults apply)" bash -c "! test -e $D2P/schemas && test -s /usr/share/glib-2.0/schemas/org.gnome.shell.extensions.dash-to-panel.gschema.xml"
-check "wallpaper, lock and login images are JPEG images" bash -c 'for f in /usr/share/backgrounds/beslintu/beslintu-eclipse.jpg /usr/share/backgrounds/beslintu/beslintu-eclipse-lock.jpg /usr/share/backgrounds/beslintu/beslintu-eclipse-login.jpg; do [ "$(head -c3 $f | od -An -tx1 | tr -d " ")" = ffd8ff ] || exit 1; done'
+check "wallpaper and lock screen are JPEG images" bash -c 'for f in /usr/share/backgrounds/beslintu/beslintu-eclipse.jpg /usr/share/backgrounds/beslintu/beslintu-eclipse-lock.jpg; do [ "$(head -c3 $f | od -An -tx1 | tr -d " ")" = ffd8ff ] || exit 1; done'
 # The defaults as GNOME reads them: compile the schemas present plus ours.
 apt-get install -y -qq libglib2.0-bin gsettings-desktop-schemas >/dev/null 2>&1
 rm -rf /tmp/schemas; mkdir /tmp/schemas; cp /usr/share/glib-2.0/schemas/*.xml /usr/share/glib-2.0/schemas/*.override /tmp/schemas/ 2>/dev/null
@@ -267,13 +267,22 @@ gdm_settings_ok(){
   dconf compile /tmp/gdmdb/db /tmp/gdmdb/src || return 1
   r(){ DCONF_PROFILE=/tmp/gdmdb/profile dconf read "$1"; }
   [ "$(r /org/gnome/login-screen/logo)" = "'/usr/share/pixmaps/beslintu-logo-text-dark.png'" ] &&
-  [ "$(r /com/ubuntu/login-screen/background-picture-uri)" = "'file:///usr/share/backgrounds/beslintu/beslintu-eclipse-login.jpg'" ] &&
+  [ "$(r /com/ubuntu/login-screen/background-picture-uri)" = "'file:///usr/share/backgrounds/beslintu/beslintu-eclipse-lock.jpg'" ] &&
+  [ "$(r /org/gnome/shell/enabled-extensions)" = "['login-eclipse@beslintu.github.io']" ] &&
   [ "$(r /com/ubuntu/login-screen/background-size)" = "'cover'" ] &&
   [ "$(r /org/gnome/desktop/interface/accent-color)" = "'red'" ] &&
   [ "$(r /org/gnome/desktop/interface/color-scheme)" = "'prefer-dark'" ]
 }
 check "login screen settings compile and read back" gdm_settings_ok
-check "login screen logo and background files exist" bash -c 'test -s /usr/share/pixmaps/beslintu-logo-text-dark.png && test -s /usr/share/backgrounds/beslintu/beslintu-eclipse-login.jpg'
+check "login screen logo and background files exist" bash -c 'test -s /usr/share/pixmaps/beslintu-logo-text-dark.png && test -s /usr/share/backgrounds/beslintu/beslintu-eclipse-lock.jpg'
+# Login eclipse (spec 006): an extension for the login screen only.
+LEC=/usr/share/gnome-shell/extensions/login-eclipse@beslintu.github.io
+check "login eclipse extension installed" bash -c "test -s $LEC/extension.js && test -s $LEC/stylesheet.css && test -s $LEC/sky.jpg && test -s $LEC/eclipse.png"
+check "login eclipse: GNOME Shell 50, login screen only" python3 -c "import json,sys; m=json.load(open('$LEC/metadata.json')); sys.exit(not (m['uuid']=='login-eclipse@beslintu.github.io' and '50' in m['shell-version'] and m['session-modes']==['gdm']))"
+check "login eclipse: sprite data matches the sprite" python3 -c "
+import json,struct,sys
+m=json.load(open('$LEC/eclipse.json')); d=open('$LEC/eclipse.png','rb').read(32)
+w,h=struct.unpack('>II',d[16:24]); sys.exit(not (d[:8]==b'\\x89PNG\\r\\n\\x1a\\n' and d[25]==6 and w==h==m['size'] and 0<m['r']<m['cx']<m['size']))"
 # Floating on-screen keyboard (GJS OSK), opened from Show Apps or its panel button.
 KBD=/usr/share/applications/beslintu-keyboard.desktop
 OSK=/usr/share/gnome-shell/extensions/gjsosk@vishram1123.com
@@ -362,7 +371,7 @@ check "all Beslintu packages gone" bash -c '! dpkg -l "beslintu-*" 2>/dev/null |
 LEFT=$(find /etc -iname '*beslintu*' 2>/dev/null)
 if [ -z "$LEFT" ]; then pass "no Beslintu files left in /etc"; else fail "left in /etc: $LEFT"; fi
 check "system settings files gone" bash -c "! ls $APT_CONF $UU_CONF $ZRAM_CONF $SYSCTL_CONF $JOURNAL_CONF"
-check "look files gone" bash -c '! ls /usr/share/gnome-shell/extensions/dash-to-panel@jderose9.github.com /usr/share/gnome-shell/extensions/status-card@beslintu.github.io /usr/share/backgrounds/beslintu /usr/share/glib-2.0/schemas/91_beslintu-look.gschema.override /usr/share/gdm/dconf/95-beslintu-settings /usr/share/plymouth/themes/beslintu /usr/share/applications/beslintu-keyboard.desktop /usr/lib/beslintu/keyboard-toggle /usr/share/gnome-shell/extensions/gjsosk@vishram1123.com /usr/share/glib-2.0/schemas/org.gnome.shell.extensions.gjsosk.gschema.xml'
+check "look files gone" bash -c '! ls /usr/share/gnome-shell/extensions/dash-to-panel@jderose9.github.com /usr/share/gnome-shell/extensions/status-card@beslintu.github.io /usr/share/backgrounds/beslintu /usr/share/glib-2.0/schemas/91_beslintu-look.gschema.override /usr/share/gdm/dconf/95-beslintu-settings /usr/share/gnome-shell/extensions/login-eclipse@beslintu.github.io /usr/share/plymouth/themes/beslintu /usr/share/applications/beslintu-keyboard.desktop /usr/lib/beslintu/keyboard-toggle /usr/share/gnome-shell/extensions/gjsosk@vishram1123.com /usr/share/glib-2.0/schemas/org.gnome.shell.extensions.gjsosk.gschema.xml'
 
 check "Ubuntu's name files back, unchanged" bash -c '[ "$(dpkg --verify base-files 2>&1)" = "$1" ] && ! ls /usr/lib/os-release.ubuntu /etc/issue.ubuntu /etc/issue.net.ubuntu /etc/lsb-release.ubuntu 2>/dev/null && [ "$(. /etc/os-release && echo "$NAME")" = Ubuntu ] && [ -z "$(dpkg-divert --list | grep beslintu)" ]' _ "$BF_VERIFY0"
 check "Ubuntu's splash is the default again" bash -c '[ "$(readlink -f /usr/share/plymouth/themes/default.plymouth)" != /usr/share/plymouth/themes/beslintu/beslintu.plymouth ] && ! update-alternatives --query default.plymouth 2>/dev/null | grep -q beslintu'

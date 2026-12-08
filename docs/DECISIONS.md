@@ -143,10 +143,19 @@ keyring's password, so saved secrets are stored unencrypted in the user's home
 folder. That adds little risk on a machine anyone at the keyboard can already
 open; machines with a password login keep an encrypted keyring.
 
-## 0023: The login avatar sits in the eclipse through a login-only image
+## 0023: The login avatar sits in the eclipse through a login-only image (replaced by 0024)
 The owner wanted the login avatar inside the eclipse. GNOME Shell places the
 password prompt's avatar 95 px above the screen's middle at any size, while
 a "cover" background scales with the screen height, so a login-only copy of
 the lock image with the sun at 40% of its height (and a slightly bigger sun)
 keeps the avatar inside the disc from 800 to 2160 px tall, without touching
 the theme (0017).
+
+## 0024: The login eclipse is drawn by a login-screen extension
+A shifted background (0023) can't follow the avatar, which GNOME places in
+pixels while the background scales with the screen; the owner found it
+awful. A small extension running only in GDM draws the eclipse behind the
+avatar instead, from a sky without the sun and a separate eclipse sprite
+cut from the lock image; GDM's own background stays the lock image so a
+broken extension falls back to it. The cutting script needs numpy and scipy
+on the PC that makes the images only; the packages don't.
