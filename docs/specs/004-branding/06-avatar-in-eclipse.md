@@ -1,6 +1,6 @@
 # 06: Avatar in the eclipse
 
-Status: done
+Status: wontfix
 Blocked by: None
 Milestone: M3
 Goals: G3
@@ -30,3 +30,6 @@ lock screen and wallpaper keep theirs. No rebuilt theme (decision 0017).
   bigger than the avatar; inside the disc everywhere. The user list (small
   avatar at the left of a wide button) sits across the eclipse, which looks
   fine. Not seen yet on the real GDM; the next release and a logout show it.
+- 2026-12-08 (Claude Code): The owner found the result awful (off-centre,
+  too much black, name on the glow). Replaced by spec 006, which draws the
+  eclipse behind the avatar with a login screen extension.
