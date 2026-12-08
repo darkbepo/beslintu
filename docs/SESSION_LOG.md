@@ -2,6 +2,13 @@
 
 Newest at the top.
 
+## 2026-12-08: Login avatar in the eclipse
+- By: Claude Code · manly-nvme
+- Done: The login screen has its own copy of the eclipse image with the sun moved down, so the password prompt's avatar sits inside the eclipse's dark disc (ticket 004/06, decision 0023). Measured and checked at five screen sizes with a new headless greeter test (tests/headless-shell/greeter). Lock screen and wallpaper are unchanged. Not released yet.
+- Next: Release (scripts/release), then log out on the dev disk and check the real login screen.
+- Blockers: None.
+- Spec status: 004 in-progress (06 done; 03 and 04 wait for the VM checks); 005 unchanged.
+
 ## 2026-12-08: SSH card hides hosts; x13 added
 - By: Claude Code · manly-nvme
 - Done: Right-clicking a host on the SSH card now opens a menu: copy "ssh <name>", hide it from the card, or edit ~/.ssh/config. Hidden hosts stay in the config and come back from the "N hidden" line at the bottom of the card. Tested with gjs and the headless shell test, released to testing as 2026.12.08.1. The ThinkPad X13 is in ~/.ssh/config as x13 (offline right now). A key for the desktop PC is ready (~/.ssh/desktop).
