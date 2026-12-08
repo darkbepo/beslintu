@@ -2,7 +2,6 @@
 
 Status: in-progress
 Blocked by: None
-Claimed by: Claude Code · manly-nvme · 2026-12-08 00:16
 Milestone: none (owner request, dev-disk tool)
 Goals: none
 
@@ -48,7 +47,7 @@ no longer exists in the config is not counted.
 - [ ] Reachability dot, every minute, no login; none for ProxyJump hosts
 - [ ] Under the status card; clickable with DING running; windows cover it
 - [ ] Headless shell screenshot; release; checked by the owner on the dev disk
-- [ ] Right-click menu: copy, hide, edit; "N hidden" brings hosts back; hidden list logic tested with gjs
+- [x] Right-click menu: copy, hide, edit; "N hidden" brings hosts back; hidden list logic tested with gjs
 
 ## Comments
 - 2026-12-07 (Claude Code): Design agreed with the owner: desktop card,

@@ -2,6 +2,13 @@
 
 Newest at the top.
 
+## 2026-12-08: SSH card hides hosts; x13 added
+- By: Claude Code · manly-nvme
+- Done: Right-clicking a host on the SSH card now opens a menu: copy "ssh <name>", hide it from the card, or edit ~/.ssh/config. Hidden hosts stay in the config and come back from the "N hidden" line at the bottom of the card. Tested with gjs and the headless shell test, released to testing as 2026.12.08.1. The ThinkPad X13 is in ~/.ssh/config as x13 (offline right now). A key for the desktop PC is ready (~/.ssh/desktop).
+- Next: The owner runs the setup command on the desktop PC (SSH server, Tailscale, the key); then add Host desktop with its Tailscale IP and test `ssh desktop true`. Ask the owner whether the card menu works on the dev disk after the update and a re-login.
+- Blockers: The desktop PC host waits for the owner to run the setup command there.
+- Spec status: 005 in-progress (hiding done; owner check on the dev disk left); 004 in-progress.
+
 ## 2026-12-08: Apps stop asking for the keyring password
 - By: Claude Code · manly-nvme
 - Done: The desktop PC logs in automatically, so nothing unlocked the login keyring and apps kept asking for its password. beslintu-apps now has a login script (keyring-setup): where the keyring is still locked after login, it asks for the password once and then removes the keyring's own password (decision 0022). Machines with a password login are unchanged. It is tested against a real gnome-keyring (tests/keyring-setup, also in the container test). Released as 2026.12.07.7 together with the SSH card from spec 005, and promoted to stable.
