@@ -3,18 +3,17 @@
 Prints PASS/FAIL lines."""
 import glob, os, re, subprocess, sys, yaml
 EXPECT = {  # file: (channel, extra packages)
-    "beslintu-main.yaml": ("stable", ""),
     "beslintu-dev.yaml": ("testing", "beslintu-portable"),
     "autoinstall.yaml": ("stable", ""),  # installer ISO (iso/)
 }
-VENTOY = {"beslintu-main.yaml", "beslintu-dev.yaml"}
+VENTOY = {"beslintu-dev.yaml"}
 fail = False
 def check(ok, what):
     global fail
     print(("  \033[32mPASS\033[0m " if ok else "  \033[31mFAIL\033[0m ") + what)
     fail |= not ok
 d, iso_file = sys.argv[1], sys.argv[2]
-check(sorted(os.listdir(d)) == sorted(VENTOY), "Ventoy: exactly the family and dev-disk answer files")
+check(sorted(os.listdir(d)) == sorted(VENTOY), "Ventoy: only the dev-disk answer file (family machines use the ISO)")
 paths = {n: os.path.join(d, n) for n in VENTOY}
 paths["autoinstall.yaml"] = iso_file
 for name, (channel, extra) in EXPECT.items():

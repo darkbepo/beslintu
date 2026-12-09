@@ -31,12 +31,18 @@ Package files live in `packages/<name>/` laid out as on the target system;
 
 ## A new machine
 From the enclosure: boot it, press Esc when Ventoy offers to start Beslintu,
-pick `ubuntu-26.04.1-desktop-amd64.iso`, then `beslintu-main.yaml` (clients, stable) or
-`beslintu-dev.yaml` (a new dev disk, testing). The installer asks for
-language, keyboard, network (Wi-Fi), disk and user; the rest, Beslintu included, is automatic.
-Without internet during the install, the machine becomes Beslintu at a later
-boot. Details in `ventoy/README.md`; after changing those files run
-`scripts/ventoy-setup` with the enclosure plugged in.
+pick `beslintu-26.04.1-amd64.iso`, then "Install Beslintu". The installer
+asks for language, keyboard, network (Wi-Fi), disk and user; the rest,
+Beslintu included, is automatic, and the machine starts as Beslintu even
+without internet (the apps follow once it is online). The ISO also works
+written to a USB stick. Build it with `scripts/build-iso` (needs `xorriso`;
+it copies the ISO to the enclosure's `ISO` folder when that is mounted) and
+check it with `tests/iso-check`.
+
+A new dev disk: pick `ubuntu-26.04.1-desktop-amd64.iso`, then
+`beslintu-dev.yaml` (testing channel, plus beslintu-portable). Details in
+`ventoy/README.md`; after changing those files run `scripts/ventoy-setup`
+with the enclosure plugged in.
 
 By hand: install Ubuntu 26.04, then:
 

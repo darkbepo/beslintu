@@ -3,6 +3,12 @@
 Files for the Ventoy partition on the dev-disk enclosure. `scripts/ventoy-setup`
 copies them there and adds them to Ventoy's `ventoy/ventoy.json`.
 
+Family machines are installed from the Beslintu installer ISO
+(`beslintu-26.04.x-amd64.iso`, made by `scripts/build-iso`, which also copies
+it into the `ISO` folder). It carries its own answer file (`iso/autoinstall.yaml`),
+so Ventoy just boots it: "Install Beslintu", then language, keyboard,
+network, disk and user. The stock Ubuntu ISO stays for new dev disks.
+
 Keep ISOs in the partition's `ISO` folder; Ventoy then lists only that folder.
 
 On a disk that also holds Beslintu (the dev disk), Ventoy starts Beslintu
@@ -16,10 +22,9 @@ Booting `ubuntu-26.04.x-desktop-amd64.iso` from Ventoy offers:
 | Choice | Result |
 |--------|--------|
 | Boot without auto installation template | Plain Ubuntu installer |
-| `beslintu-main.yaml` | Beslintu, stable channel (clients) |
 | `beslintu-dev.yaml` | Beslintu, testing channel, plus `beslintu-portable` |
 
-The Beslintu choices ask for language, keyboard, network (Wi-Fi), the target disk and the user
+The Beslintu choice asks for language, keyboard, network (Wi-Fi), the target disk and the user
 account, then do the rest: timezone from location, third-party drivers and
 codecs, and at the end the published `bootstrap.sh` inside the new system. If
 that fails (no internet), `beslintu-firstboot.service` retries at every boot

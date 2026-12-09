@@ -37,7 +37,8 @@ check "Ventoy opens the Beslintu entry by default" test "$(ctl "$V" VTOY_DEFAULT
 check "after 3 seconds" test "$(ctl "$V" VTOY_MENU_TIMEOUT)" = 3
 check "ISO list setting kept" test "$(ctl "$V" VTOY_DEFAULT_SEARCH_ROOT)" = /ISO
 check "owner's own setting kept" test "$(ctl "$V" VTOY_MENU_LANGUAGE)" = en_US
-check "install menu still there" grep -q beslintu-main.yaml "$V/ventoy/ventoy.json"
+check "dev-disk install menu still there" grep -q beslintu-dev.yaml "$V/ventoy/ventoy.json"
+check "no family answer file on Ventoy (it is in the Beslintu ISO)" bash -c "! grep -q beslintu-main '$V/ventoy/ventoy.json' && ! ls '$V'/ventoy/script/beslintu-main.yaml"
 check "runs again" run ABCD-1234 "$V"
 check "no duplicate settings after a second run" test "$(ctl "$V" VTOY_DEFAULT_IMAGE)" = "F6>Beslintu"
 check "new boot partition ID replaces the old one" bash -c "BESLINTU_ESP_UUID=EF01-2345 scripts/ventoy-setup '$V' && grep -q EF01-2345 '$G' && ! grep -q ABCD-1234 '$G'"

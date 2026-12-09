@@ -6,7 +6,8 @@
 # Repacks Ubuntu's official 26.04 desktop ISO (default: the newest one in the
 # Ventoy partition's ISO folder) into out/beslintu-26.04.x-amd64.iso. Ubuntu's
 # boot setup is replayed unchanged (signed boot chain, Secure Boot); only files
-# are added or replaced:
+# are added or replaced. The result is also copied to the Ventoy partition's
+# ISO folder when it is mounted (BESLINTU_NO_VENTOY=1: don't).
 #   /autoinstall.yaml   iso/autoinstall.yaml (the installer asks for language,
 #                       keyboard, network, disk and user; nothing else)
 #   /beslintu/          the stable beslintu-base and beslintu-look from the
@@ -136,4 +137,14 @@ xorriso -indev "$STOCK" -outdev "$OUT.tmp" "${MAP[@]}" -boot_image any replay 2>
 mv "$OUT.tmp" "$OUT"
 (cd out && sha256sum "$(basename "$OUT")" > "$(basename "$OUT").sha256")
 echo "$VERSION" > "$OUT.version"
+# Onto the Ventoy partition, replacing an older Beslintu ISO.
+V=$(findmnt -rn -o TARGET -S LABEL=Ventoy | head -1 || true)
+if [[ -n $V && -d $V/ISO && ${BESLINTU_NO_VENTOY:-} != 1 ]]; then
+  echo "==> Copying to $V/ISO/"
+  cp "$OUT" "$V/ISO/.$(basename "$OUT").tmp" && mv "$V/ISO/.$(basename "$OUT").tmp" "$V/ISO/$(basename "$OUT")"
+  for old in "$V"/ISO/beslintu-*-amd64.iso; do
+    [[ $old -ef $V/ISO/$(basename "$OUT") ]] || rm -f "$old"
+  done
+  sync
+fi
 echo "==> Done: $OUT ($(du -h "$OUT" | cut -f1), Beslintu $VERSION). Check: tests/iso-check $OUT"

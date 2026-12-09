@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ventoy-setup: puts the Beslintu install menu on a Ventoy partition.
+# ventoy-setup: puts the Beslintu dev-disk install menu on a Ventoy partition.
 #
 #   scripts/ventoy-setup [MOUNTPOINT]
 #
@@ -9,8 +9,9 @@
 # the partition. If the partition has an ISO folder, Ventoy is set to list only
 # that folder. Booting such an ISO from Ventoy then offers:
 #   Boot without auto installation template   (plain Ubuntu installer)
-#   beslintu-main.yaml   (highlighted)
-#   beslintu-dev.yaml
+#   beslintu-dev.yaml   (a new dev disk: testing channel, beslintu-portable)
+# Family machines use the Beslintu installer ISO instead (scripts/build-iso),
+# which carries its own answer file and needs no entry here.
 # If the same disk also holds a Beslintu install (its EFI boot partition), the
 # partition's F6 menu (ventoy/ventoy_grub.cfg) gets a "Beslintu" entry that
 # starts it, and Ventoy opens that entry by default after 3 seconds (Esc goes

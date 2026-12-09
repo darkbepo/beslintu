@@ -141,14 +141,19 @@ receives them as ordinary system updates.
 - No secrets (Ubuntu Pro tokens etc.) in any package.
 
 ## Installing a machine
-- The enclosure's Ventoy partition holds the stock Ubuntu 26.04 desktop ISO
-  plus two answer files (`ventoy/script/`), offered by Ventoy's auto-install
-  menu next to the plain installer. They keep locale, keyboard, storage and
-  identity interactive and set the rest; their late command writes a
+- The enclosure's Ventoy partition holds the Beslintu installer ISO (family
+  machines; answer file `iso/autoinstall.yaml` inside it) and the stock
+  Ubuntu 26.04 desktop ISO with the dev-disk answer file
+  (`ventoy/script/beslintu-dev.yaml`), offered by Ventoy's auto-install menu
+  next to the plain installer. Both answer files keep locale, keyboard,
+  storage and identity interactive and set the rest; their late command writes a
   self-removing `beslintu-firstboot.service` and runs it in the new system,
   which runs the published `bootstrap.sh` (one install path for every route).
-- `scripts/ventoy-setup` copies the answer files and merges an auto-install
-  entry per Ubuntu 26.04 ISO into `ventoy/ventoy.json`, keeping other settings.
+- `scripts/ventoy-setup` copies the dev-disk answer file and merges an
+  auto-install entry per stock Ubuntu 26.04 ISO into `ventoy/ventoy.json`,
+  keeping other settings. Family machines use the Beslintu installer ISO,
+  which carries its own answer file; `scripts/build-iso` copies it into the
+  Ventoy partition's `ISO` folder.
 - `scripts/build-iso` repacks Ubuntu's 26.04 desktop ISO with `xorriso`
   (boot setup replayed) into `out/beslintu-26.04.x-amd64.iso` for family
   machines: `iso/autoinstall.yaml` at the root, and in `/beslintu/` the
