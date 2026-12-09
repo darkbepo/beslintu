@@ -130,3 +130,6 @@ user removes (for example Heroic) is not put back.
 - G5's metric counts setup steps between a fresh install and playing; signing
   in to Steam, Epic or GOG doesn't count.
 - Starts after M4 (ticket 009/05); it doesn't block it.
+
+## Comments
+- 2026-12-09 (Claude Code): Sources checked. Valve's apt repo (`repo.steampowered.com/steam`, suite `stable`, signed, amd64 and i386) has `steam-launcher` 1.0.0.87 and `steam-libs-i386`; its key is at `/steam/archive/stable/steam.gpg`. Ubuntu's own `steam-installer` is older (1.0.0.85). Heroic ships a release `.deb` on GitHub (2.22.4). umu-launcher ships release `.deb`s built for resolute (`umu-launcher` and `python3-umu-launcher`, 1.4.4); it isn't in Ubuntu's archive. GameMode is in the archive (1.8.2). Ubuntu's NVIDIA driver is 620 (`libnvidia-gl-620`, 615 and 610 are transitional). GitHub's API refuses unauthenticated calls from this network (403), so the helper should find the newest release from the releases page redirect, not the API.
