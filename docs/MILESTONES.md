@@ -19,3 +19,8 @@
 - Goals: G4
 - Done when: a bootable Beslintu installer ISO installs a working system with the Beslintu repo already set up.
 - Status: active
+
+## M5: Gaming
+- Goals: G5, G1, G2
+- Done when: `beslintu-games` is on stable, and on this laptop and the family PC with NVIDIA a Steam game, a Heroic (Epic/GOG) game and a double-clicked DRM-free Windows installer play without setup (spec 010).
+- Status: planned
