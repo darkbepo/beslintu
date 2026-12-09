@@ -1,7 +1,8 @@
 # 04: Ventoy route and docs
 
-Status: ready-for-agent
-Blocked by: 01
+Status: in-progress
+Blocked by: None
+Claimed by: Claude Code · manly-nvme · 2026-12-09 10:22
 Milestone: M4
 Goals: G4
 
