@@ -15,10 +15,12 @@ c=json.load(open(sys.argv[1]+"/ventoy/ventoy.json")).get("control",[])
 v=[d[sys.argv[2]] for d in c if sys.argv[2] in d]
 print(v[0] if len(v)==1 else ("DUPLICATE" if v else ""))' "$1" "$2"
 }
-fresh() {  # fresh DIR: Ventoy partition with an ISO and a setting of the owner's
-  rm -rf "$1"; mkdir -p "$1/ISO" "$1/ventoy"
+fresh() {  # fresh DIR: Ventoy partition with an ISO, a setting of the owner's
+  # and the family answer file an older ventoy-setup put there
+  rm -rf "$1"; mkdir -p "$1/ISO" "$1/ventoy/script"
   : > "$1/ISO/ubuntu-26.04.1-desktop-amd64.iso"
-  echo '{"control": [{"VTOY_MENU_LANGUAGE": "en_US"}]}' > "$1/ventoy/ventoy.json"
+  : > "$1/ventoy/script/beslintu-main.yaml"
+  echo '{"control": [{"VTOY_MENU_LANGUAGE": "en_US"}], "auto_install": [{"image": "/ISO/ubuntu-26.04.1-desktop-amd64.iso", "template": ["/ventoy/script/beslintu-main.yaml", "/ventoy/script/beslintu-dev.yaml"]}]}' > "$1/ventoy/ventoy.json"
 }
 run() { BESLINTU_ESP_UUID=$1 scripts/ventoy-setup "$2" >"$T/out" 2>&1; }
 
