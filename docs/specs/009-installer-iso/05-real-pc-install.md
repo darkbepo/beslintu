@@ -22,3 +22,6 @@ reaches the Beslintu desktop with the apps and updates itself.
   doesn't know to hide it. Next → Install there would wipe the dev disk.
   Written to a USB stick, the ISO is the boot medium and is hidden as usual.
   How the owner installs the real PC is the owner's call.
+- 2026-12-09: the owner installs from the enclosure and switches the drive
+  to the PC's own disk on "Choose where to install" (README and
+  `ventoy/README.md` say so).

@@ -32,7 +32,9 @@ Package files live in `packages/<name>/` laid out as on the target system;
 ## A new machine
 From the enclosure: boot it, press Esc when Ventoy offers to start Beslintu,
 pick `beslintu-26.04.1-amd64.iso`, then "Install Beslintu". The installer
-asks for language, keyboard, network (Wi-Fi), disk and user; the rest,
+asks for language, keyboard, network (Wi-Fi), disk and user. **On "Choose
+where to install", switch the drive to the PC's own disk**: started from the
+enclosure, the installer pre-selects the enclosure (the dev disk). The rest,
 Beslintu included, is automatic, and the machine starts as Beslintu even
 without internet (the apps follow once it is online). The ISO also works
 written to a USB stick. Build it with `scripts/build-iso` (needs `xorriso`;

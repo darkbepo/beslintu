@@ -7,7 +7,10 @@ Family machines are installed from the Beslintu installer ISO
 (`beslintu-26.04.x-amd64.iso`, made by `scripts/build-iso`, which also copies
 it into the `ISO` folder). It carries its own answer file (`iso/autoinstall.yaml`),
 so Ventoy just boots it: "Install Beslintu", then language, keyboard,
-network, disk and user. The stock Ubuntu ISO stays for new dev disks.
+network, disk and user. On "Choose where to install", switch the drive to
+the PC's own disk: the installer can't tell that the enclosure is the boot
+medium, so it pre-selects the enclosure's disk. The same goes for
+`beslintu-dev.yaml` below. The stock Ubuntu ISO stays for new dev disks.
 
 Keep ISOs in the partition's `ISO` folder; Ventoy then lists only that folder.
 
