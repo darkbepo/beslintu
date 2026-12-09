@@ -1,8 +1,7 @@
 # 01: Steam on every family install
 
-Status: in-progress
+Status: done
 Blocked by: None
-Claimed by: Claude Code · manly-nvme · 2026-12-09 22:49
 Milestone: M5
 Goals: G5, G1, G2
 
@@ -19,9 +18,13 @@ online, Steam is in the app menu. Add the package to DESIGN.md and a decision
 to DECISIONS.md (Steam repo, i386, games package).
 
 ## Acceptance criteria
-- [ ] `beslintu-games` builds with the other packages and is Recommended by `beslintu-desktop`
-- [ ] Container test: Valve's repo and key present, i386 on, GameMode installed
-- [ ] Container test: the helper installs Steam once and doesn't reinstall it after removal
-- [ ] Container test: removing `beslintu-games` leaves the rest of Beslintu working; upgrade from the published repo passes
-- [ ] Removing the package leaves i386 on (logged in the decision)
-- [ ] DESIGN.md and DECISIONS.md updated in the same commit
+- [x] `beslintu-games` builds with the other packages and is Recommended by `beslintu-desktop`
+- [x] Container test: Valve's repo and key present, i386 on, GameMode installed
+- [x] Container test: the helper installs Steam once and doesn't reinstall it after removal
+- [x] Container test: removing `beslintu-games` leaves the rest of Beslintu working
+- [ ] Upgrade from the published repo passes (runs in `scripts/release`, ticket 05)
+- [x] Removing the package leaves i386 on (logged in the decision)
+- [x] DESIGN.md and DECISIONS.md updated in the same commit
+
+## Comments
+- 2026-12-09 (Claude Code): Built in 28f6bbf. The helper (not a maintainer script) turns on i386, because dpkg holds its lock during postinst. Beslintu's copy of Valve's source and key is used only for the first install: Steam's own package adds the same repo with its own key, and two copies would make apt refuse to run. The helper also installs beslintu-games once on machines from before it, so the dev disk and family PCs get it with the next update. Container test (test key, fresh install path) ALL PASSED; the upgrade-from-published path runs in `scripts/release` with the real key.

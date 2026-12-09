@@ -1,7 +1,7 @@
 # 05: Release and real-PC checks
 
 Status: ready-for-agent
-Blocked by: 02, 03, 04
+Blocked by: None
 Milestone: M5
 Goals: G5, G1, G2
 
@@ -18,3 +18,7 @@ download site. M5 is done when the checks pass on stable.
 - [ ] Owner on the family PC with NVIDIA: the same three, using the NVIDIA card
 - [ ] The portable disk still boots and logs in on an AMD or Intel PC afterwards
 - [ ] Promoted to stable; ISO rebuilt and site redeployed; M5 `- Status: done`
+
+## Comments
+- 2026-12-09 (Claude Code): Ready to release. What to watch on the first real runs: Steam asks to update itself on first start (normal). The first double-click shows "Getting Windows games ready" and takes a few minutes (umu downloads its runtime). If it says "Windows games aren't ready yet", the vendor-apps timer hasn't fetched Proton yet: `sudo systemctl start beslintu-vendor-apps` and `journalctl -u beslintu-vendor-apps`. A failed start leaves details in `~/Games/Windows/beslintu-run.log`.
+

@@ -1,8 +1,7 @@
 # 03: Double-click Windows games
 
-Status: in-progress
+Status: done
 Blocked by: 01
-Claimed by: Claude Code · manly-nvme · 2026-12-09 22:49
 Milestone: M5
 Goals: G5
 
@@ -19,6 +18,9 @@ app-menu entries and removes entries whose program is gone. When a program
 can't start it shows one plain notification and keeps a log in the prefix.
 
 ## Acceptance criteria
-- [ ] Container test: umu-launcher installed once, kept current, not reinstalled after removal; the launcher is the default handler for `.exe` and `.msi`
-- [ ] Runner test (fake `umu-run`, fake prefix): uses the per-user prefix; makes app-menu entries for new Start-menu shortcuts and removes stale ones; shows the failure notification and writes the log
-- [ ] A double-clicked file starts with no dialog on the normal path
+- [x] Container test: umu-launcher installed once, kept current, not reinstalled after removal; the launcher is the default handler for `.exe` and `.msi`
+- [x] Runner test (fake `umu-run`, fake prefix): uses the per-user prefix; makes app-menu entries for new Start-menu shortcuts and removes stale ones; shows the failure notification and writes the log
+- [x] A double-clicked file starts with no dialog on the normal path
+
+## Comments
+- 2026-12-09 (Claude Code): Built in 28f6bbf. A real umu run here showed umu-launcher looks up Proton through GitHub's API (refused on this network), so the helper now keeps one GE-Proton per machine, checked against its release checksum, and the runner points umu at it (decision 0031). Ubuntu blocks Proton's container unless a program has an AppArmor profile, as Ubuntu's own Steam profile does, so beslintu-games ships one for umu-run (decision 0032). Runner test: 24 checks, mutation-checked. A real game run with Proton wasn't possible from here (the permission check blocked downloading and running Proton), so ticket 05 is the first real run.

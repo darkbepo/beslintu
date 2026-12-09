@@ -16,11 +16,22 @@ work stopped). `README.md` covers the packages and the release commands;
 - **Channels**: stable has 2026.12.09.1, testing 2026.12.09.3 (spec 008).
 - **Milestones**: M1 to M3 done; M4 (installer ISO, spec 009) active, with
   only ticket 05 left: the owner installs a real family PC from the ISO.
+  M5 (gaming, spec 010) active: `beslintu-games` is built and passes the
+  container test but isn't released yet (ticket 05: release, then the
+  owner's real checks).
 - **Installer ISO**: `scripts/build-iso` (about a minute; copies it to the
   Ventoy `ISO` folder when mounted), checked by `tests/iso-check`. It carries
   stable's base and look packages, so it is rebuilt after each promote.
 
 ## Open work, in order
+0. **Ticket 010/05**: release `beslintu-games` (`scripts/release` in a user
+   terminal; its upgrade-from-published test hasn't run yet), let the dev
+   disk update, then the owner plays a Steam game, an Epic/GOG game in
+   Heroic and a double-clicked DRM-free installer on this laptop and the
+   NVIDIA PC. The first real Proton run happens there: watch
+   `~/Games/Windows/beslintu-run.log`, the AppArmor profile for umu-run
+   (decision 0032) and the GE-Proton download (about 500 MB, once per
+   machine, by the vendor-apps timer).
 1. **Ticket 009/05**: how the owner installs the real PC. Started from the
    enclosure, the installer pre-selects the enclosure's own disk (the dev
    disk) as the target; from a USB stick written with the ISO it doesn't.
