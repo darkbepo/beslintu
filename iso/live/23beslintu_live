@@ -1,0 +1,29 @@
+#!/bin/sh
+# Beslintu look for the installer ISO's live session: copies the files that
+# scripts/build-iso put in the initrd under /beslintu-live (wallpaper, splash,
+# settings) into the live system. Runs from casper's ORDER after
+# 22desktop_settings.
+
+PREREQ=""
+DESCRIPTION="Applying the Beslintu look..."
+
+prereqs()
+{
+       echo "$PREREQ"
+}
+
+case $1 in
+prereqs)
+       prereqs
+       exit 0
+       ;;
+esac
+
+. /scripts/casper-functions
+
+log_begin_msg "$DESCRIPTION"
+if [ -d /beslintu-live ]; then
+    cp -a /beslintu-live/. /root/
+    chroot /root glib-compile-schemas /usr/share/glib-2.0/schemas/ || true
+fi
+log_end_msg

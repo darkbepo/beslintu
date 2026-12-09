@@ -13,8 +13,10 @@
 #                       local repo copy (public/), plus the packages they need
 #                       that the ISO's system lacks, so an offline install
 #                       still starts as Beslintu
-#   /boot/grub/*.cfg    Beslintu boot menu (iso/grub.cfg), if present
-# Needs xorriso (decision 0028). Checked by tests/iso-check.
+#   /boot/grub/*.cfg    Beslintu boot menu (iso/grub.cfg, iso/loopback.cfg)
+#   /casper/initrd      Ubuntu's, plus an archive with Beslintu's boot splash
+#                       and the live session's look (iso/live/)
+# Needs xorriso and 3cpio (decision 0028). Checked by tests/iso-check.
 set -euo pipefail
 export LC_ALL=C
 cd "$(dirname "$0")/.."
@@ -32,7 +34,7 @@ POINT=$(basename "$STOCK" | sed -nE 's/^ubuntu-(26\.04(\.[0-9]+)?)-desktop-amd64
 echo "==> Stock ISO: $STOCK"
 
 mkdir -p out
-W=$(mktemp -d out/iso-build.XXXXXX); trap 'rm -rf "$W"' EXIT
+W=$(realpath "$(mktemp -d out/iso-build.XXXXXX)"); trap 'rm -rf "$W"' EXIT
 mkdir "$W/beslintu"
 
 # Beslintu's own packages: the current stable ones from the local repo copy.
@@ -88,14 +90,42 @@ if [[ -n $NEED ]]; then
   (cd "$W/beslintu" && apt-get download $NEED >/dev/null)
 fi
 
-# Beslintu boot menu (ticket 009/02), when there is one.
-MAP=(-map iso/autoinstall.yaml /autoinstall.yaml -map "$W/beslintu" /beslintu)
-if [[ -f iso/grub.cfg ]]; then
-  MAP+=(-map iso/grub.cfg /boot/grub/grub.cfg -map iso/grub.cfg /boot/grub/loopback.cfg)
-fi
-for extra in iso/root/*; do   # further files for the ISO root (splash, live layer)
-  [[ -e $extra ]] && MAP+=(-map "$extra" "/${extra#iso/root/}")
+# Live session look: one more cpio archive appended to Ubuntu's initrd (the
+# kernel unpacks them in order, later files win). It brings Beslintu's boot
+# splash (made the default theme) and, through a casper-bottom script added to
+# casper's ORDER, the wallpaper, theme and splash for the live system.
+xorriso -osirrox on -indev "$STOCK" -extract /casper/initrd "$W/initrd" >/dev/null 2>&1
+chmod u+w "$W/initrd"
+mkdir -p "$W/ord"
+3cpio -x --make-directories -C "$W/ord" "$W/initrd" scripts/casper-bottom/ORDER
+O=$W/overlay; T=usr/share/plymouth/themes
+mkdir -p "$O/$T" "$O/scripts/casper-bottom" "$O/beslintu-live/$T" \
+  "$O/beslintu-live/usr/share/backgrounds" "$O/beslintu-live/usr/share/glib-2.0/schemas"
+for root in "$O" "$O/beslintu-live"; do
+  cp -r packages/look/$T/beslintu "$root/$T/"
+  ln -sf /$T/beslintu/beslintu.plymouth "$root/$T/default.plymouth"
 done
+cp -r packages/look/usr/share/backgrounds/beslintu "$O/beslintu-live/usr/share/backgrounds/"
+cp iso/live/95_beslintu-live.gschema.override "$O/beslintu-live/usr/share/glib-2.0/schemas/"
+cp iso/live/23beslintu_live "$O/scripts/casper-bottom/"
+awk '{print} /^\/scripts\/casper-bottom\/22desktop_settings / {getline; print;
+     print "/scripts/casper-bottom/23beslintu_live \"$@\""; print "[ -e /conf/param.conf ] && . /conf/param.conf"}' \
+  "$W/ord/scripts/casper-bottom/ORDER" > "$O/scripts/casper-bottom/ORDER"
+grep -q 23beslintu_live "$O/scripts/casper-bottom/ORDER" || { echo "casper's ORDER changed; can't add the live look" >&2; exit 1; }
+chmod -R go-w "$O"
+(cd "$O" && find . -mindepth 1 | sort | cpio --quiet -o -H newc -R 0:0) > "$W/overlay.cpio"
+# Inside Ubuntu's compressed part, after its archive: the kernel reads
+# archives back to back there, while data after a compressed part is not
+# reliably read.
+read -r ZSTART ZEND < <(3cpio -e --raw "$W/initrd" | awk '$4=="zstd"{s=$1; e=$2} END{print s, e}')
+[[ -n $ZSTART && $ZEND -eq $(stat -c %s "$W/initrd") ]] || { echo "Ubuntu's initrd doesn't end in a zstd part" >&2; exit 1; }
+{ head -c "$ZSTART" "$W/initrd"
+  { tail -c +$((ZSTART + 1)) "$W/initrd" | zstd -dq; cat "$W/overlay.cpio"; } | zstd -q -19 -T0
+} > "$W/initrd.new"
+
+MAP=(-map iso/autoinstall.yaml /autoinstall.yaml -map "$W/beslintu" /beslintu
+     -map iso/grub.cfg /boot/grub/grub.cfg -map iso/loopback.cfg /boot/grub/loopback.cfg
+     -map "$W/initrd.new" /casper/initrd)
 
 OUT=out/beslintu-$POINT-amd64.iso
 echo "==> Writing $OUT"

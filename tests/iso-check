@@ -72,4 +72,49 @@ if [[ -f iso/grub.cfg ]]; then
   check "boot menu is valid GRUB script" grub-script-check "$T/grub.cfg"
 fi
 
+# Live session look: Ubuntu's initrd plus one Beslintu archive.
+get "$ISO" /casper/initrd "$T/initrd"; get "$STOCK" /casper/initrd "$T/initrd.stock"
+chmod u+w "$T/initrd" "$T/initrd.stock" 2>/dev/null
+Z=$(3cpio -e --raw "$T/initrd.stock" | awk '$4=="zstd"{print $1}' | tail -1)
+check "initrd starts with Ubuntu's parts unchanged" cmp -s -n "$Z" "$T/initrd" "$T/initrd.stock"
+check "its last part is Ubuntu's archive plus Beslintu's" bash -c "cmp -s <(tail -c +$((Z + 1)) '$T/initrd.stock' | zstd -dq) <(tail -c +$((Z + 1)) '$T/initrd' | zstd -dq | head -c \$(tail -c +$((Z + 1)) '$T/initrd.stock' | zstd -dq | wc -c))"
+# List every archive in every part, the way the kernel reads them (3cpio
+# stops at the first archive end inside a compressed part).
+python3 - "$T/initrd" "$T/x" > "$T/initrd.list" <<'PY'
+import os, subprocess, sys
+data = open(sys.argv[1], "rb").read()
+parts = [l.split("\t") for l in subprocess.run(["3cpio", "-e", "--raw", sys.argv[1]],
+         capture_output=True, text=True).stdout.splitlines()]
+for start, end, _, kind, _ in parts:
+    raw = data[int(start):int(end)]
+    if kind == "zstd":
+        raw = subprocess.run(["zstd", "-dq"], input=raw, capture_output=True).stdout
+    i = 0
+    while i + 110 <= len(raw):
+        if raw[i:i + 6] != b"070701":
+            i += 4; continue
+        h = raw[i:i + 110]
+        mode, size, nlen = int(h[14:22], 16), int(h[54:62], 16), int(h[94:102], 16)
+        name = raw[i + 110:i + 110 + nlen - 1].decode(errors="replace")
+        off = (i + 110 + nlen + 3) & ~3
+        body = raw[off:off + size]
+        i = (off + size + 3) & ~3
+        if name == "TRAILER!!!":
+            continue
+        print(name)
+        if name in ("usr/share/plymouth/themes/default.plymouth", "scripts/casper-bottom/ORDER"):
+            dst = os.path.join(sys.argv[2], name); os.makedirs(os.path.dirname(dst), exist_ok=True)
+            if os.path.lexists(dst): os.remove(dst)
+            if mode & 0o170000 == 0o120000: os.symlink(body.decode(), dst)
+            else: open(dst, "wb").write(body)
+PY
+for f in usr/share/plymouth/themes/beslintu/beslintu.plymouth scripts/casper-bottom/23beslintu_live \
+         beslintu-live/usr/share/backgrounds/beslintu/beslintu-eclipse.jpg \
+         beslintu-live/usr/share/glib-2.0/schemas/95_beslintu-live.gschema.override; do
+  check "initrd has $f" grep -qx "$f" "$T/initrd.list"
+done
+check "boot splash is Beslintu's" test "$(readlink "$T/x/usr/share/plymouth/themes/default.plymouth")" = /usr/share/plymouth/themes/beslintu/beslintu.plymouth
+check "live look runs from casper's ORDER" grep -q '^/scripts/casper-bottom/23beslintu_live ' "$T/x/scripts/casper-bottom/ORDER"
+check "splash module (two-step) is in the initrd" grep -q 'plymouth/two-step.so$' "$T/initrd.list"
+
 [ $FAILS -eq 0 ] && echo "ALL PASSED" || { echo "$FAILS FAILED"; exit 1; }

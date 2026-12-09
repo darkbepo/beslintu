@@ -1,0 +1,26 @@
+# Beslintu look in the installer ISO's live session (scripts/build-iso).
+# The same keys as beslintu-look's defaults, minus its extensions.
+[org.gnome.desktop.interface]
+color-scheme = 'prefer-dark'
+accent-color = 'red'
+gtk-theme = 'Yaru-red-dark'
+icon-theme = 'Yaru-red-dark'
+
+[org.gnome.desktop.interface:ubuntu]
+gtk-theme = 'Yaru-red-dark'
+icon-theme = 'Yaru-red-dark'
+
+[org.gnome.desktop.background]
+picture-options = 'zoom'
+picture-uri = 'file:///usr/share/backgrounds/beslintu/beslintu-eclipse.jpg'
+picture-uri-dark = 'file:///usr/share/backgrounds/beslintu/beslintu-eclipse.jpg'
+
+[org.gnome.desktop.background:ubuntu]
+picture-uri = 'file:///usr/share/backgrounds/beslintu/beslintu-eclipse.jpg'
+picture-uri-dark = 'file:///usr/share/backgrounds/beslintu/beslintu-eclipse.jpg'
+
+[org.gnome.desktop.screensaver]
+picture-uri = 'file:///usr/share/backgrounds/beslintu/beslintu-eclipse-lock.jpg'
+
+[org.gnome.desktop.screensaver:ubuntu]
+picture-uri = 'file:///usr/share/backgrounds/beslintu/beslintu-eclipse-lock.jpg'
