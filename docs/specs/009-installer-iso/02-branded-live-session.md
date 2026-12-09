@@ -1,8 +1,7 @@
 # 02: Branded boot menu, splash and live desktop
 
-Status: in-progress
+Status: done
 Blocked by: None
-Claimed by: Claude Code · manly-nvme · 2026-12-09 10:17
 Milestone: M4
 Goals: G3
 
@@ -15,9 +14,10 @@ Plymouth theme; the live desktop shows the Beslintu wallpaper. Checked by
 `tests/iso-check` and VM screenshots. BRANDING.md's installer row updated.
 
 ## Acceptance criteria
-- [ ] Boot menu titles say Beslintu
-- [ ] Live boot splash is Beslintu's (VM screenshot)
-- [ ] Live desktop wallpaper is Beslintu's (VM screenshot)
-- [ ] BRANDING.md: installer row updated, installer screens n/a
+- [x] Boot menu titles say Beslintu
+- [x] Live boot splash is Beslintu's (VM screenshot)
+- [x] Live desktop wallpaper is Beslintu's (VM screenshot)
+- [x] BRANDING.md: installer row updated, installer screens n/a
 
 ## Comments
+- 2026-12-09: VM (Secure Boot) shows the Beslintu splash and the live desktop with the Beslintu wallpaper, dark theme and red accent; the installer app itself stays Ubuntu's. The boot menu is checked by `tests/iso-check` (menu file on the ISO equals `iso/grub.cfg`).
