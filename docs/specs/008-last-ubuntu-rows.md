@@ -1,6 +1,6 @@
 # 008: The last three Ubuntu rows: welcome, Software Updater, SSH message
 
-Status: ready-for-agent
+Status: in-progress
 Blocked by: None
 Milestone: M3
 Goals: G3, G2
