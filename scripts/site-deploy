@@ -3,7 +3,9 @@
 #
 #   scripts/site-deploy [SSH_HOST]     (default: macmini)
 #
-# Copies site/ to ~/beslintu-site/www on the host, then (asking for the sudo
+# Copies site/ and the installer ISO (out/beslintu-*-amd64.iso, made by
+# scripts/build-iso, with its .sha256) to ~/beslintu-site/www on the host; the
+# page's @ISO@ and @SIZE@ become the ISO's file name and size. Then (asking for the sudo
 # password there) installs it to /var/www/beslintu and adds a
 # beslintu.polisi.dk block to Caddy if it isn't there yet. Caddy fetches the
 # HTTPS certificate itself once DNS points beslintu.polisi.dk at the house.
@@ -11,8 +13,18 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 HOST=${1:-macmini}
+ISO=$(ls -t out/beslintu-*-amd64.iso 2>/dev/null | head -1)
+[[ -n $ISO && -f $ISO.sha256 ]] || { echo "No installer ISO in out/: run scripts/build-iso first" >&2; exit 1; }
+NAME=$(basename "$ISO")
+SIZE=$(numfmt --to=si --format=%.1f "$(stat -c %s "$ISO")" | sed 's/[A-Z]$/ &B/')
+STAGE=$(mktemp -d); trap 'rm -rf "$STAGE"' EXIT
+cp -a site/. "$STAGE"/
+sed -i "s|@ISO@|$NAME|g; s|@SIZE@|$SIZE|g" "$STAGE/index.html"
+ln "$ISO" "$STAGE/$NAME" 2>/dev/null || cp "$ISO" "$STAGE/$NAME"
+cp "$ISO.sha256" "$STAGE/"
+echo "==> Sending the page and $NAME ($SIZE; only changed files travel)"
 ssh "$HOST" 'mkdir -p ~/beslintu-site/www'
-rsync -a --delete site/ "$HOST":beslintu-site/www/
+rsync -a --delete --info=progress2 "$STAGE"/ "$HOST":beslintu-site/www/
 ssh "$HOST" 'cat > ~/beslintu-site/activate.sh' <<'SH'
 #!/bin/sh
 # Installs ~/beslintu-site/www as beslintu.polisi.dk in Caddy. Run with sudo.

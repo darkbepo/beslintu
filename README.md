@@ -55,9 +55,11 @@ wget -qO- https://darkbepo.github.io/beslintu/bootstrap.sh | sudo sh
 Stable channel by default; add `-s -- --channel testing` after `sh` for testing.
 
 ## Website
-`site/` is the public page at https://beslintu.polisi.dk (a placeholder until
-the installer ISO exists). It is served by Caddy on the Mac mini; publish
-changes with `scripts/site-deploy` (asks for the Mac mini's sudo password).
+`site/` is the public page at https://beslintu.polisi.dk: one line ("Get
+better. Get Beslintu.") and a download button for the installer ISO. It is
+served by Caddy on the Mac mini; `scripts/site-deploy` publishes the page
+together with the newest `out/beslintu-*-amd64.iso` and its `.sha256` (asks
+for the Mac mini's sudo password). Run it again after each `scripts/build-iso`.
 For a USB-disk install also run `sudo apt install beslintu-portable`. NVIDIA is
 per machine: `sudo ubuntu-drivers install`.
 

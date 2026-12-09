@@ -191,3 +191,8 @@ setup unchanged and adds the answer file and Beslintu's packages, so Secure
 Boot and Ubuntu's tested live system stay as they are; building a live
 system from scratch would be far more to maintain.
 
+## 0029: The installer ISO is downloaded from beslintu.polisi.dk
+The site (0015) becomes a single download page and hosts the ISO itself:
+`scripts/site-deploy` sends it to the Mac mini's Caddy next to the page.
+GitHub Pages can't take a 6.5 GB file, and the apt repo still never depends
+on the site.
