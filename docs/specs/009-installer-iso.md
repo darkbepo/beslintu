@@ -1,6 +1,6 @@
 # 009: Beslintu installer ISO
 
-Status: ready-for-agent
+Status: in-progress
 Blocked by: None
 Milestone: M4
 Goals: G4, G3
