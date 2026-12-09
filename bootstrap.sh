@@ -87,7 +87,7 @@ if apt-cache show beslintu-desktop >/dev/null 2>&1; then apt-get install -y besl
 # Brave and AnyDesk need the repos beslintu-apps just added; the helper
 # installs them and Discord and Parsec (later runs come from its timer).
 if [ -x /usr/lib/beslintu/vendor-apps ]; then
-  echo "==> Installing apps (Brave, AnyDesk, Discord, Parsec)"
+  echo "==> Installing apps (Brave, AnyDesk, Discord, Parsec, and the games: Steam, Heroic, Proton)"
   /usr/lib/beslintu/vendor-apps
 fi
 echo "Beslintu $(cat /usr/lib/beslintu/version) installed ($CHANNEL channel)."
