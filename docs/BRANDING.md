@@ -18,12 +18,12 @@ rows still marked **Ubuntu**. Status: **Beslintu** (done), **Ubuntu** (open),
 | Lock screen | background | Beslintu | eclipse lock image (beslintu-look) |
 | Desktop | wallpaper, theme, panel | Beslintu | beslintu-look |
 | Installer | Ubuntu installer | Ubuntu | M4 |
-| First-login welcome | "Welcome to Ubuntu" | Ubuntu | not covered yet |
-| Software Updater | Ubuntu in its texts | Ubuntu | not covered yet |
-| Login message of the day (SSH) | header says Beslintu (from `lsb_release`); Ubuntu help and news texts | Ubuntu | not covered yet |
+| First-login welcome | title, picture, Pro and Insights pages | Beslintu | title from os-release; logo shadows the mascot; Ubuntu pages skipped (008). Its release-notes link opens Ubuntu's notes for the base (n/a) |
+| Software Updater | Ubuntu in its texts | n/a | an Ubuntu app opened on purpose; never opens by itself, no release offer (008) |
+| Login message of the day (SSH) | header, one Beslintu line (version, channel) | Beslintu | header from `lsb_release`; help links replaced, Pro advert off; news already off on 26.04 (008) |
 
 Ubuntu's name stays where it is the truth: package names, Ubuntu's servers,
 `ubuntu-*` tools, "Ubuntu Pro", licence texts, and `ID=ubuntu` /
 `DISTRIB_ID=Ubuntu` for programs (DESIGN rule).
 
-Open: 4 (the installer in M4; 3 not yet planned).
+Open: 1 (the installer, M4).

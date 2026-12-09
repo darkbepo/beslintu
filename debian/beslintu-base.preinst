@@ -7,7 +7,16 @@ if [ "$1" = install ] || [ "$1" = upgrade ]; then
     if ! dpkg-divert --listpackage "$f" | grep -qx beslintu-base; then
       dpkg-divert --package beslintu-base --add --rename --divert "$f.ubuntu" "$f" >/dev/null
       # Until brand runs, keep a copy in place so nothing sees the file missing.
-      [ -e "$f" ] || cp -p "$f.ubuntu" "$f"
+      [ -e "$f" ] || [ ! -e "$f.ubuntu" ] || cp -p "$f.ubuntu" "$f"
+    fi
+  done
+  # Ubuntu's texts that brand replaces (SSH help links, release offers) and
+  # the Ubuntu Pro advert in the SSH message, which is only moved aside
+  # (run-parts skips names with a dot, so the moved copy never runs).
+  for f in /etc/update-motd.d/10-help-text /etc/update-manager/release-upgrades \
+           /etc/update-motd.d/91-contract-ua-esm-status; do
+    if ! dpkg-divert --listpackage "$f" | grep -qx beslintu-base; then
+      dpkg-divert --package beslintu-base --add --rename --divert "$f.ubuntu" "$f" >/dev/null
     fi
   done
 fi

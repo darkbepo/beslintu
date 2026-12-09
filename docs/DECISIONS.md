@@ -166,3 +166,13 @@ expects limited crushes dark detail (2026-12-09). Full range is applied only
 when the EDID's CTA video capability block marks the range selectable, or
 after the user sees all squares on a dark test card; the owner's Samsung has
 no flag, so the check is what helps it. Applied per session, not saved.
+
+## 0026: Ubuntu's welcome pages, updater pop-ups and SSH texts are switched off, not rewritten
+The last Ubuntu rows on the branding checklist were Ubuntu Pro and Insights
+pages in the first-login welcome, Software Updater's own windows (and its
+offer of the next Ubuntu release, which Beslintu's suites don't follow), and
+Ubuntu's links and Pro advert in the SSH message. Beslintu turns these off
+with Ubuntu's own switches (vendor.conf, update-notifier settings,
+`Prompt=never`) and diversions, adding only one SSH line of its own, because
+Beslintu already updates by itself and the rest is Ubuntu advertising; the
+apps themselves stay installed so nothing that depends on them breaks.

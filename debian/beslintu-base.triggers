@@ -5,3 +5,5 @@ interest-noawait /etc/issue.ubuntu
 interest-noawait /etc/issue.net
 interest-noawait /etc/lsb-release
 interest-noawait /etc/lsb-release.ubuntu
+interest-noawait /etc/update-motd.d/10-help-text.ubuntu
+interest-noawait /etc/update-manager/release-upgrades.ubuntu

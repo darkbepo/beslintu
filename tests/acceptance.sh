@@ -157,6 +157,22 @@ echo 'NAME="stale"' > /usr/lib/os-release; echo stale > /etc/issue
 OUT=$(apt-get install -y --reinstall base-files 2>&1 </dev/null); RC=$?
 if [ $RC -eq 0 ] && ! grep -qi 'configuration file' <<<"$OUT"; then pass "base-files update runs without questions"; else fail "base-files update"; tail -5 <<<"$OUT"; fi
 check "base-files update brands the name files again" bash -c '[ "$(. /etc/os-release && echo "$NAME")" = Beslintu ] && grep -q "^Beslintu" /etc/issue'
+
+if [ -e /etc/gnome-initial-setup/vendor.conf ]; then   # from spec 008 on
+section "Ubuntu's welcome, Software Updater and SSH message"
+SPEC008=1
+check "welcome: Ubuntu Pro and Insights pages skipped" bash -c '[ "$(sed -n "s/^skip=//p" /etc/gnome-initial-setup/vendor.conf)" = "ubuntu_pro;ubuntu_insights" ]'
+check "welcome: Beslintu logo under both mascot icon names" bash -c 'for v in light dark; do cmp -s /usr/share/icons/hicolor/scalable/actions/ubuntu-mascot-$v.svg /usr/share/icons/hicolor/scalable/apps/beslintu-logo.svg || exit 1; done'
+check "Ubuntu's help links, release offer and Pro advert diverted" bash -c 'for f in /etc/update-motd.d/10-help-text /etc/update-manager/release-upgrades /etc/update-motd.d/91-contract-ua-esm-status; do [ "$(dpkg-divert --listpackage $f)" = beslintu-base ] || exit 1; done; test -s /etc/update-motd.d/10-help-text.ubuntu'
+# A desktop has Ubuntu's release upgrader and Pro client; installed after
+# Beslintu they must not bring the release offer or the advert back.
+apt-get install -y -qq ubuntu-release-upgrader-core ubuntu-pro-client >/dev/null 2>&1
+check "release upgrader installed later: no release offers" bash -c 'grep -qx Prompt=never /etc/update-manager/release-upgrades && grep -qx Prompt=lts /etc/update-manager/release-upgrades.ubuntu'
+check "Pro client installed later: its advert stays aside" bash -c '! test -e /etc/update-motd.d/91-contract-ua-esm-status && test -s /etc/update-motd.d/91-contract-ua-esm-status.ubuntu'
+MOTD=$(run-parts /etc/update-motd.d 2>/dev/null)
+check "SSH message: Beslintu line with version and channel" grep -qxF " * Beslintu $(dpkg-query -W -f '${Version}' beslintu-base), updates from the $CHANNEL channel" <<<"$MOTD"
+check "SSH message: no Ubuntu links or Pro advert" bash -c '! grep -qiE "ubuntu\.com|landscape|ubuntu pro" <<<"$1"' _ "$MOTD"
+fi
 fi
 fi
 
@@ -223,8 +239,13 @@ check "wallpaper and lock screen are JPEG images" bash -c 'for f in /usr/share/b
 # The defaults as GNOME reads them: compile the schemas present plus ours.
 apt-get install -y -qq libglib2.0-bin gsettings-desktop-schemas >/dev/null 2>&1
 rm -rf /tmp/schemas; mkdir /tmp/schemas; cp /usr/share/glib-2.0/schemas/*.xml /usr/share/glib-2.0/schemas/*.override /tmp/schemas/ 2>/dev/null
+# Software Updater's notifier isn't installed here; its settings list is enough.
+(cd /tmp && apt-get download -qq update-notifier >/dev/null 2>&1 && dpkg-deb --fsys-tarfile update-notifier_*.deb | tar -xO ./usr/share/glib-2.0/schemas/com.ubuntu.update-notifier.gschema.xml > /tmp/schemas/com.ubuntu.update-notifier.gschema.xml)
 glib-compile-schemas /tmp/schemas 2>/dev/null
 gs(){ GSETTINGS_SCHEMA_DIR=/tmp/schemas GSETTINGS_BACKEND=memory gsettings get "$@" 2>/dev/null; }
+if [ -e /usr/share/glib-2.0/schemas/90_beslintu-base.gschema.override ]; then
+check "Software Updater never opens by itself for normal updates" bash -c '[ "$(GSETTINGS_SCHEMA_DIR=/tmp/schemas GSETTINGS_BACKEND=memory gsettings get com.ubuntu.update-notifier regular-auto-launch-interval)" = 36500 ] && [ "$(GSETTINGS_SCHEMA_DIR=/tmp/schemas GSETTINGS_BACKEND=memory gsettings get com.ubuntu.update-notifier hide-reboot-notification)" = false ]'
+fi
 check "default theme: dark, red accent, Yaru-red-dark" bash -c '[ "$(GSETTINGS_SCHEMA_DIR=/tmp/schemas GSETTINGS_BACKEND=memory gsettings get org.gnome.desktop.interface gtk-theme)" = "'"'Yaru-red-dark'"'" ] && [ "$(GSETTINGS_SCHEMA_DIR=/tmp/schemas GSETTINGS_BACKEND=memory gsettings get org.gnome.desktop.interface color-scheme)" = "'"'prefer-dark'"'" ]'
 check "default wallpaper is Beslintu's" grep -qx "'file:///usr/share/backgrounds/beslintu/beslintu-eclipse.jpg'" <<<"$(gs org.gnome.desktop.background picture-uri)"
 check "default lock screen is Beslintu's" grep -qx "'file:///usr/share/backgrounds/beslintu/beslintu-eclipse-lock.jpg'" <<<"$(gs org.gnome.desktop.screensaver picture-uri)"
@@ -382,6 +403,7 @@ check "system settings files gone" bash -c "! ls $APT_CONF $UU_CONF $ZRAM_CONF $
 check "look files gone" bash -c '! ls /usr/share/gnome-shell/extensions/dash-to-panel@jderose9.github.com /usr/share/gnome-shell/extensions/status-card@beslintu.github.io /usr/share/backgrounds/beslintu /usr/share/glib-2.0/schemas/91_beslintu-look.gschema.override /usr/share/gdm/dconf/95-beslintu-settings /usr/share/gnome-shell/extensions/login-eclipse@beslintu.github.io /usr/share/plymouth/themes/beslintu /usr/share/applications/beslintu-keyboard.desktop /usr/lib/beslintu/keyboard-toggle /usr/share/gnome-shell/extensions/gjsosk@vishram1123.com /usr/share/glib-2.0/schemas/org.gnome.shell.extensions.gjsosk.gschema.xml /usr/lib/beslintu/tv-colour /etc/xdg/autostart/beslintu-tv-colour.desktop /usr/share/applications/org.beslintu.TvColour.desktop'
 
 check "Ubuntu's name files back, unchanged" bash -c '[ "$(dpkg --verify base-files 2>&1)" = "$1" ] && ! ls /usr/lib/os-release.ubuntu /etc/issue.ubuntu /etc/issue.net.ubuntu /etc/lsb-release.ubuntu 2>/dev/null && [ "$(. /etc/os-release && echo "$NAME")" = Ubuntu ] && [ -z "$(dpkg-divert --list | grep beslintu)" ]' _ "$BF_VERIFY0"
+[ -n "${SPEC008:-}" ] && check "Ubuntu's help links, release offer and Pro advert back, unchanged" bash -c '! ls /etc/update-motd.d/*.ubuntu /etc/update-manager/*.ubuntu /etc/gnome-initial-setup/vendor.conf /usr/share/icons/hicolor/scalable/actions/ubuntu-mascot-light.svg /usr/share/glib-2.0/schemas/90_beslintu-base.gschema.override 2>/dev/null && test -x /etc/update-motd.d/10-help-text -a -x /etc/update-motd.d/91-contract-ua-esm-status && grep -qx Prompt=lts /etc/update-manager/release-upgrades && ! dpkg --verify ubuntu-release-upgrader-core ubuntu-pro-client 2>&1 | grep -q " /etc/"'
 check "Ubuntu's splash is the default again" bash -c '[ "$(readlink -f /usr/share/plymouth/themes/default.plymouth)" != /usr/share/plymouth/themes/beslintu/beslintu.plymouth ] && ! update-alternatives --query default.plymouth 2>/dev/null | grep -q beslintu'
 check "apt still works after purge" apt-get update -qq
 

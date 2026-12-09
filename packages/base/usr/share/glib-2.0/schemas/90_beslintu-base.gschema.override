@@ -1,0 +1,6 @@
+# Beslintu installs updates by itself every day, so Ubuntu's Software Updater
+# never opens on its own for normal updates (about 100 years). update-notifier
+# keeps running for its "restart required" notice.
+[com.ubuntu.update-notifier]
+regular-auto-launch-interval=36500
+notify-ubuntu-advantage-available=false

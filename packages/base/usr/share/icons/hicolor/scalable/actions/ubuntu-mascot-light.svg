@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="128" height="128" viewBox="0 0 128 128">
+<defs>
+<radialGradient id="radial-pattern-0" gradientUnits="userSpaceOnUse" cx="64" cy="64" fx="64" fy="64" r="64">
+<stop offset="0.571429" stop-color="rgb(87.8%, 10.6%, 14.1%)" stop-opacity="0.85"/>
+<stop offset="0.657143" stop-color="rgb(87.8%, 10.6%, 14.1%)" stop-opacity="0.45"/>
+<stop offset="0.807143" stop-color="rgb(87.8%, 10.6%, 14.1%)" stop-opacity="0.12"/>
+<stop offset="1" stop-color="rgb(87.8%, 10.6%, 14.1%)" stop-opacity="0"/>
+</radialGradient>
+<radialGradient id="radial-pattern-1" gradientUnits="userSpaceOnUse" cx="64" cy="64" fx="64" fy="64" r="40.96">
+<stop offset="0.883929" stop-color="rgb(100%, 82%, 77%)" stop-opacity="1"/>
+<stop offset="0.91875" stop-color="rgb(100%, 29.4%, 24.3%)" stop-opacity="1"/>
+<stop offset="1" stop-color="rgb(87.8%, 10.6%, 14.1%)" stop-opacity="0"/>
+</radialGradient>
+</defs>
+<path fill-rule="nonzero" fill="url(#radial-pattern-0)" d="M 128 64 C 128 99.347656 99.347656 128 64 128 C 28.652344 128 0 99.347656 0 64 C 0 28.652344 28.652344 0 64 0 C 99.347656 0 128 28.652344 128 64 "/>
+<path fill-rule="nonzero" fill="url(#radial-pattern-1)" d="M 104.960938 64 C 104.960938 86.621094 86.621094 104.960938 64 104.960938 C 41.378906 104.960938 23.039062 86.621094 23.039062 64 C 23.039062 41.378906 41.378906 23.039062 64 23.039062 C 86.621094 23.039062 104.960938 41.378906 104.960938 64 "/>
+<path fill-rule="nonzero" fill="rgb(0%, 0%, 0%)" fill-opacity="1" d="M 100.570312 64 C 100.570312 84.199219 84.199219 100.570312 64 100.570312 C 43.800781 100.570312 27.429688 84.199219 27.429688 64 C 27.429688 43.800781 43.800781 27.429688 64 27.429688 C 84.199219 27.429688 100.570312 43.800781 100.570312 64 "/>
+</svg>

@@ -1,0 +1,6 @@
+# Beslintu: no offers of a new Ubuntu release. Beslintu's update channels
+# follow one Ubuntu release; moving to the next is a Beslintu update of its
+# own. Ubuntu's copy of this file is kept as release-upgrades.ubuntu and comes
+# back when beslintu-base is removed.
+[DEFAULT]
+Prompt=never

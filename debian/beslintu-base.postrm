@@ -2,7 +2,9 @@
 set -e
 # Give Ubuntu's name files back (also on remove: the branding goes with the package).
 if [ "$1" = remove ] || [ "$1" = purge ] || [ "$1" = abort-install ]; then
-  for f in /usr/lib/os-release /etc/issue /etc/issue.net /etc/lsb-release; do
+  for f in /usr/lib/os-release /etc/issue /etc/issue.net /etc/lsb-release \
+           /etc/update-motd.d/10-help-text /etc/update-manager/release-upgrades \
+           /etc/update-motd.d/91-contract-ua-esm-status; do
     if dpkg-divert --listpackage "$f" | grep -qx beslintu-base; then
       rm -f "$f"
       dpkg-divert --package beslintu-base --remove --rename --divert "$f.ubuntu" "$f" >/dev/null

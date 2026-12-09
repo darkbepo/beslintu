@@ -3,6 +3,7 @@
 # beside them as *.ubuntu (diversions made by beslintu-base). Only the shown
 # name changes: ID stays "ubuntu" so programs that check for Ubuntu still work.
 # Runs at install and whenever base-files updates Ubuntu's copies.
+# It also puts Beslintu's SSH help line and release-offer setting in place.
 set -e
 put() {   # put TARGET SED-SCRIPT: TARGET from TARGET.ubuntu, only if different
   [ -e "$1.ubuntu" ] || return 0
@@ -10,6 +11,14 @@ put() {   # put TARGET SED-SCRIPT: TARGET from TARGET.ubuntu, only if different
   sed -e "$2" "$1.ubuntu" > "$tmp"
   chmod 644 "$tmp"
   if cmp -s "$tmp" "$1"; then rm -f "$tmp"; else mv -f "$tmp" "$1"; fi
+}
+swap() {  # swap TARGET MODE: Beslintu's own TARGET in place of Ubuntu's, only
+          # where Ubuntu's (TARGET.ubuntu) is installed
+  src=/usr/lib/beslintu/replace/$(basename "$1")
+  [ -e "$1.ubuntu" ] || return 0
+  cmp -s "$src" "$1" && return 0
+  tmp=$(mktemp "$1.XXXXXX")
+  cp "$src" "$tmp"; chmod "$2" "$tmp"; mv -f "$tmp" "$1"
 }
 put /usr/lib/os-release '
   s/^NAME=.*/NAME="Beslintu"/
@@ -19,3 +28,5 @@ put /usr/lib/os-release '
 put /etc/issue 's/^Ubuntu /Beslintu /'
 put /etc/issue.net 's/^Ubuntu /Beslintu /'
 put /etc/lsb-release 's/^DISTRIB_DESCRIPTION="Ubuntu /DISTRIB_DESCRIPTION="Beslintu /'
+swap /etc/update-motd.d/10-help-text 755
+swap /etc/update-manager/release-upgrades 644

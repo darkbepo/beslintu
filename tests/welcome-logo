@@ -1,0 +1,49 @@
+#!/bin/bash
+# welcome-logo: does GTK pick Beslintu's logo over the mascot built into
+# Ubuntu's first-login welcome (gnome-initial-setup)? Loads the program's own
+# icon resource, puts beslintu-base's icons first in the data dirs, and asks
+# GTK 4 which file it would show. Needs gnome-initial-setup, gjs and GTK 4
+# (a desktop, not the release container).
+#   tests/welcome-logo            uses the repo's packages/base
+set -euo pipefail
+REPO=$(cd "$(dirname "$0")/.." && pwd)
+BIN=/usr/libexec/gnome-initial-setup
+T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+mkdir -p "$T/data/icons"
+cp -r "$REPO/packages/base/usr/share/icons/hicolor" "$T/data/icons/"
+cp /usr/share/icons/hicolor/index.theme "$T/data/icons/hicolor/"
+# The program carries several resource bundles; cut out each one.
+python3 -c '
+import re, sys
+b = open(sys.argv[1], "rb").read()
+for k, m in enumerate(re.finditer(b"GVariant", b)):
+    open(f"{sys.argv[2]}/r{k}.gresource", "wb").write(b[m.start():])
+' "$BIN" "$T"
+cat > "$T/t.js" <<'JS'
+imports.gi.versions.Gtk = '4.0';
+const {Gtk, Gio, Gdk} = imports.gi;
+Gtk.init();
+const [dir] = ARGV;
+let found = false;
+for (const f of Gio.File.new_for_path(dir).enumerate_children('standard::name', 0, null)) {
+    const name = f.get_name();
+    if (!name.endsWith('.gresource')) continue;
+    try {
+        const r = Gio.Resource.load(`${dir}/${name}`);
+        r.enumerate_children('/org/gnome/InitialSetup/icons/scalable/actions/', 0)
+            .includes('ubuntu-mascot-light.svg') && (Gio.resources_register(r), found = true);
+    } catch (e) {}
+}
+if (!found) { print('FAIL: mascot not found in the program'); imports.system.exit(1); }
+const theme = Gtk.IconTheme.get_for_display(Gdk.Display.get_default());
+theme.add_resource_path('/org/gnome/InitialSetup/icons');
+let bad = 0;
+for (const n of ['ubuntu-mascot-light', 'ubuntu-mascot-dark']) {
+    const uri = theme.lookup_icon(n, null, 360, 1, Gtk.TextDirection.NONE, 0).get_file()?.get_uri() ?? '';
+    const ok = uri.startsWith(`file://${dir}/data/icons/hicolor/`);
+    print(`${ok ? 'PASS' : 'FAIL'} ${n}: ${uri}`);
+    if (!ok) bad++;
+}
+imports.system.exit(bad ? 1 : 0);
+JS
+XDG_DATA_DIRS="$T/data:/usr/share" gjs "$T/t.js" "$T"

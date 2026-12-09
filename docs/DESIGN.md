@@ -18,6 +18,20 @@ receives them as ordinary system updates.
   and AnyDesk to Ubuntu's default origins, installed daily by Ubuntu's own
   timers, never with an automatic reboot. Updates that need a removal are held
   back and finished by hand ("Partial Upgrade").
+- Branding in `beslintu-base`: Ubuntu's files that show its name are moved
+  aside with `dpkg-divert --rename` to `*.ubuntu`, where Ubuntu's updates keep
+  landing; `brand` (run at install and by a trigger on those copies) writes
+  Beslintu's versions in their place, never as files dpkg owns, so removing
+  the package gives Ubuntu's back. That covers os-release, issue, lsb-release,
+  the SSH message's help links (one Beslintu line: version and channel) and
+  the release-upgrade offer (`Prompt=never`, spec 008). Ubuntu Pro's SSH
+  advert is only moved aside (run-parts skips names with a dot). The first-
+  login welcome skips Ubuntu's Pro and Insights pages through the unowned
+  `/etc/gnome-initial-setup/vendor.conf`, and its mascot is shadowed by
+  Beslintu's logo under the same icon names in hicolor (GTK looks there
+  before the program's built-in icons). Software Updater stays, but a schema
+  override stops it opening by itself for normal updates; update-notifier
+  keeps running for its "restart required" notice.
 - `beslintu-apps` (recommended, removable): Brave's and AnyDesk's repos, a
   helper that installs Brave, AnyDesk, Discord and Parsec once and keeps
   Discord and Parsec current, Firefox removed and pinned away, Brave as

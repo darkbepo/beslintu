@@ -1,0 +1,7 @@
+#!/bin/sh
+# Beslintu: one line about this system in the SSH login message, in place of
+# Ubuntu's help links (kept as 10-help-text.ubuntu, back when beslintu-base is
+# removed).
+v=$(dpkg-query -W -f '${Version}' beslintu-base 2>/dev/null)
+ch=$( . /etc/beslintu/beslintu.conf 2>/dev/null; echo "$CHANNEL")
+printf '\n * Beslintu %s, updates from the %s channel\n' "${v:-unknown}" "${ch:-stable}"
