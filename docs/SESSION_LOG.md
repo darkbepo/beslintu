@@ -2,6 +2,13 @@
 
 Newest at the top.
 
+## 2026-12-09: Beslintu installer ISO (M4, tickets 01 to 04)
+- By: Claude Code · manly-nvme
+- Done: `scripts/build-iso` makes the Beslintu installer ISO from Ubuntu's (Secure Boot kept), with the family answer file, stable's base and look packages, the Beslintu boot menu, splash and live desktop; `tests/iso-check` passes. VM installs from it worked online and offline (offline: Beslintu login at once, apps after it goes online). Family installs moved from the Ventoy answer file to this ISO, which `build-iso` copies to the enclosure; checked booting the real enclosure in the VM. The Ventoy F6 default also started the disk's own Beslintu in the VM.
+- Next: Owner picks how to install a real family PC (ticket 009/05): from the enclosure the installer pre-selects the enclosure's disk, so either a USB stick with the ISO or choosing the drive carefully. Then M4 is done.
+- Blockers: None.
+- Spec status: 009 in-progress (01 to 04 done, 05 waits for the owner).
+
 ## 2026-12-09: M3 done
 - By: Claude Code · manly-nvme
 - Done: The owner checked the install on the family PCs (instead of the VM) and says the boot splash looks good, so tickets 004/03 and 04, spec 004 and M3 are done. The branding checklist's only Ubuntu row is the installer, which belongs to M4.

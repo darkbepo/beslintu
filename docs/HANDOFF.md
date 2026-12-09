@@ -8,37 +8,35 @@ work stopped). `README.md` covers the packages and the release commands;
 ## Where things are (2026-12-09)
 - **Dev disk**: hostname `manly-nvme`, a portable NVMe disk, currently in the
   owner's ThinkPad (which also has Windows on its internal disk). On the
-  `resolute-testing` channel. This is where all work happens.
+  `resolute-testing` channel. This is where all work happens. Its Ventoy
+  partition holds the Beslintu installer ISO and the stock Ubuntu ISO; Ventoy
+  starts the disk's own Beslintu after 3 s (Esc for the ISO list).
 - **Desktop PC**: the first client, on `resolute-stable`, installed from the
-  Ventoy `beslintu-main` entry. It updates itself daily.
-- **Testing and stable** both have 2026.12.09.1 (adds the SSH card, keyring
-  fix, login eclipse behind the avatar and the TV colour service), promoted
-  on 2026-12-09.
-- **Milestones**: M1 and M2 done; M3 active; M4 (installer ISO) planned.
+  old Ventoy `beslintu-main` entry. It updates itself daily.
+- **Channels**: stable has 2026.12.09.1, testing 2026.12.09.3 (spec 008).
+- **Milestones**: M1 to M3 done; M4 (installer ISO, spec 009) active, with
+  only ticket 05 left: the owner installs a real family PC from the ISO.
+- **Installer ISO**: `scripts/build-iso` (about a minute; copies it to the
+  Ventoy `ISO` folder when mounted), checked by `tests/iso-check`. It carries
+  stable's base and look packages, so it is rebuilt after each promote.
 
 ## Open work, in order
-1. **Desktop PC got the branding**: on its next daily update the desktop PC
-   gets 2026.12.09.1. After it reboots, ask the owner: no text at boot,
-   the eclipse splash and login screen, Beslintu in Settings > About. It
-   keeps os-prober, so a boot menu there is expected only if it dual-boots.
-2. **Owner checks of the newest release**: the login eclipse behind the
-   avatar on the dev disk (ticket 006/03), and the TV colour check on the X13
-   with the Samsung (spec 007; set the range to automatic first).
-3. **Dev disk splash**: the owner saw no menu and no text (ticket 05 done),
-   but hasn't confirmed the eclipse splash or the login screen (ticket 04's
-   "Dev disk reboot" criterion). Ask.
-4. **VM checks** (ticket 04): fresh plain and encrypted installs in the test
-   VM (the ISO is in the dev disk's own Ventoy partition, `ISO/`); screenshot the splash, disk-password prompt (ticket 03's last
-   criterion), login screen and About page. VM tooling:
-   `~/.cache/beslintu-vm/run.sh install|boot [net|nonet]` (QEMU with the
-   Ventoy ISO and answer file, QMP socket for screenshots). The old VM disk is
-   gone, so start with `install`.
-5. M3 end: the branding checklist is at 1 (the installer, M4) since spec 008
-   (2026.12.09.3 on testing). Mark M3 done once ticket 004/04's VM and
-   dev disk splash checks are done; promote 2026.12.09.3 to stable when
-   the owner wants it.
-6. Spec 004 is the last planned spec. The next step is agreeing on M4 with
-   the owner.
+1. **Ticket 009/05**: how the owner installs the real PC. Started from the
+   enclosure, the installer pre-selects the enclosure's own disk (the dev
+   disk) as the target; from a USB stick written with the ISO it doesn't.
+   See the ticket's comments. M4 is done when that PC reaches the Beslintu
+   desktop with the apps.
+2. **Owner checks**: the TV colour check on the X13 (spec 007; set the range
+   to automatic first) and the SSH card (spec 005).
+3. Promote 2026.12.09.3 to stable when the owner wants it, then rebuild the
+   ISO.
+4. **VM tooling** (`~/.cache/beslintu-vm/`, outside the repo):
+   `run-iso.sh ISO [net|nonet] [fresh]` installs from an ISO with Secure Boot
+   (`run-iso.sh - net` boots the installed disk);
+   `run-ventoy.sh /dev/sda [fresh]` boots the real enclosure through a
+   throwaway write layer (needs `sudo setfacl -m u:manly:r /dev/sda` after
+   each replug). `vmctl.py` takes screenshots and sends keys and clicks;
+   test account in `account.txt` (don't print it).
 
 ## How to work here
 - **Release**: in a terminal tab the owner can see, run
