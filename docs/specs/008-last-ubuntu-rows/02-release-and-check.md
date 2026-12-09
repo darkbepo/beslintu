@@ -13,8 +13,9 @@ Release to testing (`scripts/release`, the owner types the gpg passphrase),
 update the dev disk, and check with a throwaway user.
 
 ## Acceptance criteria
-- [ ] Release test ends with ALL PASSED; on testing
+- [x] Release test ends with ALL PASSED; on testing
 - [ ] `ssh localhost` on the dev disk shows the Beslintu line
 - [ ] Owner: a new user's first login shows no Pro or Insights page and the eclipse logo (then the user is removed)
 
 ## Comments
+- 2026-12-09 (Claude Code): Released as 2026.12.09.3 (with the Ventoy default-boot change), ALL PASSED, on testing.
