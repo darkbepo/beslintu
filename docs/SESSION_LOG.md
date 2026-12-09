@@ -2,6 +2,13 @@
 
 Newest at the top.
 
+## 2026-12-09: Login eclipse checked by the owner (spec 006 done)
+- By: Claude Code · manly-nvme
+- Done: The owner checked the dev disk login screen: the eclipse sits behind the picture and looks right. Spec 006 and its tickets are done. The container test now prints the real error when the keyring setup or updater dry-run checks fail (both failed for no clear reason on stable runs).
+- Next: Nothing left for spec 006.
+- Blockers: None.
+- Spec status: 006 done.
+
 ## 2026-12-09: Last Ubuntu rows gone (spec 008)
 - By: Claude Code · manly-nvme
 - Done: The first-login welcome skips Ubuntu's Pro and Insights pages and shows the eclipse logo; Software Updater no longer opens by itself or offers a new Ubuntu release; the SSH message shows one Beslintu line instead of Ubuntu's links and Pro advert (decision 0026). Released to testing as 2026.12.09.3 (ALL PASSED), dev disk updated, owner checked the welcome with a test user. The branding checklist is down to the installer (M4).

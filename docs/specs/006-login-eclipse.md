@@ -1,6 +1,6 @@
 # 006: Login eclipse follows the avatar
 
-Status: in-progress
+Status: done
 Blocked by: None
 Milestone: M3
 Goals: G3, G2
