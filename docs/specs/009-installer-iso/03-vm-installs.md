@@ -1,7 +1,8 @@
 # 03: VM installs online and offline
 
-Status: ready-for-agent
-Blocked by: 01, 02
+Status: in-progress
+Blocked by: None
+Claimed by: Claude Code · manly-nvme · 2026-12-09 10:46
 Milestone: M4
 Goals: G4
 
