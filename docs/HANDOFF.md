@@ -28,7 +28,7 @@ work stopped). `README.md` covers the packages and the release commands;
    but hasn't confirmed the eclipse splash or the login screen (ticket 04's
    "Dev disk reboot" criterion). Ask.
 4. **VM checks** (ticket 04): fresh plain and encrypted installs in the test
-   VM (plug in the Ventoy stick first; the ISO is read from it); screenshot the splash, disk-password prompt (ticket 03's last
+   VM (the ISO is in the dev disk's own Ventoy partition, `ISO/`); screenshot the splash, disk-password prompt (ticket 03's last
    criterion), login screen and About page. VM tooling:
    `~/.cache/beslintu-vm/run.sh install|boot [net|nonet]` (QEMU with the
    Ventoy ISO and answer file, QMP socket for screenshots). The old VM disk is
