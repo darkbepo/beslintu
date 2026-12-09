@@ -1,7 +1,8 @@
 # 02: Release and owner check
 
-Status: ready-for-agent
-Blocked by: 01
+Status: in-progress
+Blocked by: None
+Claimed by: Claude Code · manly-nvme · 2026-12-09 01:48
 Milestone: M3
 Goals: G3, G2
 
