@@ -81,8 +81,9 @@ apt-get install -y -qq curl ca-certificates python3 >/dev/null
 # run by bootstrap, installs it from here.
 FAKE_GH=/tmp/fake-gh; FAKE_PORT=18923
 fake_proton(){  # tag [bad]: publish a fake Proton release as the newest
-  local d=$FAKE_GH/ge/proton/$1; mkdir -p $d /tmp/fp/$1; printf '#!/bin/sh\n' > /tmp/fp/$1/proton; chmod 755 /tmp/fp/$1/proton
-  tar -czf $d/$1-x86_64.tar.gz -C /tmp/fp $1
+  # Packed as the real ones are: one top folder named <tag>-x86_64.
+  local d=$FAKE_GH/ge/proton/$1; mkdir -p $d /tmp/fp/$1-x86_64; printf '#!/bin/sh\n' > /tmp/fp/$1-x86_64/proton; chmod 755 /tmp/fp/$1-x86_64/proton
+  tar -czf $d/$1-x86_64.tar.gz -C /tmp/fp $1-x86_64
   if [ -n "${2:-}" ]; then echo "$(printf 0%.0s $(seq 128))  $1-x86_64.tar.gz" > $d/$1-x86_64.sha512sum
   else (cd $d && sha512sum $1-x86_64.tar.gz > $1-x86_64.sha512sum); fi
   echo $1 > $FAKE_GH/ge/proton/latest

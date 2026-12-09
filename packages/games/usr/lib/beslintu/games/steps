@@ -99,10 +99,12 @@ games_proton(){
     log "proton: $tag doesn't match its checksum, will retry"; rm -f "$f"; return 0
   fi
   new="$PROTON_DIR/.new-$tag"; rm -rf "$new"; mkdir -p "$new"
-  if ! tar -xzf "$f" -C "$new" || [ ! -x "$new/$tag/proton" ]; then
+  # One top folder, whatever its name (GE-Proton11-17-x86_64 for 11-17).
+  local top; top=$(tar -xzf "$f" -C "$new" && find "$new" -mindepth 1 -maxdepth 1 -type d)
+  if [ -z "$top" ] || [ "$(printf '%s\n' "$top" | wc -l)" -ne 1 ] || [ ! -x "$top/proton" ]; then
     log "proton: $tag didn't unpack, will retry"; rm -rf "$new" "$f"; return 0
   fi
-  rm -rf "${PROTON_DIR:?}/$tag"; mv "$new/$tag" "$PROTON_DIR/$tag"; rmdir "$new"
+  rm -rf "${PROTON_DIR:?}/$tag"; mv "$top" "$PROTON_DIR/$tag"; rmdir "$new"
   ln -sfn "$tag" "$PROTON_DIR/current.new" && mv -T "$PROTON_DIR/current.new" "$PROTON_DIR/current"
   # Older versions go; a game still running keeps its open files.
   for d in "$PROTON_DIR"/*/; do d=${d%/}; [ "${d##*/}" = "$tag" ] || [ "${d##*/}" = current ] || rm -rf "$d"; done
