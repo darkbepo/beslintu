@@ -1,0 +1,9 @@
+# Valve's Steam repo, used only to install Steam the first time
+# (by vendor-apps). Steam's own package then adds this repo itself
+# (steam-stable.list) and apt keeps Steam current from there.
+Types: deb
+URIs: https://repo.steampowered.com/steam/
+Suites: stable
+Components: steam
+Architectures: amd64 i386
+Signed-By: /usr/lib/beslintu/games/steam-archive.gpg

@@ -1,0 +1,8 @@
+# Sourced by vendor-apps: Beslintu games (beslintu-games). Removing that
+# package removes this file, so nothing here runs any more.
+. /usr/lib/beslintu/games/steps
+games_steam
+games_heroic
+games_umu
+games_proton
+games_nvidia

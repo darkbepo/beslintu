@@ -6,6 +6,9 @@
 #  - Removes the Firefox snap once, only after Brave is installed.
 #  - Keeps Discord and Parsec current from their vendors' download URLs
 #    (Brave and AnyDesk update through apt).
+#  - Installs beslintu-games once (machines installed before it existed get
+#    it too; removed, it stays removed), then runs the steps other Beslintu
+#    packages drop into vendor-apps.d (beslintu-games: Steam, Heroic, ...).
 # Never fails: when offline or blocked it logs and tries again next time.
 set -u
 STATE=/var/lib/beslintu/vendor-apps
@@ -92,4 +95,14 @@ if wanted parsec; then
     log "parsec: no answer from the download server, will retry"
   fi
 fi
+
+# --- beslintu-games, once; then the steps of Beslintu's other packages ------
+installed beslintu-games && mark beslintu-games
+if ! done_once beslintu-games && apt-cache show beslintu-games >/dev/null 2>&1; then
+  if "${APT[@]}" install beslintu-games >"$TMP/beslintu-games.log" 2>&1; then mark beslintu-games; log "installed beslintu-games"
+  else log "could not install beslintu-games, will retry"; tail -3 "$TMP/beslintu-games.log"; fi
+fi
+for f in /usr/lib/beslintu/vendor-apps.d/*; do
+  [ -f "$f" ] && . "$f"
+done
 exit 0

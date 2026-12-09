@@ -1,0 +1,14 @@
+# Beslintu games: lets umu-launcher (Proton outside Steam) and the games it
+# starts use user namespaces, which its container (pressure-vessel) needs.
+# Same as Ubuntu's own profile for Steam (/etc/apparmor.d/steam): it allows
+# everything and only exists to give the program a name.
+
+abi <abi/5.0>,
+include <tunables/global>
+
+profile beslintu-umu-run /usr/bin/umu-run flags=(unconfined) {
+  userns,
+
+  # Site-specific additions and overrides. See local/README for details.
+  include if exists <local/beslintu-umu-run>
+}

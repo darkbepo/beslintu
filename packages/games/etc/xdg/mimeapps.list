@@ -1,0 +1,7 @@
+# Beslintu games: Windows programs open with Beslintu's Proton runner.
+[Default Applications]
+application/x-msdownload=beslintu-run-windows.desktop
+application/x-dosexec=beslintu-run-windows.desktop
+application/vnd.microsoft.portable-executable=beslintu-run-windows.desktop
+application/x-ms-ne-executable=beslintu-run-windows.desktop
+application/x-msi=beslintu-run-windows.desktop

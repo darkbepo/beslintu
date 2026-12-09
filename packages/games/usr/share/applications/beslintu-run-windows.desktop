@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Windows Game or Program
+Comment=Run a Windows game or installer with Proton
+Exec=/usr/lib/beslintu/run-windows %f
+Icon=applications-games
+Terminal=false
+NoDisplay=true
+Categories=Game;
+MimeType=application/x-msdownload;application/x-dosexec;application/vnd.microsoft.portable-executable;application/x-ms-ne-executable;application/x-msi;

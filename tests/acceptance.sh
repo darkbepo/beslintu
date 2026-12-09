@@ -76,7 +76,20 @@ fi
 
 section "Fresh install via bootstrap ($CHANNEL channel${LIVE:+, live Pages site})"
 # Old-style Brave/AnyDesk sources, as install-apps.sh left them on the dev disk.
-apt-get install -y -qq curl ca-certificates >/dev/null
+apt-get install -y -qq curl ca-certificates python3 >/dev/null
+# A fake GitHub release of Proton (the real one is 500 MB): vendor-apps,
+# run by bootstrap, installs it from here.
+FAKE_GH=/tmp/fake-gh; FAKE_PORT=18923
+fake_proton(){  # tag [bad]: publish a fake Proton release as the newest
+  local d=$FAKE_GH/ge/proton/$1; mkdir -p $d /tmp/fp/$1; printf '#!/bin/sh\n' > /tmp/fp/$1/proton; chmod 755 /tmp/fp/$1/proton
+  tar -czf $d/$1-x86_64.tar.gz -C /tmp/fp $1
+  if [ -n "${2:-}" ]; then echo "$(printf 0%.0s $(seq 128))  $1-x86_64.tar.gz" > $d/$1-x86_64.sha512sum
+  else (cd $d && sha512sum $1-x86_64.tar.gz > $1-x86_64.sha512sum); fi
+  echo $1 > $FAKE_GH/ge/proton/latest
+}
+fake_proton GE-Proton11-1
+python3 /tests/fake-releases.py $FAKE_GH $FAKE_PORT >/dev/null 2>&1 &
+export PROTON_REPO=http://127.0.0.1:$FAKE_PORT/ge/proton
 mkdir -p /etc/apt/keyrings
 curl -fsSLo /usr/share/keyrings/brave-browser-archive-keyring.gpg https://brave-browser-apt-release.s3.brave.com/brave-browser-archive-keyring.gpg
 curl -fsSLo /etc/apt/keyrings/keys.anydesk.com.asc https://keys.anydesk.com/repos/DEB-GPG-KEY
@@ -216,6 +229,67 @@ apt-get install -y -qq gnome-keyring python3-gi dbus-daemon > /tmp/keyring-apt.l
 OUT=$(timeout 300 /tests/keyring-setup 2>&1); RC=$?
 if [ $RC -eq 0 ]; then pass "keyring script: $(grep -c '^PASS' <<<"$OUT") checks (asks once, then apps never ask)"
 else fail "keyring script"; grep -E 'FAIL|Error' <<<"$OUT"; fi
+
+if apt-cache show beslintu-games >/dev/null 2>&1; then
+section "Games (beslintu-games)"
+GH=/usr/lib/beslintu/games/steps
+check "the helper installed beslintu-games (once)" bash -c 'dpkg -s beslintu-games | grep -q "Status: install ok installed" && test -e /var/lib/beslintu/vendor-apps/beslintu-games.done'
+check "beslintu-desktop recommends beslintu-games" bash -c 'dpkg-query -W -f "\${Recommends}" beslintu-desktop | grep -q beslintu-games'
+check "32-bit (i386) packages turned on" bash -c 'dpkg --print-foreign-architectures | grep -qx i386'
+check "Steam installed from Valve's repo, with its 32-bit libraries" bash -c 'dpkg -s steam-launcher && dpkg -s steam-libs-i386:i386 && apt-cache policy steam-launcher | grep -q repo.steampowered.com'
+check "Steam's own source is the only Valve source" bash -c '[ "$(grep -rlE "^[^#]*repo\.steampowered\.com" /etc/apt/sources.list.d/ | wc -l)" = 1 ]'
+OUT=$(apt-get update 2>&1); RC=$?
+if [ $RC -eq 0 ] && ! grep -E '^(E|W):' <<<"$OUT" | grep -qiE 'steam|i386'; then pass "apt update has no problems with Steam's repo or i386"
+else fail "apt update with Steam's repo and i386"; grep -E '^(E|W):' <<<"$OUT"; fi
+check "automatic updates take Steam from Valve's repo" bash -c 'apt-config dump | grep -qxF "Unattended-Upgrade::Origins-Pattern:: \"origin=Valve Software LLC\";"'
+check "GameMode installed" bash -c 'dpkg -s gamemode && test -x /usr/games/gamemoderun'
+check "Heroic installed" bash -c 'dpkg -s heroic && test -s /usr/share/applications/heroic.desktop'
+check "umu-launcher installed" bash -c 'dpkg -s umu-launcher python3-umu-launcher && command -v umu-run'
+check "Proton installed from the newest release" bash -c '[ "$(readlink /usr/lib/beslintu/proton/current)" = GE-Proton11-1 ] && test -x /usr/lib/beslintu/proton/current/proton'
+N0=$(grep -c ' install \| upgrade ' /var/log/dpkg.log)
+OUT=$($HELPER 2>&1); RC=$?
+if [ $RC -eq 0 ] && [ "$N0" -eq "$(grep -c ' install \| upgrade ' /var/log/dpkg.log)" ] \
+   && grep -q 'heroic .*up to date' <<<"$OUT" && grep -q 'umu-launcher .*up to date' <<<"$OUT" && grep -q 'proton GE-Proton11-1 is up to date' <<<"$OUT"; then
+  pass "games: nothing to do when current"; else fail "games: nothing to do when current"; echo "$OUT"; fi
+fake_proton GE-Proton11-2
+OUT=$($HELPER 2>&1)
+check "a newer Proton replaces the old one" bash -c '[ "$(readlink /usr/lib/beslintu/proton/current)" = GE-Proton11-2 ] && test -x /usr/lib/beslintu/proton/current/proton && ! test -e /usr/lib/beslintu/proton/GE-Proton11-1 && ! ls /var/cache/beslintu/proton/*.tar.gz'
+fake_proton GE-Proton11-3 bad
+OUT=$($HELPER 2>&1)
+if grep -q "doesn't match its checksum" <<<"$OUT" && [ "$(readlink /usr/lib/beslintu/proton/current)" = GE-Proton11-2 ]; then pass "a Proton download with the wrong checksum is refused"
+else fail "a Proton download with the wrong checksum is refused"; grep proton <<<"$OUT"; fi
+fake_proton GE-Proton11-2
+OUT=$(HEROIC_REPO=http://127.0.0.1:9/x UMU_REPO=http://127.0.0.1:9/x PROTON_REPO=http://127.0.0.1:9/x $HELPER 2>&1); RC=$?
+if [ $RC -eq 0 ] && [ "$(grep -c 'no answer from GitHub' <<<"$OUT")" -ge 3 ]; then pass "games: exits 0 when GitHub can't be reached"
+else fail "games: exits 0 when GitHub can't be reached"; echo "$OUT"; fi
+apt-get install -y -qq libglib2.0-bin desktop-file-utils >/dev/null 2>&1
+check "Windows programs (.exe, .msi) open with Beslintu's runner" bash -c 'export HOME=$(mktemp -d) XDG_CONFIG_DIRS=/etc/xdg XDG_CURRENT_DESKTOP=ubuntu:GNOME; for t in application/x-msdownload application/x-dosexec application/vnd.microsoft.portable-executable application/x-msi; do gio mime $t | head -1 | grep -q "beslintu-run-windows.desktop" || exit 1; done'
+apt-get install -y -qq apparmor >/dev/null 2>&1
+check "umu-run has an AppArmor profile allowing user namespaces (like Ubuntu's Steam one)" bash -c 'grep -q "^profile beslintu-umu-run /usr/bin/umu-run flags=(unconfined)" /etc/apparmor.d/beslintu-umu-run && apparmor_parser -Q -K /etc/apparmor.d/beslintu-umu-run'
+check "runner's app entry is valid and hidden from the app grid" bash -c 'desktop-file-validate /usr/share/applications/beslintu-run-windows.desktop && grep -qx NoDisplay=true /usr/share/applications/beslintu-run-windows.desktop'
+OUT=$(python3 /tests/run-windows.py 2>&1); RC=$?
+if [ $RC -eq 0 ]; then pass "runner: $(grep -c '^PASS' <<<"$OUT") tests (what it runs, app-menu entries, notifications)"
+else fail "runner"; grep -A3 '^FAIL' <<<"$OUT"; tail -3 <<<"$OUT"; fi
+# NVIDIA: a stand-in for the amd64 driver libraries, at the archive's version.
+NV=$(apt-cache policy libnvidia-gl-620 | awk '/Candidate:/{print $2}')
+check "no NVIDIA libraries wanted without the NVIDIA driver" bash -c '. '$GH'; installed(){ [ "$(dpkg-query -W -f "\${db:Status-Status}" "$1" 2>/dev/null)" = installed ]; }; [ -z "$(games_nvidia_missing)" ]'
+mkdir -p /tmp/nv/DEBIAN; printf 'Package: libnvidia-gl-620\nVersion: %s\nArchitecture: amd64\nMulti-Arch: same\nMaintainer: test <t@t>\nDescription: stand-in\n' "$NV" > /tmp/nv/DEBIAN/control
+dpkg-deb -b /tmp/nv /tmp/nv.deb >/dev/null && dpkg -i /tmp/nv.deb >/dev/null 2>&1
+OUT=$(bash -c 'log(){ echo "$*"; }; installed(){ [ "$(dpkg-query -W -f "\${db:Status-Status}" "$1" 2>/dev/null)" = installed ]; }; TMP=$(mktemp -d); APT=(apt-get -s -y -q); . '$GH'; echo "missing: $(games_nvidia_missing)"; games_nvidia; cat $TMP/nvidia.log' 2>&1)
+if grep -qx 'missing: libnvidia-gl-620:i386' <<<"$OUT" && grep -q "^Inst libnvidia-gl-620:i386 ($NV" <<<"$OUT"; then pass "with the NVIDIA 620 driver: its 32-bit libraries are installed, same version"
+else fail "NVIDIA 32-bit libraries"; tail -8 <<<"$OUT"; fi
+dpkg -r libnvidia-gl-620 >/dev/null 2>&1
+apt-get remove -y heroic >/dev/null 2>&1
+$HELPER >/dev/null 2>&1
+check "games: a launcher the user removed stays removed" bash -c '! dpkg -s heroic 2>/dev/null | grep -q "Status: install ok installed"'
+apt-get remove -y beslintu-games >/dev/null 2>&1
+$HELPER >/dev/null 2>&1
+check "removing beslintu-games keeps Steam, umu-launcher and Proton; it isn't put back" bash -c '! dpkg -s beslintu-games 2>/dev/null | grep -q "Status: install ok installed" && dpkg -s steam-launcher umu-launcher >/dev/null && test -x /usr/lib/beslintu/proton/current/proton && ! test -e /usr/lib/beslintu/run-windows'
+check "beslintu-desktop stays installed without beslintu-games" bash -c 'dpkg -s beslintu-desktop | grep -q "Status: install ok installed"'
+check "apt still works without beslintu-games" apt-get update -qq
+apt-get purge -y beslintu-games >/dev/null 2>&1
+check "purged: Beslintu's Proton copy and the runner's settings gone" bash -c '! ls /usr/lib/beslintu/proton /var/cache/beslintu/proton /etc/xdg/mimeapps.list /etc/apt/apt.conf.d/52beslintu-games-unattended /etc/apparmor.d/beslintu-umu-run 2>/dev/null'
+fi
 
 apt-get remove -y beslintu-apps >/dev/null 2>&1
 check "removing beslintu-apps keeps the apps" bash -c 'for a in brave-browser anydesk discord parsec; do dpkg -s $a | grep -q "Status: install ok installed" || exit 1; done; test -x /usr/bin/brave-browser -a -x /usr/bin/anydesk -a -x /usr/bin/discord -a -x /usr/bin/parsecd'

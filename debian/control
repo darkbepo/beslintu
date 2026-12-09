@@ -36,9 +36,24 @@ Description: Beslintu apps: Brave, AnyDesk, Discord and Parsec
 Package: beslintu-desktop
 Architecture: all
 Depends: ${misc:Depends}, beslintu-base (= ${binary:Version}), beslintu-apps (= ${binary:Version}), beslintu-look (= ${binary:Version})
+Recommends: beslintu-games (= ${binary:Version})
 Description: Beslintu desktop (metapackage)
  Installs everything a normal Beslintu machine has. USB-disk installs add
  beslintu-portable on top.
+
+Package: beslintu-games
+Architecture: all
+Depends: ${misc:Depends}, beslintu-apps (= ${binary:Version}), python3, gamemode
+Recommends: libnotify-bin
+Description: Beslintu games: Steam, Heroic and Windows games by double-click
+ Installs Steam from Valve's repo (turning on 32-bit packages), the Heroic
+ Games Launcher for Epic, GOG and Amazon games, and umu-launcher, and keeps
+ Heroic and umu-launcher up to date. Windows games and installers (.exe,
+ .msi) open with Proton by double-click, in one Windows folder per user,
+ and the games they install appear in the app menu. On a PC with the NVIDIA
+ driver, its 32-bit graphics libraries are added too.
+ .
+ Removing this package leaves the installed launchers and games working.
 
 Package: beslintu-look
 Architecture: all

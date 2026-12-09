@@ -1,0 +1,217 @@
+#!/usr/bin/env python3
+"""Tests for run-windows (beslintu-games) with a fake umu-run, gamemoderun
+and notify-send: what it runs, where, the app-menu entries it makes and
+removes, and its notifications. No real Windows program runs.
+
+  tests/run-windows.py [RUNNER]   (default /usr/lib/beslintu/run-windows)
+"""
+import json
+import os
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+
+RUNNER = sys.argv[1] if len(sys.argv) > 1 else "/usr/lib/beslintu/run-windows"
+FAILS = 0
+
+
+def check(name, ok, detail=""):
+    global FAILS
+    print(("PASS " if ok else "FAIL ") + name)
+    if not ok:
+        FAILS += 1
+        if detail:
+            print("    " + str(detail).replace("\n", "\n    "))
+
+
+# --- Shell links as Windows (and Wine) write them ----------------------------
+def lnk(target, unicode_info=False, relative=None):
+    """A minimal .lnk: header, LinkInfo with a local base path, optional
+    RELATIVE_PATH string. Layout from [MS-SHLLINK]."""
+    flags = 0x80  # IsUnicode
+    body = b""
+    if target is not None:
+        flags |= 0x02  # HasLinkInfo
+        vol = struct.pack("<IIII", 0x11, 3, 0, 0x10) + b"\0"
+        base = target.encode("cp1252") + b"\0"
+        hsize = 0x24 if unicode_info else 0x1C
+        off_vol = hsize
+        off_base = off_vol + len(vol)
+        off_suffix = off_base + len(base)
+        tail = vol + base + b"\0"
+        extra = b""
+        if unicode_info:
+            off_ubase = hsize + len(tail)
+            ubase = target.encode("utf-16-le") + b"\0\0"
+            off_usuffix = off_ubase + len(ubase)
+            tail += ubase + b"\0\0"
+            extra = struct.pack("<II", off_ubase, off_usuffix)
+        size = hsize + len(tail)
+        body += struct.pack("<7I", size, hsize, 1, off_vol, off_base, 0, off_suffix) + extra + tail
+    if relative is not None:
+        flags |= 0x08  # HasRelativePath
+        body += struct.pack("<H", len(relative)) + relative.encode("utf-16-le")
+    header = struct.pack("<I16sII", 0x4C, bytes(16), flags, 0) + bytes(0x4C - 28)
+    return header + body
+
+
+root = tempfile.mkdtemp(prefix="run-windows-test.")
+home = os.path.join(root, "home")
+bin_ = os.path.join(root, "bin")
+prefix = os.path.join(home, "Games", "Windows")
+menu = os.path.join(home, ".local", "share", "applications", "beslintu-windows")
+calls = os.path.join(root, "calls.jsonl")
+notes = os.path.join(root, "notes")
+os.makedirs(bin_)
+os.makedirs(os.path.join(home, "Downloads"))
+
+# notify-send: record title and body.
+with open(os.path.join(bin_, "notify-send"), "w") as f:
+    f.write(f"#!/bin/sh\nfor a; do case $a in --*) ;; *) printf '%s|' \"$a\" >> {notes};; esac; done; echo >> {notes}\n")
+# gamemoderun: record that it wrapped the command, then run it.
+with open(os.path.join(bin_, "gamemoderun"), "w") as f:
+    f.write(f"#!/bin/sh\necho gamemode >> {root}/gamemode\nexec \"$@\"\n")
+# umu-run: record args, env and cwd; then act out the scenario in $FAKE.
+with open(os.path.join(bin_, "umu-run"), "w") as f:
+    f.write(f"""#!/usr/bin/python3
+import json, os, sys
+open({calls!r}, "a").write(json.dumps({{"args": sys.argv[1:], "cwd": os.getcwd(),
+    "prefix": os.environ.get("WINEPREFIX"), "gameid": os.environ.get("GAMEID"),
+    "protonpath": os.environ.get("PROTONPATH")}}) + "\\n")
+p = os.environ["WINEPREFIX"]
+open(os.path.join(p, "system.reg"), "a").close()
+act = os.environ.get("FAKE", "ok")
+if act == "fail":
+    print("err:module:import_dll Library d3dx9_43.dll not found", file=sys.stderr); sys.exit(3)
+if act == "install":
+    pd = os.path.join(p, "drive_c", "ProgramData", "Microsoft", "Windows", "Start Menu", "Programs", "Foo Game")
+    us = os.path.join(p, "drive_c", "users", "steamuser", "AppData", "Roaming", "Microsoft", "Windows", "Start Menu", "Programs")
+    game = os.path.join(p, "drive_c", "Games", "Foo")
+    for d in (pd, us, game, os.path.join(p, "drive_c", "Ærø Spil")):
+        os.makedirs(d, exist_ok=True)
+    for exe in ("Foo.exe", "unins000.exe", "Tool.exe"):
+        open(os.path.join(game, exe), "w").close()
+    open(os.path.join(p, "drive_c", "Ærø Spil", "Spil.exe"), "w").close()
+    exec(open(os.environ['LNK_MODULE']).read())
+""")
+for n in ("notify-send", "gamemoderun", "umu-run"):
+    os.chmod(os.path.join(bin_, n), 0o755)
+
+# The fake installer writes its shortcuts with this module's lnk().
+lnk_module = os.path.join(root, "lnkwriter.py")
+with open(lnk_module, "w") as f:
+    f.write("import os, struct\n")
+    src = open(__file__).read()
+    f.write(src[src.index("def lnk("):src.index("root = tempfile")])
+    f.write("""
+p = os.environ["WINEPREFIX"]
+pd = os.path.join(p, "drive_c", "ProgramData", "Microsoft", "Windows", "Start Menu", "Programs", "Foo Game")
+us = os.path.join(p, "drive_c", "users", "steamuser", "AppData", "Roaming", "Microsoft", "Windows", "Start Menu", "Programs")
+open(os.path.join(pd, "Foo Game.lnk"), "wb").write(lnk(r"c:\\games\\foo\\FOO.EXE"))
+open(os.path.join(pd, "Uninstall Foo Game.lnk"), "wb").write(lnk(r"C:\\Games\\Foo\\unins000.exe"))
+open(os.path.join(pd, "Remove Foo Saves.lnk"), "wb").write(lnk(r"C:\\Games\\Foo\\Foo.exe"))
+open(os.path.join(pd, "Foo Manual.lnk"), "wb").write(lnk(r"C:\\Games\\Foo\\manual.pdf"))
+open(os.path.join(pd, "Foo Tool.lnk"), "wb").write(lnk(None, relative=r"..\\..\\..\\..\\..\\..\\Games\\Foo\\Tool.exe"))
+open(os.path.join(us, "Ærø Spil.lnk"), "wb").write(lnk("C:\\\\Ærø Spil\\\\Spil.exe", unicode_info=True))
+open(os.path.join(us, "Gone.lnk"), "wb").write(lnk(r"C:\\Games\\Gone\\Gone.exe"))
+""")
+
+# Proton as vendor-apps leaves it: current -> GE-Proton<version>/proton
+proton = os.path.join(root, "proton")
+os.makedirs(os.path.join(proton, "GE-Proton11-17"))
+open(os.path.join(proton, "GE-Proton11-17", "proton"), "w").close()
+os.symlink("GE-Proton11-17", os.path.join(proton, "current"))
+base_env = {"HOME": home, "PATH": f"{bin_}:/usr/bin:/bin", "LNK_MODULE": lnk_module, "LANG": "C.UTF-8",
+            "BESLINTU_PROTON": os.path.join(proton, "current")}
+base_env.pop("XDG_DATA_HOME", None)
+
+
+def run(arg, fake="ok", path=None, **extra):
+    env = dict(base_env, FAKE=fake, **extra)
+    if path:
+        env["PATH"] = path
+    for f in (calls, notes, os.path.join(root, "gamemode")):
+        if os.path.exists(f):
+            os.remove(f)
+    r = subprocess.run([RUNNER, arg], env=env, capture_output=True, text=True, timeout=60)
+    c = [json.loads(line) for line in open(calls)] if os.path.exists(calls) else []
+    n = open(notes).read().strip().splitlines() if os.path.exists(notes) else []
+    return r.returncode, c, n
+
+
+setup = os.path.join(home, "Downloads", "setup_foo.exe")
+open(setup, "w").close()
+msi = os.path.join(home, "Downloads", "Bar Installer.MSI")
+open(msi, "w").close()
+
+# Without umu-launcher (helper not run yet, or offline).
+nobin = os.path.join(root, "nobin")
+os.makedirs(nobin)
+os.symlink(os.path.join(bin_, "notify-send"), os.path.join(nobin, "notify-send"))
+rc, c, n = run(setup, path=nobin)
+check("no umu-launcher yet: says Windows games aren't ready, runs nothing", rc != 0 and not c and any("aren't ready" in x for x in n), (rc, c, n))
+
+rc, c, n = run(setup, BESLINTU_PROTON=os.path.join(root, "no-proton"))
+check("no Proton yet: says Windows games aren't ready, runs nothing", rc != 0 and not c and any("aren't ready" in x for x in n), (rc, c, n))
+
+# First run of an installer.
+rc, c, n = run(setup, fake="install")
+check("runs the file with umu-run, nothing else", rc == 0 and len(c) == 1 and c[0]["args"] == [setup], c)
+check("one Windows folder per user: ~/Games/Windows", c and c[0]["prefix"] == prefix, c)
+check("umu gets a game id (umu-default)", c and c[0]["gameid"] == "umu-default", c)
+check("umu uses Beslintu's Proton (the version current points at)", c and c[0]["protonpath"] == os.path.join(proton, "GE-Proton11-17"), c)
+check("starts in the file's folder", c and c[0]["cwd"] == os.path.dirname(setup), c)
+check("through GameMode", os.path.exists(os.path.join(root, "gamemode")))
+check("first time: one 'getting ready' notification, no failure one",
+      len(n) == 1 and "Getting Windows games ready" in n[0], n)
+check("log kept in the Windows folder", os.path.exists(os.path.join(prefix, "beslintu-run.log")))
+
+entries = sorted(os.listdir(menu)) if os.path.isdir(menu) else []
+check("app-menu entries for the installed programs only (no uninstaller, no manual)",
+      entries == ["foo-game.desktop", "foo-tool.desktop", "r-spil.desktop"], entries)
+foo = open(os.path.join(menu, "foo-game.desktop")).read() if "foo-game.desktop" in entries else ""
+real_foo = os.path.join(prefix, "drive_c", "Games", "Foo", "Foo.exe")
+check("entry: shortcut's name, runs the real file (case-insensitive path)",
+      "Name=Foo Game\n" in foo and f'Exec=/usr/lib/beslintu/run-windows "{real_foo}"\n' in foo, foo)
+check("entry: is a game, starts in the game's folder",
+      "Categories=Game;\n" in foo and f"Path={os.path.dirname(real_foo)}\n" in foo, foo)
+spil = [e for e in entries if "spil" in e]
+spil_text = open(os.path.join(menu, spil[0])).read() if spil else ""
+check("entry from a Unicode shortcut in the user's own Start menu", "Name=Ærø Spil\n" in spil_text and "Spil.exe" in spil_text, spil_text)
+check("entry from a shortcut with only a relative path", "foo-tool.desktop" in entries)
+check("no entry for a shortcut whose program isn't there", not any("gone" in e for e in entries), entries)
+if shutil.which("desktop-file-validate"):
+    out = subprocess.run(["desktop-file-validate"] + [os.path.join(menu, e) for e in entries], capture_output=True, text=True)
+    check("entries are valid desktop files", out.returncode == 0 and not out.stdout.strip(), out.stdout + out.stderr)
+
+# Second run: no first-time notice; an entry the game left stays.
+rc, c, n = run(real_foo)
+check("second run: no notification at all", rc == 0 and n == [], n)
+check("app-menu entries unchanged", sorted(os.listdir(menu)) == entries)
+
+# The program goes away (uninstalled): its entry goes at the next sync.
+os.remove(real_foo)
+r = subprocess.run([RUNNER, "--sync"], env=dict(base_env), capture_output=True, text=True)
+check("--sync removes the entry of an uninstalled program, keeps the rest",
+      r.returncode == 0 and "foo-game.desktop" not in os.listdir(menu) and "foo-tool.desktop" in os.listdir(menu), os.listdir(menu))
+
+# .msi installers go through msiexec.
+rc, c, n = run(msi)
+check(".msi runs as msiexec /i FILE", c and c[0]["args"] == ["msiexec", "/i", msi], c)
+
+# A program that fails at once.
+rc, c, n = run(setup, fake="fail")
+check("fails at once: one plain notification naming the file and the log",
+      rc != 0 and len(n) == 1 and "couldn't start on Beslintu" in n[0] and "setup_foo.exe" in n[0] and "~/Games/Windows/beslintu-run.log" in n[0], n)
+log = open(os.path.join(prefix, "beslintu-run.log")).read()
+check("the failure's details are in the log", "d3dx9_43.dll not found" in log and "== exit 3" in log, log[-300:])
+
+# A file that's gone.
+rc, c, n = run(os.path.join(home, "Downloads", "missing.exe"))
+check("a missing file: notification, nothing run", rc != 0 and not c and n and "isn't there" in n[0], n)
+
+shutil.rmtree(root)
+print("ALL PASSED" if FAILS == 0 else f"{FAILS} FAILED")
+sys.exit(1 if FAILS else 0)

@@ -1,0 +1,239 @@
+#!/usr/bin/python3
+"""run-windows: open a Windows game or installer (.exe, .msi) with Proton.
+
+The default app for Windows programs (beslintu-run-windows.desktop). Runs the
+file with umu-launcher and GameMode in one Windows folder ("prefix") per
+user, ~/Games/Windows, without asking anything. Afterwards the Start-menu
+shortcuts installers left in that folder become entries in the app menu, and
+entries whose program is gone are removed. When a program can't start, one
+plain notification says so; details go to a log in the prefix.
+
+  run-windows FILE     run FILE (an .exe or .msi)
+  run-windows --sync   only update the app-menu entries
+"""
+import os
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import time
+
+HOME = os.path.expanduser("~")
+PREFIX = os.environ.get("BESLINTU_WINDOWS_PREFIX", os.path.join(HOME, "Games", "Windows"))
+LOG = os.path.join(PREFIX, "beslintu-run.log")
+DATA = os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local", "share")
+MENU = os.path.join(DATA, "applications", "beslintu-windows")
+SELF = "/usr/lib/beslintu/run-windows"
+PROTON = os.environ.get("BESLINTU_PROTON", "/usr/lib/beslintu/proton/current")
+QUICK_FAIL_S = 10  # a non-zero exit this soon means the program didn't start
+
+
+def notify(title, body=""):
+    try:
+        subprocess.run(["notify-send", "--app-name=Beslintu", "--icon=applications-games", title, body],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+# --- Start-menu shortcuts (.lnk) ---------------------------------------------
+def ansiz(d, i):
+    end = d.find(b"\0", i)
+    return d[i:end].decode("cp1252", "replace") if end != -1 else ""
+
+
+def utf16z(d, i):
+    end = i
+    while end + 1 < len(d) and d[end:end + 2] != b"\0\0":
+        end += 2
+    return d[i:end].decode("utf-16-le", "replace")
+
+
+def lnk_target(path):
+    """The Windows path a shell link points at, or None ([MS-SHLLINK])."""
+    try:
+        d = open(path, "rb").read()
+    except OSError:
+        return None
+    if len(d) < 0x4C or struct.unpack_from("<I", d, 0)[0] != 0x4C:
+        return None
+    flags = struct.unpack_from("<I", d, 0x14)[0]
+    unicode = flags & 0x80
+    pos = 0x4C
+    if flags & 0x01:  # HasLinkTargetIDList
+        pos += 2 + struct.unpack_from("<H", d, pos)[0]
+    if flags & 0x02:  # HasLinkInfo
+        size, hsize, liflags, _, base_off, _, suffix_off = struct.unpack_from("<7I", d, pos)
+        if liflags & 0x01:  # VolumeIDAndLocalBasePath
+            if hsize >= 0x24:
+                ubase, usuffix = struct.unpack_from("<2I", d, pos + 0x1C)
+                return utf16z(d, pos + ubase) + utf16z(d, pos + usuffix)
+            return ansiz(d, pos + base_off) + ansiz(d, pos + suffix_off)
+        pos += size
+    # StringData: NAME, RELATIVE_PATH (only the second is used here)
+    strings = []
+    for bit in (0x04, 0x08):
+        if flags & bit:
+            n = struct.unpack_from("<H", d, pos)[0]
+            pos += 2
+            if unicode:
+                strings.append(d[pos:pos + 2 * n].decode("utf-16-le", "replace")); pos += 2 * n
+            else:
+                strings.append(d[pos:pos + n].decode("cp1252", "replace")); pos += n
+        else:
+            strings.append(None)
+    rel = strings[1]
+    if rel:
+        return ("rel", rel)
+    return None
+
+
+def unix_path(win, lnk=None):
+    """A Windows path (C:\\...) inside the prefix as a real file, matching
+    names case-insensitively, as Windows does. None if it doesn't exist."""
+    if isinstance(win, tuple):  # relative to the shortcut's folder
+        parts = [p for p in re.split(r"[\\/]", win[1]) if p]
+        cur = os.path.dirname(lnk)
+    else:
+        m = re.match(r"^([A-Za-z]):[\\/](.*)$", win or "")
+        if not m:
+            return None
+        cur = os.path.join(PREFIX, "dosdevices", m.group(1).lower() + ":")
+        if not os.path.isdir(cur):
+            cur = os.path.join(PREFIX, "drive_c") if m.group(1).lower() == "c" else None
+        if cur is None:
+            return None
+        parts = [p for p in re.split(r"[\\/]", m.group(2)) if p]
+    for part in parts:
+        if part == "..":
+            cur = os.path.dirname(cur); continue
+        if part == ".":
+            continue
+        try:
+            names = os.listdir(cur)
+        except OSError:
+            return None
+        hit = next((n for n in names if n == part), None) or next((n for n in names if n.lower() == part.lower()), None)
+        if hit is None:
+            return None
+        cur = os.path.join(cur, hit)
+    return os.path.realpath(cur) if os.path.isfile(cur) else None
+
+
+def start_menus():
+    users = os.path.join(PREFIX, "drive_c", "users")
+    dirs = [os.path.join(PREFIX, "drive_c", "ProgramData", "Microsoft", "Windows", "Start Menu", "Programs")]
+    try:
+        for u in sorted(os.listdir(users)):
+            dirs.append(os.path.join(users, u, "AppData", "Roaming", "Microsoft", "Windows", "Start Menu", "Programs"))
+    except OSError:
+        pass
+    return dirs
+
+
+def desktop_quote(s):
+    s = s.replace("\\", "\\\\").replace('"', '\\"').replace("`", "\\`").replace("$", "\\$")
+    return '"' + s.replace("%", "%%") + '"'
+
+
+def entry_name(lnk_path):
+    base = os.path.splitext(os.path.basename(lnk_path))[0]
+    return re.sub(r"[^A-Za-z0-9._-]+", "-", base).strip("-").lower() or "program"
+
+
+SKIP = re.compile(r"(uninstall|unins\d*|remove|readme|manual|help|website|support)", re.I)
+
+
+def sync_menu():
+    """App-menu entries for the prefix's Start-menu programs; stale ones go."""
+    wanted = {}
+    for d in start_menus():
+        for root, _, files in os.walk(d):
+            for f in sorted(files):
+                if not f.lower().endswith(".lnk") or SKIP.search(f):
+                    continue
+                lnk = os.path.join(root, f)
+                exe = unix_path(lnk_target(lnk), lnk)
+                if not exe or not exe.lower().endswith(".exe") or SKIP.search(os.path.basename(exe)):
+                    continue
+                key = entry_name(lnk)
+                if key in wanted and wanted[key][1] != exe:
+                    key = f"{key}-{len(wanted)}"
+                wanted.setdefault(key, (os.path.splitext(f)[0], exe))
+    os.makedirs(MENU, exist_ok=True)
+    for f in os.listdir(MENU):
+        if f.endswith(".desktop") and f[:-8] not in wanted:
+            os.remove(os.path.join(MENU, f))
+    for key, (name, exe) in wanted.items():
+        text = ("[Desktop Entry]\nType=Application\n"
+                f"Name={name}\n"
+                "Comment=Windows game or program\n"
+                f"Exec={SELF} {desktop_quote(exe)}\n"
+                f"Path={os.path.dirname(exe)}\n"
+                "Icon=applications-games\nCategories=Game;\nTerminal=false\n"
+                "X-Beslintu-Windows=true\n")
+        p = os.path.join(MENU, key + ".desktop")
+        try:
+            if open(p).read() == text:
+                continue
+        except OSError:
+            pass
+        with open(p + ".tmp", "w") as fh:
+            fh.write(text)
+        os.replace(p + ".tmp", p)
+
+
+# --- Running -----------------------------------------------------------------
+def run(path):
+    path = os.path.realpath(path)
+    if not os.path.isfile(path):
+        notify("This file isn't there any more", os.path.basename(path))
+        return 1
+    umu = shutil.which("umu-run")
+    if not umu or not os.path.isfile(os.path.join(PROTON, "proton")):
+        notify("Windows games aren't ready yet",
+               "Beslintu installs Windows support by itself once the PC is online. Try again in a few minutes.")
+        return 1
+    os.makedirs(PREFIX, exist_ok=True)
+    if not os.path.exists(os.path.join(PREFIX, "system.reg")):
+        notify("Getting Windows games ready", "The first time takes a few minutes. The game opens by itself after that.")
+    env = dict(os.environ, WINEPREFIX=PREFIX, GAMEID=os.environ.get("GAMEID", "umu-default"), STORE="none",
+               PROTONPATH=os.path.realpath(PROTON))
+    cmd = [umu, "msiexec", "/i", path] if path.lower().endswith(".msi") else [umu, path]
+    gm = shutil.which("gamemoderun") or shutil.which("gamemoderun", path="/usr/games")
+    if gm:
+        cmd = [gm] + cmd
+    t0 = time.monotonic()
+    with open(LOG, "a") as log:
+        log.write(f"\n== {time.strftime('%Y-%m-%d %H:%M:%S')} {path}\n")
+        log.flush()
+        try:
+            rc = subprocess.run(cmd, cwd=os.path.dirname(path), env=env, stdin=subprocess.DEVNULL,
+                                stdout=log, stderr=log).returncode
+        except OSError as e:
+            log.write(f"could not start: {e}\n")
+            rc = 127
+        log.write(f"== exit {rc} after {time.monotonic() - t0:.0f} s\n")
+    try:
+        sync_menu()
+    except OSError:
+        pass
+    if rc != 0 and time.monotonic() - t0 < QUICK_FAIL_S:
+        notify("This game couldn't start on Beslintu",
+               f"{os.path.basename(path)} doesn't run here. Details: {LOG.replace(HOME, '~', 1)}")
+    return rc
+
+
+def main(argv):
+    if len(argv) == 2 and argv[1] == "--sync":
+        sync_menu()
+        return 0
+    if len(argv) != 2:
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    return run(argv[1])
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

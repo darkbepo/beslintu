@@ -1,0 +1,16 @@
+#!/bin/sh
+set -e
+# Removing keeps Steam, Heroic, umu-launcher, Proton and the user's games.
+# Purging also unloads the umu-run AppArmor profile and removes the Proton
+# copy vendor-apps put in place. The i386 architecture stays on either way:
+# 32-bit packages may rely on it.
+if [ "$1" = purge ]; then
+  if [ -d /sys/kernel/security/apparmor/policy ] && command -v apparmor_parser >/dev/null && \
+     ! systemd-detect-virt --container --quiet 2>/dev/null; then
+    echo "profile beslintu-umu-run {}" | apparmor_parser -R >/dev/null 2>&1 || true
+  fi
+  rm -rf /usr/lib/beslintu/proton /var/cache/beslintu/proton
+  rmdir /var/cache/beslintu 2>/dev/null || true
+fi
+#DEBHELPER#
+exit 0

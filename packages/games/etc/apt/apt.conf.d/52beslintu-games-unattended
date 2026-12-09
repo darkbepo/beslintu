@@ -1,0 +1,2 @@
+// Beslintu games: automatic updates also take Steam from Valve's repo.
+Unattended-Upgrade::Origins-Pattern:: "origin=Valve Software LLC";

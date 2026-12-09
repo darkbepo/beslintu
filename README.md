@@ -20,7 +20,12 @@ updates. See `docs/DESIGN.md` and `docs/MILESTONES.md`; taking over the work:
   space, CPU and GPU temperature on the desktop), as defaults users can change;
   also the login screen, boot splash and a floating On-Screen Keyboard (Show Apps
   or the panel button); full-range colour on TVs that can show it (asked once per TV).
-- `beslintu-desktop`: base + apps + look. What a normal machine installs.
+- `beslintu-games`: Steam (Valve's repo), Heroic for Epic, GOG and Amazon games,
+  and Windows games and installers that open with Proton by double-click (their
+  games then appear in the app menu); GameMode, and the 32-bit NVIDIA libraries
+  where the NVIDIA driver is installed. Removable; the games and launchers stay.
+- `beslintu-desktop`: base + apps + look, and recommends games. What a normal
+  machine installs.
 - `beslintu-portable`: only for a system running from a USB disk (the dev
   disk): generic initramfs, a hidden boot menu (Esc) with safe-graphics and Ventoy entries,
   removable-media EFI path, hibernation and USB autosuspend off, TRIM;

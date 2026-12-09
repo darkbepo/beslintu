@@ -1,0 +1,10 @@
+#!/bin/sh
+set -e
+# Load the umu-run AppArmor profile now (it also loads at every boot).
+if [ "$1" = configure ] && command -v apparmor_parser >/dev/null && \
+   [ -d /sys/kernel/security/apparmor ] && \
+   ! systemd-detect-virt --container --quiet 2>/dev/null; then
+  apparmor_parser -r -W /etc/apparmor.d/beslintu-umu-run >/dev/null 2>&1 || true
+fi
+#DEBHELPER#
+exit 0

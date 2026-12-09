@@ -196,3 +196,29 @@ The site (0015) becomes a single download page and hosts the ISO itself:
 `scripts/site-deploy` sends it to the Mac mini's Caddy next to the page.
 GitHub Pages can't take a 6.5 GB file, and the apt repo still never depends
 on the site.
+
+## 0030: Games come in a removable beslintu-games package, run by vendor-apps
+Spec 010 wants Steam, Epic/GOG and double-clicked Windows games without
+setup on every family machine (G5). A separate package keeps it removable;
+vendor-apps installs it once and runs its steps, so existing machines get it
+and removed apps stay removed, as for Discord and Parsec. Steam comes from
+Valve's repo (newer than Ubuntu's, updated by apt); Beslintu's copy of the
+source is used only for the first install, because Steam's package adds the
+repo itself. i386 is turned on by the helper, not in a maintainer script
+(dpkg holds its lock there), and stays on after removal.
+
+## 0031: Beslintu keeps one GE-Proton per machine for double-clicked games
+umu-launcher fetches Proton per user through GitHub's API, which some
+networks refuse (seen here) and which would download it again for every
+user. vendor-apps instead installs GE-Proton (Valve's Proton plus game fixes
+and codecs) once, checked against its release checksum, and run-windows
+points umu at it. GameMode wraps double-clicked games only: Steam has no
+global launch option and Heroic's setting lives in its own config.
+
+
+## 0032: umu-run gets an AppArmor profile like Ubuntu's Steam one
+Ubuntu only lets programs with an AppArmor profile use unprivileged user
+namespaces, which Proton's container (pressure-vessel) needs; Ubuntu ships
+such a profile for Steam but not for umu-launcher. beslintu-games ships the
+same kind of allow-everything profile for `/usr/bin/umu-run`, so
+double-clicked games start; nothing else gets the exception.

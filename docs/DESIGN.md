@@ -42,6 +42,24 @@ receives them as ordinary system updates.
   still locked after login, it asks for the password once and then takes the
   keyring's own password away (no login keyring yet: makes one without a
   password). Where a password login unlocked the keyring it does nothing.
+- `beslintu-games` (recommended by beslintu-desktop, removable): games
+  without setup (spec 010). The `vendor-apps` helper installs it once (so
+  machines from before it get it too) and then runs the steps it drops into
+  `vendor-apps.d`: turn on i386; install Steam from Valve's repo the first
+  time through Beslintu's copy of the repo and key (Steam's own package then
+  adds the repo and apt keeps it current; unattended-upgrades allows Valve's
+  origin); install Heroic and umu-launcher from their GitHub release `.deb`s
+  and keep them current; keep one GE-Proton per machine in
+  `/usr/lib/beslintu/proton/current` (checked against its release checksum);
+  add `libnvidia-gl-<N>:i386` where the NVIDIA driver's amd64 half is
+  installed. Newest releases come from GitHub's releases-page redirect, not
+  its API. `run-windows`, the default app for `.exe` and `.msi`, runs a file
+  with umu-launcher, that Proton and GameMode in `~/Games/Windows`, turns the
+  prefix's Start-menu shortcuts into app-menu entries
+  (`~/.local/share/applications/beslintu-windows/`) and shows one plain
+  notification when a program fails at once. An AppArmor profile for umu-run
+  (like Ubuntu's for Steam) lets Proton's container use user namespaces.
+  Removing the package leaves the launchers, Proton and games; i386 stays on.
 - `beslintu-look` (in beslintu-desktop): Dash to Panel installed system-wide
   (without its own compiled schema, so the system defaults reach it), the
   eclipse wallpaper and lock screen, and a gschema override that makes the
@@ -119,8 +137,10 @@ receives them as ordinary system updates.
   the owner's own, hide the text the splash doesn't cover (`loglevel=3`,
   udev and systemd status only on errors, no cursor). GRUB's menu is rebuilt
   only when the name or these options change.
-- `beslintu-desktop`: metapackage for a normal machine (base + apps).
-- NVIDIA is not packaged; set up per machine with `ubuntu-drivers`.
+- `beslintu-desktop`: metapackage for a normal machine (base + apps + look;
+  recommends games).
+- NVIDIA is not packaged; set up per machine with `ubuntu-drivers`
+  (beslintu-games only adds the 32-bit half of a driver that is there).
 - Internal disk is the default. Only the dev disk (external NVMe) installs
   `beslintu-portable`; every other machine keeps Ubuntu's internal-disk
   behaviour (host-only initramfs, hibernation available, normal USB power

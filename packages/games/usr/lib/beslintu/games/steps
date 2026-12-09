@@ -1,0 +1,129 @@
+# Beslintu games: the vendor-apps steps for Steam, Heroic, umu-launcher and
+# the 32-bit NVIDIA libraries. Sourced by vendor-apps (through
+# vendor-apps.d/50-games), which provides log, installed, done_once, mark,
+# wanted, APT, CURL and TMP. Defines functions only.
+GAMES=/usr/lib/beslintu/games
+HEROIC_REPO=${HEROIC_REPO:-https://github.com/Heroic-Games-Launcher/HeroicGamesLauncher}
+UMU_REPO=${UMU_REPO:-https://github.com/Open-Wine-Components/umu-launcher}
+PROTON_REPO=${PROTON_REPO:-https://github.com/GloriousEggroll/proton-ge-custom}
+PROTON_DIR=/usr/lib/beslintu/proton      # current -> GE-Proton<version>/
+PROTON_CACHE=/var/cache/beslintu/proton  # downloads (too big for /tmp)
+
+# i386 is needed by Steam and by 32-bit graphics libraries. Turned on once,
+# never off (32-bit packages the user installed may rely on it).
+games_i386(){
+  dpkg --print-foreign-architectures | grep -qx i386 && return 0
+  dpkg --add-architecture i386 && log "turned on 32-bit (i386) packages"
+}
+
+# --- Steam, from Valve's repo (first time only) ------------------------------
+# Steam's own package adds Valve's repo (steam-stable.list), so Beslintu's
+# copy of the source is used for this one install only.
+games_steam(){
+  installed steam-launcher && mark steam-launcher
+  done_once steam-launcher && return 0
+  games_i386 || { log "steam: could not turn on i386, will retry"; return 0; }
+  local o=(-o Dir::Etc::sourcelist=$GAMES/steam.sources)
+  apt-get update -q "${o[@]}" >"$TMP/steam-update.log" 2>&1 || { log "steam: could not refresh the package lists, will retry"; tail -3 "$TMP/steam-update.log"; return 0; }
+  if "${APT[@]}" "${o[@]}" install steam-launcher steam-libs-amd64 steam-libs-i386 >"$TMP/steam.log" 2>&1; then
+    mark steam-launcher; log "installed steam-launcher $(dpkg-query -W -f '${Version}' steam-launcher)"
+  else log "could not install steam-launcher, will retry"; tail -3 "$TMP/steam.log"; fi
+}
+
+# Newest release of a GitHub project: its tag, from the releases page
+# redirect (GitHub's API refuses unauthenticated calls from some networks).
+gh_latest_tag(){  # repo-url
+  local u; u=$("${CURL[@]}" -I -o /dev/null -w '%{url_effective}' "$1/releases/latest" 2>/dev/null) || return 1
+  case $u in */releases/tag/?*) printf '%s' "${u##*/releases/tag/}" ;; *) return 1 ;; esac
+}
+# Download URLs of a release's assets whose names match an extended regex.
+gh_assets(){  # repo-url tag regex
+  "${CURL[@]}" "$1/releases/expanded_assets/$2" 2>/dev/null \
+    | grep -oE 'href="[^"]*/releases/download/[^"]+"' | sed -E 's/^href="//; s/"$//' \
+    | grep -E "/$3\$" | sed -E "s#^/#$(printf '%s' "$1" | sed -E 's#^(https?://[^/]+).*#\1#')/#"
+}
+
+# Install or update a set of release .debs from GitHub. Package names come
+# from the files; "current" means the first package is at the release version.
+gh_debs(){  # name repo-url regex...
+  local name=$1 repo=$2 tag ver cur urls f got; shift 2
+  wanted "$name" || return 0
+  tag=$(gh_latest_tag "$repo") || { log "$name: no answer from GitHub, will retry"; return 0; }
+  ver=${tag#v}
+  cur=$(dpkg-query -W -f '${Version}' "$name" 2>/dev/null)
+  if installed "$name" && dpkg --compare-versions "${cur%%-*}" ge "${ver%%-*}"; then
+    log "$name $cur is up to date"; return 0
+  fi
+  local files=()
+  for re in "$@"; do
+    urls=$(gh_assets "$repo" "$tag" "$re" | head -1)
+    [ -n "$urls" ] || { log "$name: release $tag has no file matching $re, will retry"; return 0; }
+    f="$TMP/${urls##*/}"
+    "${CURL[@]}" -o "$f" "$urls" || { log "$name: download failed, will retry"; return 0; }
+    got=$(dpkg-deb -f "$f" Package 2>/dev/null) || { log "$name: ${urls##*/} is not a package"; return 0; }
+    files+=("$f")
+  done
+  [ "$(dpkg-deb -f "${files[0]}" Package)" = "$name" ] || { log "$name: download is not a $name package"; return 0; }
+  if "${APT[@]}" install "${files[@]}" >"$TMP/$name.log" 2>&1; then
+    mark "$name"; log "installed $name $(dpkg-deb -f "${files[0]}" Version)"
+  else log "could not install $name, will retry"; tail -3 "$TMP/$name.log"; fi
+}
+
+games_heroic(){ gh_debs heroic "$HEROIC_REPO" 'Heroic-[0-9.]+-linux-amd64\.deb'; }
+# umu-launcher runs Windows programs with Proton outside Steam (run-windows).
+games_umu(){
+  gh_debs umu-launcher "$UMU_REPO" \
+    'umu-launcher_[0-9.]+-[0-9]+_all_ubuntu-resolute\.deb' \
+    'python3-umu-launcher_[0-9.]+-[0-9]+_amd64_ubuntu-resolute\.deb'
+}
+
+# --- Proton for double-clicked Windows programs, one copy per machine -------
+# GE-Proton (Valve's Proton plus game fixes and video codecs), checked
+# against its release checksum. umu-launcher would otherwise download Proton
+# per user through GitHub's API, which some networks refuse.
+games_proton(){
+  local tag url sum f new
+  tag=$(gh_latest_tag "$PROTON_REPO") || { log "proton: no answer from GitHub, will retry"; return 0; }
+  case $tag in */*|.*|"") log "proton: odd release name '$tag'"; return 0 ;; esac
+  if [ -d "$PROTON_DIR/$tag" ] && [ "$(readlink "$PROTON_DIR/current")" = "$tag" ]; then
+    log "proton $tag is up to date"; return 0
+  fi
+  url=$(gh_assets "$PROTON_REPO" "$tag" "$tag-x86_64\.tar\.gz" | head -1)
+  sum=$(gh_assets "$PROTON_REPO" "$tag" "$tag-x86_64\.sha512sum" | head -1)
+  [ -n "$url" ] && [ -n "$sum" ] || { log "proton: release $tag has no x86_64 files, will retry"; return 0; }
+  mkdir -p "$PROTON_CACHE" "$PROTON_DIR"
+  f="$PROTON_CACHE/$tag-x86_64.tar.gz"
+  rm -f "$f"
+  "${CURL[@]}" --max-time 3600 -o "$f" "$url" || { log "proton: download failed, will retry"; rm -f "$f"; return 0; }
+  if ! "${CURL[@]}" "$sum" 2>/dev/null | awk '{print $1}' | grep -qx "$(sha512sum "$f" | awk '{print $1}')"; then
+    log "proton: $tag doesn't match its checksum, will retry"; rm -f "$f"; return 0
+  fi
+  new="$PROTON_DIR/.new-$tag"; rm -rf "$new"; mkdir -p "$new"
+  if ! tar -xzf "$f" -C "$new" || [ ! -x "$new/$tag/proton" ]; then
+    log "proton: $tag didn't unpack, will retry"; rm -rf "$new" "$f"; return 0
+  fi
+  rm -rf "${PROTON_DIR:?}/$tag"; mv "$new/$tag" "$PROTON_DIR/$tag"; rmdir "$new"
+  ln -sfn "$tag" "$PROTON_DIR/current.new" && mv -T "$PROTON_DIR/current.new" "$PROTON_DIR/current"
+  # Older versions go; a game still running keeps its open files.
+  for d in "$PROTON_DIR"/*/; do d=${d%/}; [ "${d##*/}" = "$tag" ] || [ "${d##*/}" = current ] || rm -rf "$d"; done
+  rm -f "$f"; log "installed proton $tag"
+}
+
+# --- NVIDIA: the 32-bit half of the installed driver's graphics libraries ----
+# Packages to add: libnvidia-gl-<N>:i386 for each libnvidia-gl-<N> installed
+# for amd64 without its i386 half. Nothing on a machine without NVIDIA.
+games_nvidia_missing(){
+  dpkg-query -W -f '${db:Status-Status} ${Package}:${Architecture}\n' 'libnvidia-gl-*' 2>/dev/null \
+    | awk '$1=="installed" && $2 ~ /^libnvidia-gl-[0-9]+:amd64$/ { sub(/:amd64$/, "", $2); print $2 }' \
+    | while read -r p; do installed "$p:i386" || echo "$p:i386"; done
+}
+games_nvidia(){
+  local need; need=$(games_nvidia_missing)
+  [ -n "$need" ] || return 0
+  games_i386 || return 0
+  # Lists for i386 exist only after an apt update following games_i386.
+  apt-cache policy libc6:i386 2>/dev/null | grep -q 'Candidate: [0-9]' || apt-get update -q >/dev/null 2>&1 || true
+  # shellcheck disable=SC2086
+  if "${APT[@]}" install $need >"$TMP/nvidia.log" 2>&1; then log "installed $need"
+  else log "could not install $need, will retry"; tail -3 "$TMP/nvidia.log"; fi
+}
