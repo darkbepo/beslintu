@@ -1,0 +1,86 @@
+#cloud-config
+# Beslintu installer ISO (family machines, stable): answer file for the
+# Ubuntu 26.04 desktop installer, put at the ISO's root by scripts/build-iso.
+# The installer asks for language, keyboard, network (Wi-Fi), the target disk
+# and the user account; everything else is set here. No passwords are stored:
+# the user types them in the installer.
+autoinstall:
+  version: 1
+  interactive-sections:
+    - locale
+    - keyboard
+    - network
+    - storage
+    - identity
+  timezone: geoip
+  drivers:
+    install: true
+  codecs:
+    install: true
+  updates: security
+  shutdown: reboot
+  late-commands:
+    # Beslintu's own packages from the ISO (/beslintu/, see scripts/build-iso),
+    # so the machine starts as Beslintu even when it is offline now. Online,
+    # their Recommends come along; offline they are added at first boot.
+    - |
+      mkdir -p /target/etc/beslintu /target/var/tmp/beslintu-iso
+      printf '# Beslintu machine settings\nCHANNEL=stable\n' > /target/etc/beslintu/beslintu.conf
+      cp /cdrom/beslintu/*.deb /target/var/tmp/beslintu-iso/ || true
+      { curtin in-target -- sh -c 'DEBIAN_FRONTEND=noninteractive apt-get install -y /var/tmp/beslintu-iso/*.deb' \
+        || curtin in-target -- sh -c 'DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends /var/tmp/beslintu-iso/*.deb'
+      } > /target/var/log/beslintu-iso.log 2>&1 || true
+      rm -rf /target/var/tmp/beslintu-iso
+    # Leave a first-boot service that finishes the Beslintu setup (and removes
+    # itself), then try it right away. If that fails (offline), the service
+    # retries at each boot until it works. Never fails the installation.
+    - |
+      mkdir -p /target/usr/local/sbin
+      cat > /target/usr/local/sbin/beslintu-firstboot <<'END'
+      #!/bin/sh
+      # beslintu-firstboot: finishes the Beslintu setup of a fresh install,
+      # then removes itself. Left by the installer ISO's answer file.
+      CHANNEL=stable
+      EXTRA=""
+      installed(){ [ "$(dpkg-query -W -f '${db:Status-Status}' "$1" 2>/dev/null)" = installed ]; }
+      # Timezone from the machine's location (the desktop installer leaves UTC).
+      case "$(readlink /etc/localtime)" in */Etc/UTC|*/UTC|"")
+        TZ_NAME=$(wget -qO- --timeout=15 https://geoip.ubuntu.com/lookup | sed -n 's:.*<TimeZone>\(.*\)</TimeZone>.*:\1:p')
+        if [ -n "$TZ_NAME" ] && [ -f "/usr/share/zoneinfo/$TZ_NAME" ]; then
+          ln -sf "/usr/share/zoneinfo/$TZ_NAME" /etc/localtime
+        fi ;;
+      esac
+      if ! installed beslintu-desktop; then
+        wget -qO /tmp/beslintu-bootstrap.sh https://darkbepo.github.io/beslintu/bootstrap.sh || exit 1
+        sh /tmp/beslintu-bootstrap.sh --channel "$CHANNEL" || exit 1
+        installed beslintu-desktop || exit 1
+      fi
+      # Recommends an offline install skipped (firmware, drivers, theme parts).
+      for p in $(dpkg-query -W -f '${Recommends}, ' beslintu-base beslintu-look 2>/dev/null | tr ',' '\n' | sed 's/(.*//; s/ //g'); do
+        installed "$p" || DEBIAN_FRONTEND=noninteractive apt-get install -y "$p" || true
+      done
+      for p in $EXTRA; do
+        installed "$p" || DEBIAN_FRONTEND=noninteractive apt-get install -y "$p" || exit 1
+      done
+      rm -f /etc/systemd/system/multi-user.target.wants/beslintu-firstboot.service \
+            /etc/systemd/system/beslintu-firstboot.service /usr/local/sbin/beslintu-firstboot
+      echo "beslintu-firstboot: Beslintu is set up ($CHANNEL); removed myself"
+      END
+      chmod 755 /target/usr/local/sbin/beslintu-firstboot
+      cat > /target/etc/systemd/system/beslintu-firstboot.service <<'END'
+      [Unit]
+      Description=Finish the Beslintu setup (removes itself when done)
+      Wants=network-online.target
+      After=network-online.target
+      StartLimitIntervalSec=0
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/local/sbin/beslintu-firstboot
+      Restart=on-failure
+      RestartSec=5min
+      [Install]
+      WantedBy=multi-user.target
+      END
+      mkdir -p /target/etc/systemd/system/multi-user.target.wants
+      ln -sf /etc/systemd/system/beslintu-firstboot.service /target/etc/systemd/system/multi-user.target.wants/
+      curtin in-target -- /usr/local/sbin/beslintu-firstboot > /target/var/log/beslintu-install.log 2>&1 || true

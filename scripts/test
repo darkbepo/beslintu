@@ -6,7 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 IMAGE=docker.io/library/ubuntu:26.04
-ARGS=(--rm --network=host -v "$PWD/tests":/tests:ro,Z -v "$PWD/ventoy":/answers:ro,Z)
+ARGS=(--rm --network=host -v "$PWD/tests":/tests:ro,Z -v "$PWD/ventoy":/answers:ro,Z -v "$PWD/iso":/iso:ro,Z)
 if [[ ${1:?usage: scripts/test REPO_DIR|--live [channel]} == --live ]]; then
   ARGS+=(-e LIVE=1)
 else

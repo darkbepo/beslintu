@@ -183,3 +183,11 @@ On a PC that has never seen the dev disk, the firmware starts Ventoy's loader
 2026-12-09, second L14). Ventoy's F6 menu now gets a Beslintu entry, opened by
 default after 3 s, rather than changing Ventoy's own files or the partition
 order, so Ventoy updates and the ISO menu keep working.
+
+## 0028: The installer ISO is Ubuntu's ISO repacked with xorriso
+M4 needs a Beslintu installer ISO (owner, 2026-12-09). `xorriso` (a dev-side
+tool on this PC only) copies Ubuntu's official desktop ISO, replays its boot
+setup unchanged and adds the answer file and Beslintu's packages, so Secure
+Boot and Ubuntu's tested live system stay as they are; building a live
+system from scratch would be far more to maintain.
+

@@ -389,9 +389,9 @@ else fail "apt accepted a tampered InRelease"; echo "$OUT" | tail -5; fi
 fi
 
 if [ -d /answers/script ]; then
-section "Ventoy answer files"
+section "Answer files (Ventoy and installer ISO)"
 apt-get install -y -qq python3-yaml >/dev/null 2>&1
-python3 /tests/answer-files.py /answers/script || FAIL=1
+python3 /tests/answer-files.py /answers/script /iso/autoinstall.yaml || FAIL=1
 fi
 
 section "Purge"

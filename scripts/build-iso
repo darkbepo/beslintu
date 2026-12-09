@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# build-iso — the Beslintu installer ISO for family machines (stable channel).
+#
+#   scripts/build-iso [STOCK_ISO]
+#
+# Repacks Ubuntu's official 26.04 desktop ISO (default: the newest one in the
+# Ventoy partition's ISO folder) into out/beslintu-26.04.x-amd64.iso. Ubuntu's
+# boot setup is replayed unchanged (signed boot chain, Secure Boot); only files
+# are added or replaced:
+#   /autoinstall.yaml   iso/autoinstall.yaml (the installer asks for language,
+#                       keyboard, network, disk and user; nothing else)
+#   /beslintu/          the stable beslintu-base and beslintu-look from the
+#                       local repo copy (public/), plus the packages they need
+#                       that the ISO's system lacks, so an offline install
+#                       still starts as Beslintu
+#   /boot/grub/*.cfg    Beslintu boot menu (iso/grub.cfg), if present
+# Needs xorriso (decision 0028). Checked by tests/iso-check.
+set -euo pipefail
+export LC_ALL=C
+cd "$(dirname "$0")/.."
+command -v xorriso >/dev/null || { echo "Needs xorriso: sudo apt install xorriso" >&2; exit 1; }
+
+STOCK=${1:-}
+if [[ -z $STOCK ]]; then
+  V=$(findmnt -rn -o TARGET -S LABEL=Ventoy | head -1 || true)
+  STOCK=$(ls -v "$V"/ISO/ubuntu-26.04*-desktop-amd64.iso 2>/dev/null | tail -1 || true)
+  [[ -n $STOCK ]] || { echo "No Ubuntu 26.04 desktop ISO found; give its path." >&2; exit 1; }
+fi
+[[ -f $STOCK ]] || { echo "$STOCK not found" >&2; exit 1; }
+POINT=$(basename "$STOCK" | sed -nE 's/^ubuntu-(26\.04(\.[0-9]+)?)-desktop-amd64\.iso$/\1/p')
+[[ -n $POINT ]] || { echo "$STOCK doesn't look like ubuntu-26.04.x-desktop-amd64.iso" >&2; exit 1; }
+echo "==> Stock ISO: $STOCK"
+
+mkdir -p out
+W=$(mktemp -d out/iso-build.XXXXXX); trap 'rm -rf "$W"' EXIT
+mkdir "$W/beslintu"
+
+# Beslintu's own packages: the current stable ones from the local repo copy.
+PKGS=public/dists/resolute-stable/main/binary-amd64/Packages
+[[ -f $PKGS ]] || { echo "No local repo copy ($PKGS)" >&2; exit 1; }
+for p in beslintu-base beslintu-look; do
+  f=$(awk -v p="$p" '$1=="Package:"{cur=$2} $1=="Filename:" && cur==p {print $2}' "$PKGS")
+  [[ -n $f && -f public/$f ]] || { echo "$p not in $PKGS" >&2; exit 1; }
+  cp "public/$f" "$W/beslintu/"
+done
+VERSION=$(dpkg-deb -f "$W"/beslintu/beslintu-base_*.deb Version)
+echo "==> Beslintu $VERSION (stable)"
+
+# Packages those need that the ISO's installed system doesn't have.
+xorriso -osirrox on -indev "$STOCK" -extract /casper/minimal.manifest "$W/manifest" >/dev/null 2>&1
+sed -nE 's/^\+?([a-z0-9][a-z0-9+.-]*)(:[a-z0-9]+)?\t.*/\1/p' "$W/manifest" | sort -u > "$W/have"
+NEED=$(python3 - "$W/have" "$W"/beslintu/*.deb <<'PY'
+# Walk Depends/Pre-Depends like dpkg: a clause is met by any alternative that
+# the ISO's system has (or provides) or that is already chosen; otherwise the
+# first real alternative is added and its own dependencies followed.
+import re, subprocess, sys
+have = set(open(sys.argv[1]).read().split())
+def field(args, name):
+    out = subprocess.run(args, capture_output=True, text=True).stdout
+    m = re.search(rf"^{name}: (.*(?:\n .*)*)", out, re.M)
+    return m.group(1).replace("\n", " ") if m else ""
+def deps(args):
+    return [[re.sub(r"\(.*?\)|:\w+|\s", "", alt) for alt in clause.split("|")]
+            for f in ("Pre-Depends", "Depends") for clause in field(args, f).split(",") if clause.strip()]
+def real(name):
+    return subprocess.run(["apt-cache", "show", "--no-all-versions", name], capture_output=True).returncode == 0
+def provided(name):
+    out = subprocess.run(["apt-cache", "showpkg", name], capture_output=True, text=True).stdout
+    rp = out.split("Reverse Provides:", 1)[1] if "Reverse Provides:" in out else ""
+    return {l.split()[0] for l in rp.splitlines() if l.strip()}
+chosen, queue = set(), []
+for deb in sys.argv[2:]:
+    queue += deps(["dpkg-deb", "-f", deb])
+while queue:
+    alts = [a for a in queue.pop() if a and not a.startswith("beslintu-")]
+    if not alts or any(a in have or a in chosen or provided(a) & (have | chosen) for a in alts):
+        continue
+    pick = next((a for a in alts if real(a)), None)
+    if pick is None:
+        sys.exit(f"can't satisfy {' | '.join(alts)}")
+    chosen.add(pick)
+    queue += deps(["apt-cache", "show", "--no-all-versions", pick])
+print(" ".join(sorted(chosen)))
+PY
+)
+if [[ -n $NEED ]]; then
+  echo "==> Adding what the ISO lacks: $(echo $NEED)"
+  (cd "$W/beslintu" && apt-get download $NEED >/dev/null)
+fi
+
+# Beslintu boot menu (ticket 009/02), when there is one.
+MAP=(-map iso/autoinstall.yaml /autoinstall.yaml -map "$W/beslintu" /beslintu)
+if [[ -f iso/grub.cfg ]]; then
+  MAP+=(-map iso/grub.cfg /boot/grub/grub.cfg -map iso/grub.cfg /boot/grub/loopback.cfg)
+fi
+for extra in iso/root/*; do   # further files for the ISO root (splash, live layer)
+  [[ -e $extra ]] && MAP+=(-map "$extra" "/${extra#iso/root/}")
+done
+
+OUT=out/beslintu-$POINT-amd64.iso
+echo "==> Writing $OUT"
+rm -f "$OUT.tmp"
+xorriso -indev "$STOCK" -outdev "$OUT.tmp" "${MAP[@]}" -boot_image any replay 2>&1 \
+  | grep -E '^(xorriso : (FAILURE|SORRY|WARNING))' || true
+[[ -s $OUT.tmp ]] || { echo "xorriso wrote nothing" >&2; exit 1; }
+mv "$OUT.tmp" "$OUT"
+(cd out && sha256sum "$(basename "$OUT")" > "$(basename "$OUT").sha256")
+echo "$VERSION" > "$OUT.version"
+echo "==> Done: $OUT ($(du -h "$OUT" | cut -f1), Beslintu $VERSION). Check: tests/iso-check $OUT"

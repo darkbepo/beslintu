@@ -1,19 +1,24 @@
 #!/usr/bin/env python3
-"""Checks the Ventoy answer files: python3 answer-files.py DIR. Prints PASS/FAIL lines."""
+"""Checks the answer files: python3 answer-files.py VENTOY_DIR ISO_ANSWER_FILE.
+Prints PASS/FAIL lines."""
 import glob, os, re, subprocess, sys, yaml
 EXPECT = {  # file: (channel, extra packages)
     "beslintu-main.yaml": ("stable", ""),
     "beslintu-dev.yaml": ("testing", "beslintu-portable"),
+    "autoinstall.yaml": ("stable", ""),  # installer ISO (iso/)
 }
+VENTOY = {"beslintu-main.yaml", "beslintu-dev.yaml"}
 fail = False
 def check(ok, what):
     global fail
     print(("  \033[32mPASS\033[0m " if ok else "  \033[31mFAIL\033[0m ") + what)
     fail |= not ok
-d = sys.argv[1]
-check(sorted(os.listdir(d)) == sorted(EXPECT), "exactly the family and dev-disk answer files")
+d, iso_file = sys.argv[1], sys.argv[2]
+check(sorted(os.listdir(d)) == sorted(VENTOY), "Ventoy: exactly the family and dev-disk answer files")
+paths = {n: os.path.join(d, n) for n in VENTOY}
+paths["autoinstall.yaml"] = iso_file
 for name, (channel, extra) in EXPECT.items():
-    text = open(os.path.join(d, name)).read()
+    text = open(paths[name]).read()
     try:
         a = yaml.safe_load(text)["autoinstall"]
     except Exception as e:
@@ -38,4 +43,9 @@ for name, (channel, extra) in EXPECT.items():
     check("geoip.ubuntu.com/lookup" in late and "/etc/localtime" in late,
           f"{name}: sets the timezone from the location (the installer leaves UTC)")
     check(late.rstrip().endswith("|| true"), f"{name}: Beslintu setup never fails the installation")
+    if name == "autoinstall.yaml":
+        first = a.get("late-commands", [""])[0]
+        check("/cdrom/beslintu/*.deb" in first and "CHANNEL=stable" in first and first.rstrip().endswith("rm -rf /target/var/tmp/beslintu-iso")
+              and "|| true" in first, f"{name}: installs Beslintu's packages from the ISO first, never failing")
+        check("${Recommends}" in late, f"{name}: first boot adds the Recommends an offline install skipped")
 sys.exit(1 if fail else 0)

@@ -149,6 +149,15 @@ receives them as ordinary system updates.
   which runs the published `bootstrap.sh` (one install path for every route).
 - `scripts/ventoy-setup` copies the answer files and merges an auto-install
   entry per Ubuntu 26.04 ISO into `ventoy/ventoy.json`, keeping other settings.
+- `scripts/build-iso` repacks Ubuntu's 26.04 desktop ISO with `xorriso`
+  (boot setup replayed) into `out/beslintu-26.04.x-amd64.iso` for family
+  machines: `iso/autoinstall.yaml` at the root, and in `/beslintu/` the
+  stable beslintu-base and beslintu-look plus the few packages they need that
+  Ubuntu's live system lacks (found by following Depends against
+  `casper/minimal.manifest`). The answer file installs those into the new
+  system first, so an offline install starts as Beslintu; the first-boot
+  service adds beslintu-desktop, the apps and any skipped Recommends once
+  online. `tests/iso-check` checks a built ISO without booting it.
 - When the disk also holds Beslintu, ventoy-setup adds a "Beslintu" entry to
   Ventoy's F6 menu (`ventoy/ventoy_grub.cfg`) that chainloads
   `/EFI/ubuntu/shimx64.efi` from Beslintu's EFI partition, found by its

@@ -1,0 +1,75 @@
+#!/bin/bash
+# Checks a built Beslintu installer ISO without booting it.
+#   tests/iso-check [ISO] [STOCK_ISO]
+# Defaults: the newest out/beslintu-*.iso and the Ubuntu ISO in the Ventoy
+# partition's ISO folder. Needs xorriso.
+set -u
+export LC_ALL=C
+cd "$(dirname "$0")/.."
+ISO=${1:-$(ls -v out/beslintu-*-amd64.iso 2>/dev/null | tail -1)}
+STOCK=${2:-$(ls -v "$(findmnt -rn -o TARGET -S LABEL=Ventoy | head -1)"/ISO/ubuntu-26.04*-desktop-amd64.iso 2>/dev/null | tail -1)}
+[[ -f $ISO && -f $STOCK ]] || { echo "usage: tests/iso-check ISO STOCK_ISO" >&2; exit 2; }
+T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+FAILS=0
+pass() { echo "  PASS $1"; }
+fail() { echo "  FAIL $1"; FAILS=$((FAILS + 1)); }
+check() { local d=$1; shift; if "$@" >/dev/null 2>&1; then pass "$d"; else fail "$d"; fi; }
+get() { xorriso -osirrox on -indev "$1" -extract "$2" "$3" >/dev/null 2>&1; }
+
+echo "== $ISO"
+get "$ISO" /autoinstall.yaml "$T/autoinstall.yaml"
+check "answer file at the root, same as iso/autoinstall.yaml" cmp "$T/autoinstall.yaml" iso/autoinstall.yaml
+get "$ISO" /beslintu "$T/beslintu"
+chmod -R u+w "$T/beslintu" 2>/dev/null
+B=$(ls "$T"/beslintu/beslintu-base_*.deb 2>/dev/null | head -1)
+L=$(ls "$T"/beslintu/beslintu-look_*.deb 2>/dev/null | head -1)
+check "beslintu-base and beslintu-look on the ISO" test -f "$B" -a -f "$L"
+STABLE=$(awk '$1=="Package:"{p=$2} $1=="Version:" && p=="beslintu-base"{print $2}' public/dists/resolute-stable/main/binary-amd64/Packages 2>/dev/null)
+check "they are the current stable version ($STABLE)" test "$(dpkg-deb -f "$B" Version)" = "$STABLE" -a "$(dpkg-deb -f "$L" Version)" = "$STABLE"
+check "beslintu-base carries the repo signing key" bash -c "dpkg-deb -c '$B' | grep -q usr/share/keyrings/beslintu-archive-keyring.asc"
+check "only Beslintu's packages and what they need are added" bash -c "! ls '$T/beslintu' | grep -v '\.deb$'"
+# Every dependency is met by the ISO's system or by /beslintu (offline install).
+get "$ISO" /casper/minimal.manifest "$T/manifest"
+sed -nE 's/^\+?([a-z0-9][a-z0-9+.-]*)(:[a-z0-9]+)?\t.*/\1/p' "$T/manifest" > "$T/have"
+for d in "$T"/beslintu/*.deb; do dpkg-deb -f "$d" Package; done >> "$T/have"
+MISSING=$(for d in "$T"/beslintu/*.deb; do dpkg-deb -f "$d" Pre-Depends; dpkg-deb -f "$d" Depends; done \
+  | tr ',' '\n' | sed -E 's/\([^)]*\)//g; s/:[a-z0-9]+//g; s/[[:space:]]//g' | grep -v '^$' | sort -u \
+  | while read -r clause; do
+      ok=; IFS='|' read -ra alts <<<"$clause"
+      for a in "${alts[@]}"; do grep -qx "$a" "$T/have" && ok=1 && break; done
+      [[ -n $ok ]] || echo "$clause"
+    done)
+# Virtual names (e.g. debconf-2.0) are provided by packages the ISO has.
+MISSING=$(for m in $MISSING; do apt-cache showpkg "$m" 2>/dev/null | sed -n '/^Reverse Provides:/,$p' | tail -n +2 \
+  | awk '{print $1}' | grep -qxFf "$T/have" || echo "$m"; done)
+if [[ -z $MISSING ]]; then pass "every dependency is on the ISO (offline install works)"
+else fail "dependencies missing from the ISO: $(echo $MISSING)"; fi
+
+# Boot setup: same records as Ubuntu's ISO, apart from positions and IDs
+# (and Ubuntu's empty padding partition, which xorriso doesn't recreate).
+boot() {
+  xorriso -indev "$1" -report_el_torito plain -report_system_area plain 2>/dev/null \
+  | grep -E '^(El Torito (boot img|img path|img opts|cat path)|System area summary|GPT (partname local|type GUID|partition flags)|MBR partition )' \
+  | sed -E 's/^(El Torito boot img :( +[^ ]+){7}) +[0-9]+$/\1/; s/^(MBR partition +: +[0-9]+ +[^ ]+ +[^ ]+).*/\1/' \
+  | awk '/GPT .*: +3 /{next} {print}'
+}
+boot "$STOCK" > "$T/stock.boot"; boot "$ISO" > "$T/iso.boot"
+if diff "$T/stock.boot" "$T/iso.boot" >"$T/boot.diff"; then pass "boot setup is Ubuntu's (BIOS, UEFI, Secure Boot chain)"
+else fail "boot setup differs from Ubuntu's:"; sed 's/^/      /' "$T/boot.diff"; fi
+check "UEFI boot loaders are Ubuntu's signed ones" bash -c "
+  for f in /EFI/boot/bootx64.efi /EFI/boot/grubx64.efi /EFI/boot/mmx64.efi; do
+    xorriso -osirrox on -indev '$STOCK' -extract \$f '$T/a' >/dev/null 2>&1 || exit 1
+    xorriso -osirrox on -indev '$ISO' -extract \$f '$T/b' >/dev/null 2>&1 || exit 1
+    cmp -s '$T/a' '$T/b' || exit 1; chmod u+w '$T/a' '$T/b'; rm -f '$T/a' '$T/b'
+  done"
+
+# Boot menu (ticket 009/02).
+get "$ISO" /boot/grub/grub.cfg "$T/grub.cfg"
+if [[ -f iso/grub.cfg ]]; then
+  check "boot menu is Beslintu's (iso/grub.cfg)" cmp "$T/grub.cfg" iso/grub.cfg
+  check "boot menu: no Ubuntu entry names" bash -c "! grep -E '^menuentry' '$T/grub.cfg' | grep -qi ubuntu"
+  check "boot menu: Install Beslintu first" bash -c "grep -m1 '^menuentry' '$T/grub.cfg' | grep -q 'Install Beslintu'"
+  check "boot menu is valid GRUB script" grub-script-check "$T/grub.cfg"
+fi
+
+[ $FAILS -eq 0 ] && echo "ALL PASSED" || { echo "$FAILS FAILED"; exit 1; }

@@ -1,8 +1,7 @@
 # 01: Build script, answer file and ISO check
 
-Status: in-progress
+Status: done
 Blocked by: None
-Claimed by: Claude Code · manly-nvme · 2026-12-09 09:57
 Milestone: M4
 Goals: G4
 
@@ -17,9 +16,14 @@ the ISO and writes the stable source; the first-boot service adds the rest
 online. `tests/iso-check ISO` checks the contents and boot records.
 
 ## Acceptance criteria
-- [ ] `scripts/build-iso` writes `out/beslintu-26.04.x-amd64.iso`
-- [ ] `tests/iso-check` passes on it (answer file, packages, keyring, boot records same as stock)
-- [ ] The answer file stays covered by `tests/answer-files.py`
-- [ ] `xorriso` logged in DECISIONS
+- [x] `scripts/build-iso` writes `out/beslintu-26.04.x-amd64.iso`
+- [x] `tests/iso-check` passes on it (answer file, packages, keyring, boot records same as stock)
+- [x] The answer file stays covered by `tests/answer-files.py`
+- [x] `xorriso` logged in DECISIONS
 
 ## Comments
+- 2026-12-09 (Claude Code): Builds in about 35 s; the only package the ISO's
+  system lacks is systemd-zram-generator. `tests/iso-check` passes (boot
+  records match Ubuntu's apart from positions, IDs and its empty "Gap1"
+  padding partition). Whether the installer reads `/autoinstall.yaml` from
+  the ISO is checked in ticket 03.
