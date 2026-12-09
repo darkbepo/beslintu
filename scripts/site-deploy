@@ -17,10 +17,10 @@ ISO=$(ls -t out/beslintu-*-amd64.iso 2>/dev/null | head -1)
 [[ -n $ISO && -f $ISO.sha256 ]] || { echo "No installer ISO in out/: run scripts/build-iso first" >&2; exit 1; }
 NAME=$(basename "$ISO")
 SIZE=$(numfmt --to=si --format=%.1f "$(stat -c %s "$ISO")" | sed 's/[A-Z]$/ &B/')
-STAGE=$(mktemp -d); trap 'rm -rf "$STAGE"' EXIT
+STAGE=$(mktemp -d out/site.XXXXXX); trap 'rm -rf "$STAGE"' EXIT
 cp -a site/. "$STAGE"/
 sed -i "s|@ISO@|$NAME|g; s|@SIZE@|$SIZE|g" "$STAGE/index.html"
-ln "$ISO" "$STAGE/$NAME" 2>/dev/null || cp "$ISO" "$STAGE/$NAME"
+ln "$ISO" "$STAGE/$NAME"   # same disk: a link, not a 6 GB copy
 cp "$ISO.sha256" "$STAGE/"
 echo "==> Sending the page and $NAME ($SIZE; only changed files travel)"
 ssh "$HOST" 'mkdir -p ~/beslintu-site/www'
