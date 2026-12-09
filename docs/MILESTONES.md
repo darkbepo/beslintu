@@ -24,3 +24,8 @@
 - Goals: G5, G1, G2
 - Done when: `beslintu-games` is on stable, and on this laptop and the family PC with NVIDIA a Steam game, a Heroic (Epic/GOG) game and a double-clicked DRM-free Windows installer play without setup (spec 010).
 - Status: active
+
+## M6: Everyday ready
+- Goals: G6, G4, G1, G2
+- Done when: printers and scanners, Office files, battery care, self-cleaning disks, game controllers and the phone link work on stable (spec 011), and the new installer ISO is on beslintu.polisi.dk.
+- Status: planned

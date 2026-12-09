@@ -7,3 +7,4 @@
 | G3 | It looks like Beslintu, not Ubuntu | Visible spots on the branding checklist still saying Ubuntu | 0 |
 | G4 | New machines are easy to set up | Steps after a plain Ubuntu 26.04 install | 1 command, ≤ 30 min |
 | G5 | Games run without setup | Setup steps between a fresh install and playing a Steam, Epic/GOG or DRM-free Windows game (signing in doesn't count) | 0 |
+| G6 | Everyday things work without setup | Setup steps to print, scan, open and save Office files, use a controller or link a phone (pairing doesn't count) | 0 |
