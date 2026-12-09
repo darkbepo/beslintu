@@ -279,12 +279,19 @@ OUT=$(bash -c 'log(){ echo "$*"; }; installed(){ [ "$(dpkg-query -W -f "\${db:St
 if grep -qx 'missing: libnvidia-gl-620:i386' <<<"$OUT" && grep -q "^Inst libnvidia-gl-620:i386 ($NV" <<<"$OUT"; then pass "with the NVIDIA 620 driver: its 32-bit libraries are installed, same version"
 else fail "NVIDIA 32-bit libraries"; tail -8 <<<"$OUT"; fi
 dpkg -r libnvidia-gl-620 >/dev/null 2>&1
-apt-get remove -y heroic >/dev/null 2>&1
+# A newer Heroic release (a stand-in package) replaces the installed one.
+mkdir -p /tmp/hr/DEBIAN $FAKE_GH/hgl/heroic/v99.0; printf 'Package: heroic\nVersion: 99.0\nArchitecture: amd64\nMaintainer: test <t@t>\nDescription: stand-in\n' > /tmp/hr/DEBIAN/control
+dpkg-deb -b /tmp/hr $FAKE_GH/hgl/heroic/v99.0/Heroic-99.0-linux-amd64.deb >/dev/null; echo v99.0 > $FAKE_GH/hgl/heroic/latest
+OUT=$(HEROIC_REPO=http://127.0.0.1:$FAKE_PORT/hgl/heroic $HELPER 2>&1)
+check "games: a newer Heroic release is installed" bash -c '[ "$(dpkg-query -W -f "\${Version}" heroic)" = 99.0 ]'
+OUT=$(HEROIC_REPO=http://127.0.0.1:$FAKE_PORT/hgl/heroic $HELPER 2>&1)
+if grep -q 'heroic 99.0 is up to date' <<<"$OUT"; then pass "games: then Heroic is up to date"; else fail "games: then Heroic is up to date"; grep heroic <<<"$OUT"; fi
+apt-get remove -y heroic steam-launcher >/dev/null 2>&1
 $HELPER >/dev/null 2>&1
-check "games: a launcher the user removed stays removed" bash -c '! dpkg -s heroic 2>/dev/null | grep -q "Status: install ok installed"'
+check "games: launchers the user removed (Heroic, Steam) stay removed" bash -c 'for p in heroic steam-launcher; do ! dpkg -s $p 2>/dev/null | grep -q "Status: install ok installed" || exit 1; done'
 apt-get remove -y beslintu-games >/dev/null 2>&1
 $HELPER >/dev/null 2>&1
-check "removing beslintu-games keeps Steam, umu-launcher and Proton; it isn't put back" bash -c '! dpkg -s beslintu-games 2>/dev/null | grep -q "Status: install ok installed" && dpkg -s steam-launcher umu-launcher >/dev/null && test -x /usr/lib/beslintu/proton/current/proton && ! test -e /usr/lib/beslintu/run-windows'
+check "removing beslintu-games keeps umu-launcher and Proton; it isn't put back" bash -c '! dpkg -s beslintu-games 2>/dev/null | grep -q "Status: install ok installed" && dpkg -s umu-launcher >/dev/null && test -x /usr/lib/beslintu/proton/current/proton && ! test -e /usr/lib/beslintu/run-windows'
 check "beslintu-desktop stays installed without beslintu-games" bash -c 'dpkg -s beslintu-desktop | grep -q "Status: install ok installed"'
 check "apt still works without beslintu-games" apt-get update -qq
 apt-get purge -y beslintu-games >/dev/null 2>&1
