@@ -1,7 +1,8 @@
 # 04: Self-cleaning disks
 
-Status: ready-for-agent
+Status: in-progress
 Blocked by: None
+Claimed by: Claude Code · manly-nvme · 2026-12-10 00:45
 Milestone: M6
 Goals: G6, G2
 
