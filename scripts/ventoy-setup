@@ -11,6 +11,13 @@
 #   Boot without auto installation template   (plain Ubuntu installer)
 #   beslintu-main.yaml   (highlighted)
 #   beslintu-dev.yaml
+# If the same disk also holds a Beslintu install (its EFI boot partition), the
+# partition's F6 menu (ventoy/ventoy_grub.cfg) gets a "Beslintu" entry that
+# starts it, and Ventoy opens that entry by default after 3 seconds (Esc goes
+# to the ISO list). A PC that has never seen the disk starts Ventoy's own
+# loader first, so without this it would only offer the ISOs. A ventoy_grub.cfg
+# or default entry of the owner's own is never replaced.
+# BESLINTU_ESP_UUID=<uuid>|none overrides the boot partition lookup (tests).
 # Other ventoy.json settings and other ISOs' entries are kept; ISOs are only
 # looked at, never changed. Safe to run again (after adding a new ISO, too).
 set -euo pipefail
@@ -29,9 +36,31 @@ rm -f "$V"/ventoy/script/beslintu-*.yaml   # drop renamed or removed answer file
 cp ventoy/script/*.yaml "$V/ventoy/script/"
 echo "==> Answer files copied to $V/ventoy/script/"
 
-python3 - "$V" ventoy/script/*.yaml <<'PY'
+# The Beslintu EFI boot partition on the Ventoy partition's disk, if any.
+esp_uuid() {
+  if [[ -n ${BESLINTU_ESP_UUID:-} ]]; then
+    [[ $BESLINTU_ESP_UUID = none ]] || echo "$BESLINTU_ESP_UUID"; return 0
+  fi
+  local dev disk
+  dev=$(findmnt -rn -o SOURCE --target "$V" | head -1)
+  [[ -b $dev ]] || return 0
+  disk=$(lsblk -no PKNAME "$dev" | head -1)
+  [[ -n $disk ]] || return 0
+  # GPT or MBR EFI type; Ventoy's own VTOYEFI partition never counts.
+  lsblk -Pno UUID,PARTTYPE,LABEL "/dev/$disk" | python3 -c '
+import shlex, sys
+for line in sys.stdin:
+    p = dict(kv.split("=", 1) for kv in shlex.split(line))
+    if p["PARTTYPE"].lower() in ("c12a7328-f81f-11d2-ba4b-00a0c93ec93b", "0xef") \
+            and p["LABEL"] != "VTOYEFI" and p["UUID"]:
+        print(p["UUID"]); break'
+}
+ESP=$(esp_uuid)
+
+ESP="$ESP" python3 - "$V" ventoy/script/*.yaml <<'PY'
 import json, os, sys, fnmatch, shutil
 root, templates = sys.argv[1], [os.path.basename(t) for t in sys.argv[2:]]
+esp = os.environ.get("ESP", "")
 # Main first: Ventoy highlights the first template.
 mine = ["/ventoy/script/" + t for t in sorted(templates, key=lambda t: ("main" not in t, t))]
 isos = []
@@ -57,6 +86,47 @@ if os.path.isdir(os.path.join(root, "ISO")):
     control = [c for c in cfg.get("control", []) if "VTOY_DEFAULT_SEARCH_ROOT" not in c]
     control.append({"VTOY_DEFAULT_SEARCH_ROOT": "/ISO"})
     cfg["control"] = control
+# F6 menu entry that starts the Beslintu install on this disk.
+MARK = "# Written by Beslintu's scripts/ventoy-setup"
+DEFAULT = "F6>Beslintu"
+grub = os.path.join(root, "ventoy", "ventoy_grub.cfg")
+grub_ours = not os.path.exists(grub) or open(grub, errors="replace").read().startswith(MARK)
+control = cfg.get("control", [])
+had_default = any(c.get("VTOY_DEFAULT_IMAGE") == DEFAULT for c in control)
+control = [c for c in control if c.get("VTOY_DEFAULT_IMAGE") != DEFAULT
+           and not (had_default and c.get("VTOY_MENU_TIMEOUT") == "3")]
+if not grub_ours:
+    print("==> ventoy/ventoy_grub.cfg is your own, so no Beslintu entry was added to it.")
+elif esp:
+    with open(grub + ".tmp", "w") as fh:
+        fh.write(f'''{MARK}; run it again to update.
+# Starts the Beslintu install on this disk (EFI boot partition {esp}).
+menuentry "Beslintu" --class=custom {{
+    if search --no-floppy --fs-uuid --set=root {esp}; then
+        chainloader /EFI/ubuntu/shimx64.efi
+    else
+        echo "Beslintu's boot partition {esp} was not found."
+    fi
+}}
+menuentry "Back to the ISO list" --class=vtoyret VTOY_RET {{
+    echo "Return ..."
+}}
+''')
+    os.replace(grub + ".tmp", grub)
+    if any("VTOY_DEFAULT_IMAGE" in c for c in control):
+        print("==> Ventoy already has a default entry of yours; Beslintu is in the F6 menu.")
+    else:
+        control.append({"VTOY_DEFAULT_IMAGE": DEFAULT})
+        if not any("VTOY_MENU_TIMEOUT" in c for c in control):
+            control.append({"VTOY_MENU_TIMEOUT": "3"})
+        print(f"==> Ventoy starts Beslintu (boot partition {esp}) after 3 s; Esc for the ISOs")
+elif os.path.exists(grub):
+    os.remove(grub)
+    print("==> No Beslintu install on this disk: Beslintu entry removed")
+if control:
+    cfg["control"] = control
+else:
+    cfg.pop("control", None)
 tmp = cfg_path + ".tmp"
 with open(tmp, "w") as fh:
     json.dump(cfg, fh, indent=4); fh.write("\n")

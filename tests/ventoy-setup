@@ -1,0 +1,69 @@
+#!/bin/bash
+# Tests scripts/ventoy-setup on a throwaway folder standing in for the Ventoy
+# partition. BESLINTU_ESP_UUID stands in for the Beslintu boot partition on the
+# same disk ("none" = the disk has no Beslintu). Usage: tests/ventoy-setup
+set -u
+cd "$(dirname "$0")/.."
+T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+FAILS=0
+pass() { echo "  PASS $1"; }
+fail() { echo "  FAIL $1"; FAILS=$((FAILS + 1)); }
+check() { local d=$1; shift; if "$@" >/dev/null 2>&1; then pass "$d"; else fail "$d"; fi; }
+ctl() {  # ctl DIR KEY: value of KEY in ventoy.json's control list (empty if unset)
+  python3 -c 'import json,sys
+c=json.load(open(sys.argv[1]+"/ventoy/ventoy.json")).get("control",[])
+v=[d[sys.argv[2]] for d in c if sys.argv[2] in d]
+print(v[0] if len(v)==1 else ("DUPLICATE" if v else ""))' "$1" "$2"
+}
+fresh() {  # fresh DIR: Ventoy partition with an ISO and a setting of the owner's
+  rm -rf "$1"; mkdir -p "$1/ISO" "$1/ventoy"
+  : > "$1/ISO/ubuntu-26.04.1-desktop-amd64.iso"
+  echo '{"control": [{"VTOY_MENU_LANGUAGE": "en_US"}]}' > "$1/ventoy/ventoy.json"
+}
+run() { BESLINTU_ESP_UUID=$1 scripts/ventoy-setup "$2" >"$T/out" 2>&1; }
+
+echo "== Disk with Beslintu"
+V=$T/v; fresh "$V"
+check "ventoy-setup succeeds" run ABCD-1234 "$V"
+G=$V/ventoy/ventoy_grub.cfg
+check "Beslintu entry written" grep -q '^menuentry "Beslintu"' "$G"
+check "entry finds Beslintu's boot partition by its ID" grep -q 'search --no-floppy --fs-uuid --set=root ABCD-1234' "$G"
+check "entry starts Beslintu's signed boot loader" grep -q 'chainloader /EFI/ubuntu/shimx64.efi' "$G"
+check "entry to go back to the ISO list" grep -q 'VTOY_RET' "$G"
+if command -v grub-script-check >/dev/null; then
+  check "menu file is valid GRUB script" grub-script-check "$G"
+fi
+check "Ventoy opens the Beslintu entry by default" test "$(ctl "$V" VTOY_DEFAULT_IMAGE)" = "F6>Beslintu"
+check "after 3 seconds" test "$(ctl "$V" VTOY_MENU_TIMEOUT)" = 3
+check "ISO list setting kept" test "$(ctl "$V" VTOY_DEFAULT_SEARCH_ROOT)" = /ISO
+check "owner's own setting kept" test "$(ctl "$V" VTOY_MENU_LANGUAGE)" = en_US
+check "install menu still there" grep -q beslintu-main.yaml "$V/ventoy/ventoy.json"
+check "runs again" run ABCD-1234 "$V"
+check "no duplicate settings after a second run" test "$(ctl "$V" VTOY_DEFAULT_IMAGE)" = "F6>Beslintu"
+check "new boot partition ID replaces the old one" bash -c "BESLINTU_ESP_UUID=EF01-2345 scripts/ventoy-setup '$V' && grep -q EF01-2345 '$G' && ! grep -q ABCD-1234 '$G'"
+
+echo "== Disk without Beslintu"
+check "ventoy-setup succeeds" run none "$V"
+check "Beslintu entry removed" test ! -e "$G"
+check "no default entry" test -z "$(ctl "$V" VTOY_DEFAULT_IMAGE)"
+check "no timeout" test -z "$(ctl "$V" VTOY_MENU_TIMEOUT)"
+check "owner's own setting kept" test "$(ctl "$V" VTOY_MENU_LANGUAGE)" = en_US
+
+echo "== Owner's own F6 menu"
+fresh "$V"; printf 'menuentry "Mine" {\n  true\n}\n' > "$G"
+check "ventoy-setup succeeds" run ABCD-1234 "$V"
+check "owner's menu file untouched" grep -q '"Mine"' "$G"
+check "no Beslintu default over the owner's menu" test -z "$(ctl "$V" VTOY_DEFAULT_IMAGE)"
+check "says why" grep -q 'ventoy_grub.cfg' "$T/out"
+check "disk without Beslintu leaves the owner's menu too" bash -c "BESLINTU_ESP_UUID=none scripts/ventoy-setup '$V' && grep -q Mine '$G'"
+
+echo "== Owner's own default entry"
+fresh "$V"
+echo '{"control": [{"VTOY_DEFAULT_IMAGE": "/ISO/other.iso"}, {"VTOY_MENU_TIMEOUT": "10"}]}' > "$V/ventoy/ventoy.json"
+check "ventoy-setup succeeds" run ABCD-1234 "$V"
+check "owner's default kept" test "$(ctl "$V" VTOY_DEFAULT_IMAGE)" = /ISO/other.iso
+check "owner's timeout kept" test "$(ctl "$V" VTOY_MENU_TIMEOUT)" = 10
+check "Beslintu entry still in the F6 menu" grep -q '^menuentry "Beslintu"' "$G"
+check "removing Beslintu keeps the owner's settings" bash -c "BESLINTU_ESP_UUID=none scripts/ventoy-setup '$V' && test \"\$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[\"control\"])' '$V/ventoy/ventoy.json')\" != '[]'"
+
+[ $FAILS -eq 0 ] && echo "ALL PASSED" || { echo "$FAILS FAILED"; exit 1; }

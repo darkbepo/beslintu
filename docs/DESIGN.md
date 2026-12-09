@@ -149,3 +149,9 @@ receives them as ordinary system updates.
   which runs the published `bootstrap.sh` (one install path for every route).
 - `scripts/ventoy-setup` copies the answer files and merges an auto-install
   entry per Ubuntu 26.04 ISO into `ventoy/ventoy.json`, keeping other settings.
+- When the disk also holds Beslintu, ventoy-setup adds a "Beslintu" entry to
+  Ventoy's F6 menu (`ventoy/ventoy_grub.cfg`) that chainloads
+  `/EFI/ubuntu/shimx64.efi` from Beslintu's EFI partition, found by its
+  filesystem ID, and makes it Ventoy's default after 3 s (Esc: ISO list). A
+  PC without a saved boot entry starts Ventoy's loader, the first on the disk.
+  An F6 menu or default entry of the owner's own is left alone.

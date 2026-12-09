@@ -176,3 +176,10 @@ with Ubuntu's own switches (vendor.conf, update-notifier settings,
 `Prompt=never`) and diversions, adding only one SSH line of its own, because
 Beslintu already updates by itself and the rest is Ubuntu advertising; the
 apps themselves stay installed so nothing that depends on them breaks.
+
+## 0027: The portable disk boots Beslintu through Ventoy's menu
+On a PC that has never seen the dev disk, the firmware starts Ventoy's loader
+(the first EFI loader on the disk) and Beslintu wasn't offered (owner,
+2026-12-09, second L14). Ventoy's F6 menu now gets a Beslintu entry, opened by
+default after 3 s, rather than changing Ventoy's own files or the partition
+order, so Ventoy updates and the ISO menu keep working.
