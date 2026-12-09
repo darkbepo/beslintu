@@ -22,7 +22,7 @@ to DECISIONS.md (Steam repo, i386, games package).
 - [x] Container test: Valve's repo and key present, i386 on, GameMode installed
 - [x] Container test: the helper installs Steam once and doesn't reinstall it after removal
 - [x] Container test: removing `beslintu-games` leaves the rest of Beslintu working
-- [ ] Upgrade from the published repo passes (runs in `scripts/release`, ticket 05)
+- [x] Upgrade from the published repo passes (2026.12.09.3 to .5 in `scripts/release`)
 - [x] Removing the package leaves i386 on (logged in the decision)
 - [x] DESIGN.md and DECISIONS.md updated in the same commit
 
