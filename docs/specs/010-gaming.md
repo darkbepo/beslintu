@@ -1,6 +1,6 @@
 # 010: Games just work
 
-Status: ready-for-agent
+Status: in-progress
 Blocked by: None
 Milestone: M5
 Goals: G5, G1, G2

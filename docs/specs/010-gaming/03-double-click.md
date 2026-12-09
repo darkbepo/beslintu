@@ -1,7 +1,8 @@
 # 03: Double-click Windows games
 
-Status: ready-for-agent
+Status: in-progress
 Blocked by: 01
+Claimed by: Claude Code · manly-nvme · 2026-12-09 22:49
 Milestone: M5
 Goals: G5
 

@@ -23,4 +23,4 @@
 ## M5: Gaming
 - Goals: G5, G1, G2
 - Done when: `beslintu-games` is on stable, and on this laptop and the family PC with NVIDIA a Steam game, a Heroic (Epic/GOG) game and a double-clicked DRM-free Windows installer play without setup (spec 010).
-- Status: planned
+- Status: active
