@@ -24,12 +24,15 @@ work stopped). `README.md` covers the packages and the release commands;
 1. **Ticket 009/05**: how the owner installs the real PC. Started from the
    enclosure, the installer pre-selects the enclosure's own disk (the dev
    disk) as the target; from a USB stick written with the ISO it doesn't.
-   See the ticket's comments. M4 is done when that PC reaches the Beslintu
-   desktop with the apps.
+   See the ticket's comments. The owner chose the enclosure and picks the
+   drive by hand. M4 is done when that PC reaches the Beslintu desktop with
+   the apps.
 2. **Owner checks**: the TV colour check on the X13 (spec 007; set the range
    to automatic first) and the SSH card (spec 005).
 3. Promote 2026.12.09.3 to stable when the owner wants it, then rebuild the
-   ISO.
+   ISO and run `scripts/site-deploy` so beslintu.polisi.dk offers it (it asks
+   for the Mac mini's sudo password at the end; type it in time or sudo times
+   out, then rerun only `ssh -t macmini 'sudo sh ~/beslintu-site/activate.sh'`).
 4. **VM tooling** (`~/.cache/beslintu-vm/`, outside the repo):
    `run-iso.sh ISO [net|nonet] [fresh]` installs from an ISO with Secure Boot
    (`run-iso.sh - net` boots the installed disk);

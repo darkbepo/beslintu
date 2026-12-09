@@ -2,6 +2,13 @@
 
 Newest at the top.
 
+## 2026-12-09: Download site with the installer ISO
+- By: Claude Code · manly-nvme
+- Done: beslintu.polisi.dk is now one simple page ("Get better. Get Beslintu.") with a download button for the installer ISO and its SHA-256; `scripts/site-deploy` publishes the newest ISO to the Mac mini and puts back the Caddy site block that had gone missing (decision 0029). Checked live: page, 6.5 GB ISO and checksum all match. The Mac mini is on Tailscale, reachable as `ssh macmini-ts`.
+- Next: Owner installs a real family PC from the enclosure, choosing the PC's own drive (ticket 009/05); then M4 is done. Still open: 005 and 007 owner checks; promote 2026.12.09.3, rebuild the ISO and redeploy the site when wanted.
+- Blockers: None.
+- Spec status: 009 in-progress (01 to 04 done, 05 waits for the owner).
+
 ## 2026-12-09: Beslintu installer ISO (M4, tickets 01 to 04)
 - By: Claude Code · manly-nvme
 - Done: `scripts/build-iso` makes the Beslintu installer ISO from Ubuntu's (Secure Boot kept), with the family answer file, stable's base and look packages, the Beslintu boot menu, splash and live desktop; `tests/iso-check` passes. VM installs from it worked online and offline (offline: Beslintu login at once, apps after it goes online). Family installs moved from the Ventoy answer file to this ISO, which `build-iso` copies to the enclosure; checked booting the real enclosure in the VM. The Ventoy F6 default also started the disk's own Beslintu in the VM.
