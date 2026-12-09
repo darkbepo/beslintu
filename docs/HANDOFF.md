@@ -33,10 +33,10 @@ work stopped). `README.md` covers the packages and the release commands;
    `~/.cache/beslintu-vm/run.sh install|boot [net|nonet]` (QEMU with the
    Ventoy ISO and answer file, QMP socket for screenshots). The old VM disk is
    gone, so start with `install`.
-5. M3 end: `docs/BRANDING.md` is current (2026-12-09), but three rows are
-   still Ubuntu and unplanned (first-login welcome, Software Updater, motd
-   texts). Ask the owner whether to plan them in M3 or move them to the
-   backlog, then mark M3 done (the installer row belongs to M4).
+5. M3 end: the branding checklist is at 1 (the installer, M4) since spec 008
+   (2026.12.09.3 on testing). Mark M3 done once ticket 004/04's VM and
+   dev disk splash checks are done; promote 2026.12.09.3 to stable when
+   the owner wants it.
 6. Spec 004 is the last planned spec. The next step is agreeing on M4 with
    the owner.
 

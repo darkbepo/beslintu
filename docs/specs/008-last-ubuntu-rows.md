@@ -1,6 +1,6 @@
 # 008: The last three Ubuntu rows: welcome, Software Updater, SSH message
 
-Status: in-progress
+Status: done
 Blocked by: None
 Milestone: M3
 Goals: G3, G2
@@ -66,14 +66,14 @@ Design change: DESIGN.md (branding section) and a new decision in
 DECISIONS.md, in the implementing commit.
 
 ## Acceptance criteria
-- [ ] New user's first login on a real machine: no Ubuntu Pro or Insights
+- [x] New user's first login on a real machine: no Ubuntu Pro or Insights
       page, the eclipse logo instead of the mascot
-- [ ] Software Updater doesn't open by itself; "restart required" still
+- [x] Software Updater doesn't open by itself; "restart required" still
       shows after a kernel update; no "new Ubuntu release" offer
-- [ ] `ssh` login shows the Beslintu line and no Ubuntu links or Pro advert
-- [ ] Upgrading from the published version adds the diversions without
+- [x] `ssh` login shows the Beslintu line and no Ubuntu links or Pro advert
+- [x] Upgrading from the published version adds the diversions without
       questions; removing beslintu-base gives Ubuntu's files back unchanged
-- [ ] `docs/BRANDING.md`: these three rows Beslintu or n/a; open count 1
+- [x] `docs/BRANDING.md`: these three rows Beslintu or n/a; open count 1
       (the installer, M4); M3 marked done if the 004 checks are also done
 
 ## Test seams
@@ -104,3 +104,4 @@ DECISIONS.md, in the implementing commit.
   test only catches the ones named here.
 
 ## Comments
+- 2026-12-09 (Claude Code): Released as 2026.12.09.3 and checked by the owner. M3 stays active only for spec 004's VM and dev disk splash checks.

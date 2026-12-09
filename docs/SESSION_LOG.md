@@ -2,6 +2,13 @@
 
 Newest at the top.
 
+## 2026-12-09: Last Ubuntu rows gone (spec 008)
+- By: Claude Code · manly-nvme
+- Done: The first-login welcome skips Ubuntu's Pro and Insights pages and shows the eclipse logo; Software Updater no longer opens by itself or offers a new Ubuntu release; the SSH message shows one Beslintu line instead of Ubuntu's links and Pro advert (decision 0026). Released to testing as 2026.12.09.3 (ALL PASSED), dev disk updated, owner checked the welcome with a test user. The branding checklist is down to the installer (M4).
+- Next: Remove the test user (`sudo deluser --remove-home welcometest`) and reboot the dev disk (restart required). Promote 2026.12.09.3 when the owner wants it. M3 waits only for ticket 004/04's VM and dev disk splash checks.
+- Blockers: None.
+- Spec status: 008 done; 004 in-progress (VM checks); 006 and 007 in-progress (owner checks).
+
 ## 2026-12-09: TV colour service; 2026.12.09.1 on stable
 - By: Claude Code · manly-nvme
 - Done: Videos on the X13's Samsung TV showed colour bands because Intel sends limited range to TVs; full range fixed it and is saved there. beslintu-look now has a TV colour service (spec 007, decision 0025): on TVs that report they can take full range it switches at once; on others it asks once per TV and shows a test card. Released as 2026.12.09.1 together with the login eclipse (spec 006) and promoted to stable.
