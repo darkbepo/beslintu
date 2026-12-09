@@ -1,7 +1,7 @@
 # 05: Owner installs a real family PC
 
 Status: ready-for-agent
-Blocked by: 03, 04
+Blocked by: None
 Milestone: M4
 Goals: G4
 
@@ -16,3 +16,9 @@ reaches the Beslintu desktop with the apps and updates itself.
 - [ ] M4 marked done
 
 ## Comments
+- 2026-12-09: started from the Ventoy enclosure, the installer's "Erase disk"
+  page pre-selects the enclosure (sda, the dev disk), not the PC's own disk:
+  under Ventoy the boot medium is `/dev/mapper/ventoy`, so the installer
+  doesn't know to hide it. Next → Install there would wipe the dev disk.
+  Written to a USB stick, the ISO is the boot medium and is hidden as usual.
+  How the owner installs the real PC is the owner's call.
