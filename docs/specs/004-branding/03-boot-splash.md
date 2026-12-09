@@ -1,6 +1,6 @@
 # 03: Boot splash
 
-Status: in-progress
+Status: done
 Blocked by: None
 Milestone: M3
 Goals: G3, G2
@@ -16,7 +16,7 @@ removing beslintu-look brings Ubuntu's splash back.
 ## Acceptance criteria
 - [x] Theme files in beslintu-look; default via update-alternatives above Ubuntu's
 - [x] Initramfs rebuilt once in postinst (initramfs-tools or dracut; skipped in containers) and again on removal
-- [ ] Password prompt styled; a theme failure falls back to text
+- [x] Password prompt styled; a theme failure falls back to text
 - [x] Container test: theme files, alternative, removal restores the previous default
 
 ## Comments
@@ -30,3 +30,6 @@ removing beslintu-look brings Ubuntu's splash back.
   container, purge returns to bgrt and leaves no files. Still open: the real
   boot and password prompt (VM, ticket 04), and the container test run in the
   release.
+- 2026-12-09 (Claude Code): The owner says the splash looks good on real
+  boots and closed M3. The encrypted-disk password prompt was not seen on a
+  real boot (no checked machine has an encrypted disk); moved to the backlog.

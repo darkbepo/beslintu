@@ -2,6 +2,13 @@
 
 Newest at the top.
 
+## 2026-12-09: M3 done
+- By: Claude Code · manly-nvme
+- Done: The owner checked the install on the family PCs (instead of the VM) and says the boot splash looks good, so tickets 004/03 and 04, spec 004 and M3 are done. The branding checklist's only Ubuntu row is the installer, which belongs to M4.
+- Next: Owner reboots the dev disk. Agree on M4 (installer ISO) with the owner. The encrypted-disk password prompt is in the backlog. Still open: 005 and 007 owner checks; promote 2026.12.09.3 when wanted.
+- Blockers: None.
+- Spec status: 004 done (M3 done); 005 and 007 in-progress.
+
 ## 2026-12-09: Login eclipse checked by the owner (spec 006 done)
 - By: Claude Code · manly-nvme
 - Done: The owner checked the dev disk login screen: the eclipse sits behind the picture and looks right. Spec 006 and its tickets are done. The container test now prints the real error when the keyring setup or updater dry-run checks fail (both failed for no clear reason on stable runs).

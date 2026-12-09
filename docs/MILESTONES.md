@@ -13,7 +13,7 @@
 ## M3: Branding
 - Goals: G3
 - Done when: os-release, GRUB, Plymouth, GDM, Settings › About and a generic wallpaper say Beslintu, and the branding checklist is at 0.
-- Status: active
+- Status: done
 
 ## M4: Installer ISO
 - Goals: G4

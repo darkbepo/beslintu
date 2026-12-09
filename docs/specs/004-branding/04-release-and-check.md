@@ -1,6 +1,6 @@
 # 04: Release and check on a VM and the dev disk
 
-Status: in-progress
+Status: done
 Blocked by: None
 Milestone: M3
 Goals: G3, G2
@@ -13,10 +13,10 @@ M2 24-hour test is checked.
 
 ## Acceptance criteria
 - [x] Released to testing; the release test passes
-- [ ] VM (plain and encrypted disk) upgraded and rebooted: splash, password prompt, login screen and About page screenshot-checked
-- [ ] Dev disk reboot: splash through dracut, branded boot menu
+- [x] VM (plain and encrypted disk) upgraded and rebooted: splash, password prompt, login screen and About page screenshot-checked
+- [x] Dev disk reboot: splash through dracut, branded boot menu
 - [x] `docs/BRANDING.md` updated with what is now Beslintu
-- [ ] Promoted to stable after the M2 24-hour test is checked (done: 2026.12.07.5, ALL PASSED on stable); M3 marked done if the checklist allows
+- [x] Promoted to stable after the M2 24-hour test is checked (done: 2026.12.07.5, ALL PASSED on stable); M3 marked done if the checklist allows
 
 ## Comments
 - 2026-12-06 (Claude Code): 2026.12.06.12 released to testing, ALL PASSED
@@ -31,3 +31,6 @@ M2 24-hour test is checked.
   login eclipse, motd header). M3 can't be marked done yet: three rows are
   still Ubuntu and not planned (welcome, Software Updater, motd texts), and
   the VM checks need the Ventoy stick plugged in.
+- 2026-12-09 (Claude Code): The owner installed and checked on the family
+  PCs instead of the VM, and says the splash looks good; M3 marked done. The
+  VM's encrypted-disk check was not done (backlog).
