@@ -2,6 +2,13 @@
 
 Newest at the top.
 
+## 2026-12-09: Gaming package built (M5, spec 010 tickets 01 to 04)
+- By: Claude Code · manly-nvme
+- Done: New removable `beslintu-games`, recommended by `beslintu-desktop` and installed once by the vendor-apps helper (so existing machines get it): Steam from Valve's repo with i386, Heroic and umu-launcher from GitHub releases, one GE-Proton per machine, GameMode, the 32-bit NVIDIA libraries where the driver is, and `.exe`/`.msi` files opening with Proton by double-click, with installed games added to the app menu. Decisions 0030 to 0032. The container test passes (test key, fresh install path), and so does a new runner test.
+- Next: Ticket 010/05: owner runs `scripts/release` (its upgrade-from-published test hasn't run yet), then plays a Steam game, an Epic/GOG game in Heroic and a double-clicked DRM-free installer on this laptop and the NVIDIA PC. No real game has run with Proton yet; the first one happens there. Still open: ticket 009/05 (real PC install), the 005 and 007 owner checks.
+- Blockers: Release needs the owner (signing key). A real Proton test from here was blocked by the permission check.
+- Spec status: 010 in-progress (01 to 04 done, 05 waits for release and the owner); 009 in-progress (05 waits for the owner).
+
 ## 2026-12-09: Download site with the installer ISO
 - By: Claude Code · manly-nvme
 - Done: beslintu.polisi.dk is now one simple page ("Get better. Get Beslintu.") with a download button for the installer ISO and its SHA-256; `scripts/site-deploy` publishes the newest ISO to the Mac mini and puts back the Caddy site block that had gone missing (decision 0029). Checked live: page, 6.5 GB ISO and checksum all match. The Mac mini is on Tailscale, reachable as `ssh macmini-ts`.
