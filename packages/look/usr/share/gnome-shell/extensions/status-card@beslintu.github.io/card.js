@@ -1,4 +1,4 @@
-// What the Beslintu status card shows. Pure functions only: no GNOME Shell
+// What the Beslintu status card shows (disks, temperatures, power, updates). Pure functions only: no GNOME Shell
 // imports, so the release test runs them with plain gjs (tests/status-card.js).
 
 const GB = 1024 ** 3;
@@ -187,4 +187,40 @@ export function powerReading(p, nowS) {
         ? measured / PSU_EFFICIENCY + REST_W.desktop
         : measured + REST_W.laptop;
     return {name: 'Power', text: `≈ ${formatWatts(total)}`, parts: parts.join(' · ')};
+}
+
+// --- Updates ----------------------------------------------------------------
+export const UPDATES_AMBER_DAYS = 14;
+export const UPDATES_RED_DAYS = 30;
+
+// When the PC last updated: the newest of the stamps (seconds), or null.
+export function lastUpdate(stamps) {
+    const known = stamps.filter(s => Number.isFinite(s));
+    return known.length ? Math.max(...known) : null;
+}
+
+const dayStart = s => {
+    const d = new Date(s * 1000);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+};
+
+// {text, level} for the card's last line, or null without a Beslintu version.
+// Days count in local calendar days; a long gap turns amber, then red.
+export function updateLine(version, updatedS, nowS) {
+    if (!version)
+        return null;
+    if (!Number.isFinite(updatedS))
+        return {text: `Beslintu ${version}`, level: 'normal'};
+    const days = Math.max(0, Math.round((dayStart(nowS) - dayStart(updatedS)) / 86400000));
+    let when;
+    if (days === 0)
+        when = 'updated today';
+    else if (days === 1)
+        when = 'updated yesterday';
+    else if (days < UPDATES_RED_DAYS)
+        when = `updated ${days} days ago`;
+    else
+        when = `not updated for ${days} days`;
+    const lvl = days >= UPDATES_RED_DAYS ? 'red' : days >= UPDATES_AMBER_DAYS ? 'amber' : 'normal';
+    return {text: `Beslintu ${version} · ${when}`, level: lvl};
 }

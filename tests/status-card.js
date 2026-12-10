@@ -144,6 +144,29 @@ check('no sensors, no file, old file or bad text: no row',
         C.powerReading(C.parsePower('garbage'), NOW)],
     [null, null, null, null]);
 
+// --- Updates (version and when the PC last updated) ------------------------
+// Local calendar days; 2026-12-11 14:00 local time is "now".
+const at = (y, m, d, h = 12) => new Date(y, m - 1, d, h).getTime() / 1000;
+const NOWU = at(2026, 12, 11, 14);
+check('updated earlier today, even just after midnight',
+    [C.updateLine('2026.12.11.1', at(2026, 12, 11, 0), NOWU)],
+    [{text: 'Beslintu 2026.12.11.1 · updated today', level: 'normal'}]);
+check('yesterday late evening is yesterday, not today',
+    C.updateLine('2026.12.10.7', at(2026, 12, 10, 23), NOWU).text, 'Beslintu 2026.12.10.7 · updated yesterday');
+check('a few days ago', C.updateLine('1', at(2026, 12, 6), NOWU),
+    {text: 'Beslintu 1 · updated 5 days ago', level: 'normal'});
+check('two weeks without updates: amber', C.updateLine('1', at(2026, 11, 27), NOWU).level, 'amber');
+check('a month without updates: red, says so plainly', C.updateLine('1', at(2026, 11, 10), NOWU),
+    {text: 'Beslintu 1 · not updated for 31 days', level: 'red'});
+check('no update time known: the version alone', C.updateLine('1', null, NOWU),
+    {text: 'Beslintu 1', level: 'normal'});
+check('a clock set back (update "in the future"): today', C.updateLine('1', at(2026, 12, 12), NOWU).text,
+    'Beslintu 1 · updated today');
+check('no version (not Beslintu): no line', C.updateLine(null, NOWU, NOWU), null);
+check('the newer of the two update stamps counts', C.lastUpdate([at(2026, 12, 1), null, at(2026, 12, 9)]),
+    at(2026, 12, 9));
+check('no stamps: unknown', C.lastUpdate([null, null]), null);
+
 if (failed) {
     print(`${failed} failed`);
     system.exit(1);

@@ -30,3 +30,6 @@
 .beslintu-status-card .amber .bsc-fill { background-color: #f5a623; }
 .beslintu-status-card .red .bsc-value { color: #ff5c57; }
 .beslintu-status-card .red .bsc-fill { background-color: #e01b24; }
+.beslintu-status-card .bsc-updates { color: rgba(255, 255, 255, 0.6); font-size: 9pt; }
+.beslintu-status-card .bsc-updates.amber { color: #f5a623; }
+.beslintu-status-card .bsc-updates.red { color: #ff5c57; font-weight: bold; }

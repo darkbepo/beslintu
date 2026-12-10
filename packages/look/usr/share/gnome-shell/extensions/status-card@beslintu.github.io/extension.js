@@ -1,7 +1,7 @@
 // Beslintu status card: a see-through card on the desktop, top left of the
-// main screen, with free disk space, temperatures and power use. Windows cover it like
-// the wallpaper; it takes no clicks. All decisions live in card.js; this file
-// only reads files, calls card.js and draws.
+// main screen, with free disk space, temperatures, power use and updates.
+// Windows cover it like the wallpaper; it takes no clicks. All decisions live
+// in card.js; this file only reads files, calls card.js and draws.
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
 import Clutter from 'gi://Clutter';
@@ -24,6 +24,12 @@ const DISK_EVERY = 6;       // ticks between free-space refreshes (30 s)
 const HWMON = '/sys/class/hwmon';
 // From beslintu-power (spec 012); the variable is for tests only.
 const POWER_FILE = GLib.getenv('BESLINTU_POWER_FILE') ?? '/run/beslintu-power/power';
+// Version, and when the PC last updated: the automatic updater's last run or
+// Beslintu's own last update, whichever is newer. BESLINTU_ROOT: tests only.
+const ROOT = GLib.getenv('BESLINTU_ROOT') ?? '';
+const VERSION_FILE = `${ROOT}/usr/lib/beslintu/version`;
+const UPDATE_STAMPS = [`${ROOT}/var/lib/apt/periodic/upgrade-stamp`, VERSION_FILE];
+const UPDATE_EVERY = 60;    // ticks between update-line refreshes (5 min)
 
 const isCancel = e => e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED);
 
@@ -141,6 +147,19 @@ class TempLine {
     }
 }
 
+// Modified time of a file in seconds, or null.
+async function mtime(path, cancel) {
+    try {
+        const info = await Gio.File.new_for_path(path).query_info_async('time::modified',
+            Gio.FileQueryInfoFlags.NONE, GLib.PRIORITY_LOW, cancel);
+        return info.get_attribute_uint64('time::modified');
+    } catch (e) {
+        if (isCancel(e))
+            throw e;
+        return null;
+    }
+}
+
 // Power use on one line: the total right after the name, the measured parts
 // small on the right.
 class PowerRow {
@@ -177,6 +196,10 @@ export default class StatusCardExtension extends Extension {
         this._power = new PowerRow();
         this._power.actor.hide();
         this._card.add_child(this._power.actor);
+        this._updates = new St.Label({style_class: 'bsc-updates'});
+        this._updates.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+        this._updates.hide();
+        this._card.add_child(this._updates);
         this._card.hide();   // until there is something to show
         Main.layoutManager._backgroundGroup.add_child(this._card);
 
@@ -204,7 +227,7 @@ export default class StatusCardExtension extends Extension {
         for (const [obj, id] of this._signals)
             obj.disconnect(id);
         this._card.destroy();
-        this._card = this._disks = this._temps = this._power = this._signals = this._cancel = this._timer = null;
+        this._card = this._disks = this._temps = this._power = this._updates = this._signals = this._cancel = this._timer = null;
         this._sensors = [];
         this._tempLine = null;
     }
@@ -236,6 +259,8 @@ export default class StatusCardExtension extends Extension {
             }
             await this._readPower(cancel);
             await this._readTemps(cancel);
+            if (this._ticks % UPDATE_EVERY === 0)
+                await this._readUpdates(cancel);
             this._ticks++;
         } catch (e) {
             if (!isCancel(e))
@@ -298,6 +323,19 @@ export default class StatusCardExtension extends Extension {
         const p = this._powerData = Card.parsePower(await readOpt(POWER_FILE, cancel));
         this._power.set(Card.powerReading(p, Math.floor(Date.now() / 1000)));
         this._update();
+    }
+
+    async _readUpdates(cancel) {
+        const stamps = [];
+        for (const p of UPDATE_STAMPS)
+            stamps.push(await mtime(p, cancel));
+        const line = Card.updateLine(await readOpt(VERSION_FILE, cancel), Card.lastUpdate(stamps),
+            Math.floor(Date.now() / 1000));
+        this._updates.visible = !!line;
+        if (line) {
+            this._updates.text = line.text;
+            this._updates.style_class = `bsc-updates ${line.level}`;
+        }
     }
 
     _update() {
