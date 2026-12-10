@@ -1,6 +1,6 @@
 # 011: Everyday things just work
 
-Status: in-progress
+Status: done
 Blocked by: None
 Milestone: M6
 Goals: G6, G4, G1, G2
