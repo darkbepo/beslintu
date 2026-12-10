@@ -1,0 +1,9 @@
+#!/bin/sh
+set -e
+# Installed again after a removal: CoolerControl's service runs again.
+if [ "$1" = configure ] && [ -d /run/systemd/system ] && \
+   [ -e /usr/lib/systemd/system/coolercontrold.service ]; then
+  systemctl enable --now coolercontrold.service >/dev/null 2>&1 || true
+fi
+#DEBHELPER#
+exit 0

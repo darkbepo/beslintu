@@ -1,0 +1,29 @@
+# Beslintu hardware: the vendor-apps steps for CoolerControl. Sourced by
+# vendor-apps (through vendor-apps.d/60-hardware), which provides log,
+# installed, done_once, mark, wanted, APT and TMP. Defines functions only.
+HW=/usr/lib/beslintu/hardware
+CC_KEY=/usr/share/keyrings/coolercontrol-archive-keyring.gpg
+CC_SOURCES=/etc/apt/sources.list.d/coolercontrol.sources
+
+# CoolerControl's repo, written as its own setup script writes it. A source
+# the user or CoolerControl already wrote is left alone. Purging
+# beslintu-hardware removes only what this wrote (marked in the state dir).
+hardware_cc_repo(){
+  [ -e "$CC_SOURCES" ] && return 0
+  install -m 644 "$HW/coolercontrol-archive-keyring.gpg" "$CC_KEY"
+  install -m 644 "$HW/coolercontrol.sources" "$CC_SOURCES"
+  mark coolercontrol-repo
+  log "added CoolerControl's apt repo"
+}
+
+# --- CoolerControl (fan control), first time only; apt updates it later ----
+hardware_coolercontrol(){
+  installed coolercontrol && mark coolercontrol
+  done_once coolercontrol && return 0
+  hardware_cc_repo
+  apt-get update -q -o Dir::Etc::sourcelist="$CC_SOURCES" -o Dir::Etc::sourceparts=- \
+    -o APT::Get::List-Cleanup=0 >"$TMP/cc-update.log" 2>&1 || { log "coolercontrol: could not refresh its repo, will retry"; tail -3 "$TMP/cc-update.log"; return 0; }
+  if "${APT[@]}" install coolercontrol >"$TMP/coolercontrol.log" 2>&1; then
+    mark coolercontrol; log "installed coolercontrol $(dpkg-query -W -f '${Version}' coolercontrol)"
+  else log "could not install coolercontrol, will retry"; tail -3 "$TMP/coolercontrol.log"; fi
+}

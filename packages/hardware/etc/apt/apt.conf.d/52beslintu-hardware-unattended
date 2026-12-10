@@ -1,0 +1,2 @@
+// Beslintu hardware: automatic updates also take CoolerControl from its repo.
+Unattended-Upgrade::Origins-Pattern:: "origin=CoolerControl";

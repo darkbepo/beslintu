@@ -1,0 +1,8 @@
+# CoolerControl's repo, exactly as its own setup script writes it
+# (https://apt.coolercontrol.org/setup.sh), so the two never conflict.
+Types: deb
+URIs: https://apt.coolercontrol.org/ubuntu
+Suites: stable
+Components: main
+Architectures: amd64
+Signed-By: /usr/share/keyrings/coolercontrol-archive-keyring.gpg

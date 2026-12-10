@@ -1,0 +1,4 @@
+# Sourced by vendor-apps: Beslintu hardware (beslintu-hardware). Removing
+# that package removes this file, so nothing here runs any more.
+. /usr/lib/beslintu/hardware/steps
+hardware_coolercontrol

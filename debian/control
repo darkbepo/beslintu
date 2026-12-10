@@ -63,6 +63,17 @@ Description: Beslintu games: Steam, Heroic and Windows games by double-click
  .
  Removing this package leaves the installed launchers and games working.
 
+Package: beslintu-hardware
+Architecture: all
+Depends: ${misc:Depends}, beslintu-apps (= ${binary:Version}), openrgb
+Description: Beslintu hardware: RGB lights and fan modes on desktops
+ Installs OpenRGB for the RGB lights of the board, RAM, fans and peripherals,
+ and CoolerControl (from its own repo) for the fans. Beslintu installs this
+ once on desktop PCs; laptops leave their fans to the firmware.
+ .
+ Removing this package gives the fans back to the BIOS; OpenRGB and
+ CoolerControl stay installed.
+
 Package: beslintu-look
 Architecture: all
 Depends: ${misc:Depends}, beslintu-base (= ${binary:Version})

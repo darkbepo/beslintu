@@ -10,13 +10,16 @@
 #    printer drivers, LibreOffice, GSConnect, ...) and LibreOffice's
 #    translation for the machine's language.
 #  - Installs beslintu-games once (machines installed before it existed get
-#    it too; removed, it stays removed), then runs the steps other Beslintu
-#    packages drop into vendor-apps.d (beslintu-games: Steam, Heroic, ...).
+#    it too; removed, it stays removed), and beslintu-hardware once on PCs
+#    without a battery (desktops), then runs the steps other Beslintu
+#    packages drop into vendor-apps.d (beslintu-games: Steam, Heroic, ...;
+#    beslintu-hardware: CoolerControl).
 # Never fails: when offline or blocked it logs and tries again next time.
 set -u
 STATE=/var/lib/beslintu/vendor-apps
 DISCORD_URL=${DISCORD_URL:-https://discord.com/api/download?platform=linux&format=deb}
 PARSEC_URL=${PARSEC_URL:-https://builds.parsec.app/package/parsec-linux.deb}
+POWER_SUPPLY=${BESLINTU_POWER_SUPPLY:-/sys/class/power_supply}   # tests: a fake tree
 export DEBIAN_FRONTEND=noninteractive
 APT=(apt-get -y -q -o DPkg::Lock::Timeout=600 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold)
 CURL=(curl -fsSL --connect-timeout 15 --max-time 600)
@@ -128,6 +131,23 @@ installed beslintu-games && mark beslintu-games
 if ! done_once beslintu-games && apt-cache show beslintu-games >/dev/null 2>&1; then
   if "${APT[@]}" install beslintu-games >"$TMP/beslintu-games.log" 2>&1; then mark beslintu-games; log "installed beslintu-games"
   else log "could not install beslintu-games, will retry"; tail -3 "$TMP/beslintu-games.log"; fi
+fi
+# --- beslintu-hardware, once, on desktops only -------------------------------
+# A laptop's fans belong to its firmware. A battery is a power supply of type
+# Battery that powers the machine (a mouse's battery has scope Device).
+has_battery(){
+  local b
+  for b in "$POWER_SUPPLY"/*; do
+    [ "$(cat "$b/type" 2>/dev/null)" = Battery ] || continue
+    [ "$(cat "$b/scope" 2>/dev/null)" = Device ] && continue
+    return 0
+  done
+  return 1
+}
+installed beslintu-hardware && mark beslintu-hardware
+if ! done_once beslintu-hardware && ! has_battery && apt-cache show beslintu-hardware >/dev/null 2>&1; then
+  if "${APT[@]}" install beslintu-hardware >"$TMP/beslintu-hardware.log" 2>&1; then mark beslintu-hardware; log "installed beslintu-hardware"
+  else log "could not install beslintu-hardware, will retry"; tail -3 "$TMP/beslintu-hardware.log"; fi
 fi
 for f in /usr/lib/beslintu/vendor-apps.d/*; do
   [ -f "$f" ] && . "$f"

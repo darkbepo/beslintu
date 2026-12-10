@@ -1,0 +1,19 @@
+#!/bin/sh
+set -e
+# Removing stops CoolerControl's service, so the fans go back to the BIOS
+# curve; CoolerControl and OpenRGB stay installed. Purging also removes
+# CoolerControl's apt source and key if Beslintu wrote them.
+if [ "$1" = remove ] || [ "$1" = purge ]; then
+  if [ -d /run/systemd/system ]; then
+    systemctl disable --now coolercontrold.service >/dev/null 2>&1 || true
+  fi
+fi
+if [ "$1" = purge ]; then
+  S=/var/lib/beslintu/vendor-apps
+  if [ -e $S/coolercontrol-repo.done ]; then
+    rm -f /etc/apt/sources.list.d/coolercontrol.sources /usr/share/keyrings/coolercontrol-archive-keyring.gpg
+  fi
+  rm -f $S/coolercontrol-repo.done
+fi
+#DEBHELPER#
+exit 0

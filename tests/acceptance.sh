@@ -34,6 +34,9 @@ purge_all(){ apt-get purge -y $(BESLINTU_PKGS) >/dev/null 2>&1; rm -rf /var/lib/
 BF_VERIFY0=$(dpkg --verify base-files 2>&1)
 APPS="brave-browser anydesk discord parsec"
 HELPER=/usr/lib/beslintu/vendor-apps
+# A rootless container sees the host's /sys; the helper reads this fake
+# power-supply tree instead, so the container is a desktop (no battery).
+export BESLINTU_POWER_SUPPLY=/tmp/psu-desktop; mkdir -p $BESLINTU_POWER_SUPPLY
 # LibreOffice, GSConnect (it pulls in GNOME Shell), the scanner app and
 # Gutenprint are too big to install on every run: marked as removed by the
 # user, so the helper skips them (also in the published version's upgrade
@@ -45,7 +48,7 @@ if [ -z "$LIVE" ] && [ -f /prev/dists/resolute-$CHANNEL/InRelease ]; then
   section "Upgrade from the published $CHANNEL version"
   # Mark the apps as handled so the upgrade test doesn't download them.
   mkdir -p /var/lib/beslintu/vendor-apps
-  for a in $APPS firefox-snap; do : > /var/lib/beslintu/vendor-apps/$a.done; done
+  for a in $APPS firefox-snap beslintu-hardware; do : > /var/lib/beslintu/vendor-apps/$a.done; done
   skip_heavy
   if sh /prev/bootstrap.sh --channel "$CHANNEL" --repo file:///prev >/tmp/prev.log 2>&1; then
     OLD=$(dpkg-query -W -f '${Version}' beslintu-base)
@@ -396,6 +399,29 @@ check "updater: an app the user removed stays removed" bash -c '! dpkg -s parsec
 fi
 
 if dpkg -s beslintu-look >/dev/null 2>&1; then
+section "Hardware (beslintu-hardware, spec 013)"
+V=/var/lib/beslintu/vendor-apps
+check "the helper installed beslintu-hardware on a desktop (once)" bash -c 'dpkg -s beslintu-hardware | grep -q "Status: install ok installed" && test -e '$V'/beslintu-hardware.done'
+check "beslintu-desktop doesn't recommend it (laptops must not get it)" bash -c '! dpkg-query -W -f "\${Recommends}\${Depends}" beslintu-desktop | grep -q beslintu-hardware'
+check "OpenRGB installed, with its rules for use without root" bash -c 'dpkg -s openrgb && grep -q uaccess /usr/lib/udev/rules.d/60-openrgb.rules'
+check "CoolerControl installed from its repo" bash -c 'dpkg -s coolercontrol coolercontrold && apt-cache policy coolercontrol | grep -q apt.coolercontrol.org'
+check "CoolerControl's source is the one its setup script writes" bash -c 'grep -qx "Signed-By: /usr/share/keyrings/coolercontrol-archive-keyring.gpg" /etc/apt/sources.list.d/coolercontrol.sources && [ "$(grep -rlE "^[^#]*apt\.coolercontrol\.org" /etc/apt/sources.list.d/ | wc -l)" = 1 ]'
+OUT=$(apt-get update 2>&1); RC=$?
+if [ $RC -eq 0 ] && ! grep -E '^(E|W):' <<<"$OUT" | grep -qi coolercontrol; then pass "apt update verifies CoolerControl's repo"
+else fail "apt update with CoolerControl's repo"; grep -E '^(E|W):' <<<"$OUT"; fi
+check "automatic updates take CoolerControl" bash -c 'apt-config dump | grep -qxF "Unattended-Upgrade::Origins-Pattern:: \"origin=CoolerControl\";"'
+apt-get remove -y -qq beslintu-hardware >/dev/null 2>&1
+$HELPER >/dev/null 2>&1
+check "removed by the user: stays removed, CoolerControl and OpenRGB kept" bash -c '! dpkg -s beslintu-hardware 2>/dev/null | grep -q "ok installed" && dpkg -s coolercontrol openrgb'
+rm -f $V/beslintu-hardware.done
+mkdir -p /tmp/psu-laptop/BAT0 /tmp/psu-mouse/hidpp_battery_0
+echo Battery > /tmp/psu-laptop/BAT0/type; echo System > /tmp/psu-laptop/BAT0/scope
+echo Battery > /tmp/psu-mouse/hidpp_battery_0/type; echo Device > /tmp/psu-mouse/hidpp_battery_0/scope
+BESLINTU_POWER_SUPPLY=/tmp/psu-laptop $HELPER >/dev/null 2>&1
+check "a laptop (battery) doesn't get it" bash -c '! dpkg -s beslintu-hardware 2>/dev/null | grep -q "ok installed"'
+BESLINTU_POWER_SUPPLY=/tmp/psu-mouse $HELPER >/dev/null 2>&1
+check "a desktop with a wireless mouse's battery gets it" bash -c 'dpkg -s beslintu-hardware | grep -q "ok installed"'
+
 section "Look (beslintu-look)"
 D2P=/usr/share/gnome-shell/extensions/dash-to-panel@jderose9.github.com
 LOOK_OVR=/usr/share/glib-2.0/schemas/91_beslintu-look.gschema.override
@@ -585,6 +611,7 @@ check "look files gone" bash -c '! ls /usr/share/gnome-shell/extensions/dash-to-
 check "Ubuntu's name files back, unchanged" bash -c '[ "$(dpkg --verify base-files 2>&1)" = "$1" ] && ! ls /usr/lib/os-release.ubuntu /etc/issue.ubuntu /etc/issue.net.ubuntu /etc/lsb-release.ubuntu 2>/dev/null && [ "$(. /etc/os-release && echo "$NAME")" = Ubuntu ] && [ -z "$(dpkg-divert --list | grep beslintu)" ]' _ "$BF_VERIFY0"
 [ -n "${SPEC008:-}" ] && check "Ubuntu's help links, release offer and Pro advert back, unchanged" bash -c '! ls /etc/update-motd.d/*.ubuntu /etc/update-manager/*.ubuntu /etc/gnome-initial-setup/vendor.conf /usr/share/icons/hicolor/scalable/actions/ubuntu-mascot-light.svg /usr/share/glib-2.0/schemas/90_beslintu-base.gschema.override 2>/dev/null && test -x /etc/update-motd.d/10-help-text -a -x /etc/update-motd.d/91-contract-ua-esm-status && grep -qx Prompt=lts /etc/update-manager/release-upgrades && ! dpkg --verify ubuntu-release-upgrader-core ubuntu-pro-client 2>&1 | grep -q " /etc/"'
 check "Ubuntu's splash is the default again" bash -c '[ "$(readlink -f /usr/share/plymouth/themes/default.plymouth)" != /usr/share/plymouth/themes/beslintu/beslintu.plymouth ] && ! update-alternatives --query default.plymouth 2>/dev/null | grep -q beslintu'
+check "CoolerControl's source and key that Beslintu added are gone" bash -c '! ls /etc/apt/sources.list.d/coolercontrol.sources /usr/share/keyrings/coolercontrol-archive-keyring.gpg 2>/dev/null'
 check "apt still works after purge" apt-get update -qq
 
 echo; [ $FAIL -eq 0 ] && echo "ALL PASSED" || echo "SOME CHECKS FAILED"
