@@ -98,6 +98,7 @@ scripts/keygen      # once: creates the signing key, prints how to back it up
 scripts/build       # packages into out/ (version YYYY.MM.DD.N)
 scripts/release     # build, container test, publish to resolute-testing, push
 scripts/promote     # test on stable, copy testing to resolute-stable, push
+scripts/drift       # read-only: hand-made changes in /etc and /usr/local (sudo for all)
 ```
 
 The apt repo lives on the `gh-pages` branch, checked out as a worktree in

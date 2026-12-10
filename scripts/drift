@@ -1,0 +1,136 @@
+#!/usr/bin/python3
+# drift: what was changed by hand on this machine, so it isn't lost (it would
+# be gone on a fresh install). Read-only; changes nothing.
+#   scripts/drift [--all] [ROOT]
+# Lists, under /etc and /usr/local:
+#   new       files no package owns (minus files the system makes by itself)
+#   changed   package config files that differ from the package's version
+# Run with sudo to see root-only folders. --all also shows the files the
+# system makes by itself. ROOT (tests): a fake system tree.
+import glob, hashlib, os, sys
+
+ARGS = [a for a in sys.argv[1:] if not a.startswith('--')]
+ALL = '--all' in sys.argv
+ROOT = ARGS[0].rstrip('/') if ARGS else ''
+SCAN = ('/etc', '/usr/local')
+# Made by the system or by package scripts, not by hand.
+GENERATED = (
+    '/etc/alternatives/', '/etc/ssl/certs/', '/etc/machine-id', '/etc/ld.so.cache',
+    '/etc/adjtime', '/etc/hostname', '/etc/hosts', '/etc/fstab', '/etc/crypttab',
+    '/etc/passwd', '/etc/group', '/etc/shadow', '/etc/gshadow', '/etc/subuid', '/etc/subgid',
+    '/etc/passwd-', '/etc/group-', '/etc/shadow-', '/etc/gshadow-', '/etc/subuid-', '/etc/subgid-',
+    '/etc/resolv.conf', '/etc/mtab', '/etc/localtime', '/etc/timezone', '/etc/locale.gen',
+    '/etc/default/locale', '/etc/default/keyboard', '/etc/.pwd.lock', '/etc/apparmor.d/cache/',
+    '/etc/NetworkManager/system-connections/', '/etc/ssh/ssh_host_', '/etc/udev/hwdb.bin',
+    '/etc/systemd/system/', '/etc/systemd/user/', '/etc/rc', '/etc/xdg/autostart/',
+    '/etc/cups/', '/etc/brlapi.key', '/etc/printcap', '/etc/apt/trusted.gpg.d/',
+    '/etc/beslintu/', '/etc/apt/sources.list.d/', '/etc/dconf/db/', '/etc/fonts/conf.d/',
+    '/etc/gdm3/custom.conf', '/etc/sudoers.d/README', '/usr/local/share/fonts/',
+    '/usr/local/share/ca-certificates/', '/usr/local/lib/python3',
+    '/etc/apparmor.d/local/', '/etc/xml/', '/etc/sgml/', '/etc/console-setup/', '/etc/cloud/',
+    '/etc/netplan/', '/etc/ufw/', '/etc/udev/rules.d/70-snap.', '/etc/.updated', '/etc/.resolv.conf',
+    '/etc/X11/default-display-manager', '/etc/dictionaries-common/', '/etc/chrony/chrony.keys',
+    '/etc/default/console-setup', '/etc/locale.conf', '/etc/vconsole.conf', '/etc/security/opasswd',
+    '/etc/ca-certificates.conf', '/etc/apt/preferences.d.save/', '/etc/apt/auth.conf.d/',
+    '/etc/libreoffice/registry/', '/etc/anydesk/', '/etc/openparsec/session.env',
+    # written by Ubuntu's own package scripts or installer
+    '/etc/pam.d/common-', '/etc/pam.d/gdm-smartcard', '/etc/profile', '/etc/shells', '/etc/environment',
+    '/etc/nsswitch.conf', '/etc/inputrc', '/etc/networks', '/etc/modules', '/etc/vtrgb', '/etc/whoopsie',
+    '/etc/newt/', '/etc/python3/debian_config', '/etc/default/alsa', '/etc/apm/', '/etc/ppp/',
+    '/etc/chatscripts/', '/etc/pcmcia/', '/etc/pnm2ppa.conf', '/etc/dpkg/origins/default',
+    '/etc/tmpfiles.d/screen-cleanup.conf', '/etc/kernel/postinst.d/livepatch', '/etc/apt/sources.list',
+    '/etc/apt/apt.conf.d/20canonical-livepatch', '/etc/update-motd.d/99-livepatch',
+    '/etc/apparmor.d/force-complain/', '/etc/apparmor.d/tunables/', '/etc/modprobe.d/blacklist-oss.conf',
+    '/etc/apparmor.d/brave-browser-stable', '/etc/apparmor.d/heroic', '/usr/local/man',
+)
+# Leftovers of package upgrades and Beslintu's own backups of files it replaces.
+GENERATED_END = ('.dpkg-old', '.dpkg-dist', '.dpkg-bak', '.ucf-old', '.ucf-dist', '.old', '.bak', '.ubuntu', '.lock')
+# Package files Beslintu changes on purpose (beslintu-base's brand and replace).
+BESLINTU_CHANGED = {'/etc/issue', '/etc/issue.net', '/etc/lsb-release', '/etc/os-release',
+                    '/etc/update-manager/release-upgrades', '/etc/update-motd.d/10-help-text'}
+
+
+def owned():
+    files, conf = set(), {}
+    for lst in glob.glob(ROOT + '/var/lib/dpkg/info/*.list'):
+        with open(lst, errors='replace') as f:
+            files.update(line.rstrip('\n') for line in f)
+    # Conffiles and their md5 as shipped, from dpkg's status file.
+    try:
+        st = open(ROOT + '/var/lib/dpkg/status', errors='replace').read()
+    except OSError:
+        st = ''
+    for para in st.split('\n\n'):
+        if '\nConffiles:' not in '\n' + para:
+            continue
+        lines = para.split('\n')
+        i = next(n for n, l in enumerate(lines) if l.startswith('Conffiles:'))
+        for l in lines[i + 1:]:
+            if not l.startswith(' '):
+                break
+            parts = l.split()
+            if len(parts) >= 2 and parts[-1] != 'obsolete':
+                conf[parts[0]] = parts[1]
+            elif len(parts) >= 3:
+                conf[parts[0]] = parts[1]
+    # Config files packages write with ucf (GRUB, PAM, ...): owned too.
+    try:
+        for line in open(ROOT + '/var/lib/ucf/hashfile', errors='replace'):
+            parts = line.split()
+            if len(parts) == 2:
+                conf.setdefault(parts[1], parts[0])
+                files.add(parts[1])
+    except OSError:
+        pass
+    return files, conf
+
+
+def walk(top, unreadable):
+    for d, dirs, names in os.walk(ROOT + top, onerror=lambda e: unreadable.append(e.filename[len(ROOT):])):
+        for n in names:
+            yield os.path.join(d, n)[len(ROOT):]
+        # symlinked folders show as names, not walked
+        for n in list(dirs):
+            if os.path.islink(os.path.join(d, n)):
+                yield os.path.join(d, n)[len(ROOT):]
+
+
+def md5(path):
+    h = hashlib.md5()
+    with open(ROOT + path, 'rb') as f:
+        for block in iter(lambda: f.read(1 << 16), b''):
+            h.update(block)
+    return h.hexdigest()
+
+
+def main():
+    files, conf = owned()
+    unreadable, new, changed = [], [], []
+    for top in SCAN:
+        for p in walk(top, unreadable):
+            if p in files:
+                continue
+            if not ALL and (p.startswith(GENERATED) or p.endswith(GENERATED_END)):
+                continue
+            new.append(p)
+    for p, want in sorted(conf.items()):
+        if not p.startswith(SCAN) or want == 'newconffile' or (not ALL and p in BESLINTU_CHANGED):
+            continue
+        try:
+            if md5(p) != want:
+                changed.append(p)
+        except PermissionError:
+            unreadable.append(p)
+        except OSError:
+            pass                    # removed by hand: dpkg keeps it removed
+    print('New (no package owns them):')
+    print('\n'.join('  ' + p for p in sorted(new)) or '  none')
+    print('Changed package config files:')
+    print('\n'.join('  ' + p for p in changed) or '  none')
+    if unreadable:
+        print(f'Not readable without sudo: {len(unreadable)} (run: sudo {sys.argv[0]})')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
