@@ -36,4 +36,7 @@ enable_once look-setup-3 gjsosk@vishram1123.com
 # 4: the SSH card, only where beslintu-portable installed it (the dev disk).
 [ -d /usr/share/gnome-shell/extensions/ssh-card@beslintu.github.io ] &&
   enable_once look-setup-4 ssh-card@beslintu.github.io
+# 5: GSConnect (phone link), once it's installed.
+[ -d /usr/share/gnome-shell/extensions/gsconnect@andyholmes.github.io ] &&
+  enable_once look-setup-5 gsconnect@andyholmes.github.io
 exit 0
