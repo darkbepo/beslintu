@@ -33,4 +33,4 @@
 ## M7: Know your PC
 - Goals: G7
 - Done when: the status card shows each Beslintu PC's power use, idle and under load (spec 012), released and seen on the ThinkPad and the desktop PC.
-- Status: planned
+- Status: active

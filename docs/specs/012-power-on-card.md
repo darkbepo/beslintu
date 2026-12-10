@@ -1,7 +1,8 @@
 # 012: Power use on the status card
 
-Status: ready-for-agent
+Status: in-progress
 Blocked by: None
+Claimed by: Claude Code · manly-nvme · 2026-12-10 20:49
 Milestone: M7
 Goals: G7, G2
 
