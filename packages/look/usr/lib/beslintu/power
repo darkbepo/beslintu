@@ -1,0 +1,116 @@
+#!/bin/sh
+# Beslintu power meter (spec 012): every 5 s, writes what this PC's sensors
+# say about its power use to /run/beslintu-power/power for the status card:
+#   time=<epoch>  kind=desktop|laptop  cpu_w=  gpu_w=  battery_w=
+# A key is left out when there is no sensor for it. Runs as root because the
+# CPU's RAPL energy counter is root-only; only a 5 s average leaves here.
+#   BESLINTU_POWER_SYS       root of /sys (tests use a fake tree)
+#   BESLINTU_POWER_OUT       output file
+#   BESLINTU_POWER_INTERVAL  seconds per sample (default 5)
+#   --once                   one sample, then exit (tests)
+set -u
+SYS=${BESLINTU_POWER_SYS:-}/sys
+OUT=${BESLINTU_POWER_OUT:-/run/beslintu-power/power}
+IV=${BESLINTU_POWER_INTERVAL:-5}
+RAPL=$SYS/class/powercap/intel-rapl:0
+GIB2=2147483648
+
+rd(){ cat "$1" 2>/dev/null; }
+num(){ case "${1:-}" in ''|*[!0-9]*) return 1;; esac; }
+
+# A battery that powers this machine (not a mouse's): then it is a laptop.
+batteries(){
+  for b in "$SYS"/class/power_supply/*; do
+    [ "$(rd "$b/type")" = Battery ] || continue
+    [ "$(rd "$b/scope")" = Device ] && continue
+    echo "$b"
+  done
+}
+
+# Watts the batteries deliver while discharging; empty when on mains.
+battery_w(){
+  tot=; for b in $(batteries); do
+    [ "$(rd "$b/status")" = Discharging ] || continue
+    p=$(rd "$b/power_now")
+    if ! num "$p"; then
+      i=$(rd "$b/current_now"); v=$(rd "$b/voltage_now")
+      num "$i" && num "$v" || continue
+      p=$(awk -v i="$i" -v v="$v" 'BEGIN{printf "%d", i*v/1000000}')
+    fi
+    tot=$(awk -v a="${tot:-0}" -v p="$p" 'BEGIN{printf "%.1f", a+p/1000000}')
+  done
+  echo "$tot"
+}
+
+# amdgpu hwmon dirs, each tagged integrated (VRAM <= 2 GiB, inside the CPU
+# figure) or discrete: "<dir> int|dis".
+amdgpus(){
+  for h in "$SYS"/class/hwmon/*; do
+    [ "$(rd "$h/name")" = amdgpu ] || continue
+    vram=$(rd "$h/device/mem_info_vram_total")
+    if num "$vram" && [ "$vram" -le $GIB2 ]; then echo "$h int"; else echo "$h dis"; fi
+  done
+}
+amd_w(){ p=$(rd "$1/power1_average"); num "$p" || p=$(rd "$1/power1_input"); num "$p" && echo "$p"; }
+
+# NVIDIA GPUs: PCI dirs of vendor 0x10de, display class.
+nvidias(){
+  for d in "$SYS"/bus/pci/devices/*; do
+    [ "$(rd "$d/vendor")" = 0x10de ] || continue
+    case "$(rd "$d/class")" in 0x03*) echo "$d";; esac
+  done
+}
+
+# Discrete GPUs' watts summed, or empty when there are none.
+gpu_w(){
+  tot=; have=
+  for x in $(amdgpus | awk '$2=="dis"{print $1}'); do
+    p=$(amd_w "$x") || continue
+    have=1; tot=$(awk -v a="${tot:-0}" -v p="$p" 'BEGIN{printf "%.1f", a+p/1000000}')
+  done
+  nv=$(nvidias)
+  if [ -n "$nv" ]; then
+    awake=
+    for d in $nv; do [ "$(rd "$d/power/runtime_status")" = suspended ] || awake=1; done
+    if [ -z "$awake" ]; then
+      have=1; tot=${tot:-0}   # all asleep: 0 W, and asking would wake them
+    elif command -v nvidia-smi >/dev/null 2>&1; then
+      p=$(nvidia-smi --query-gpu=power.draw --format=csv,noheader,nounits 2>/dev/null |
+          awk '$1+0==$1 {s+=$1; n++} END{if(n) printf "%.1f", s}')
+      [ -n "$p" ] && { have=1; tot=$(awk -v a="${tot:-0}" -v p="$p" 'BEGIN{printf "%.1f", a+p}'); }
+    fi
+  fi
+  [ -n "$have" ] && echo "$tot"
+}
+
+# One sample: CPU from the RAPL counter over IV seconds (wraps handled), else
+# an AMD APU's own PPT figure.
+sample(){
+  e0=$(rd "$RAPL/energy_uj"); max=$(rd "$RAPL/max_energy_range_uj")
+  sleep "$IV"
+  e1=$(rd "$RAPL/energy_uj")
+  cpu=
+  if num "$e0" && num "$e1"; then
+    cpu=$(awk -v a="$e0" -v b="$e1" -v m="${max:-0}" -v t="$IV" \
+      'BEGIN{d=b-a; if(d<0) d+=m; if(d>=0) printf "%.1f", d/t/1000000}')
+  else
+    for x in $(amdgpus | awk '$2=="int"{print $1}'); do
+      p=$(amd_w "$x") && { cpu=$(awk -v p="$p" 'BEGIN{printf "%.1f", p/1000000}'); break; }
+    done
+  fi
+  gpu=$(gpu_w); bat=$(battery_w)
+  kind=desktop; [ -n "$(batteries)" ] && kind=laptop
+  tmp="$OUT.tmp"
+  {
+    echo "time=$(date +%s)"
+    echo "kind=$kind"
+    [ -n "$cpu" ] && echo "cpu_w=$cpu"
+    [ -n "$gpu" ] && echo "gpu_w=$gpu"
+    if [ -n "$bat" ]; then echo "battery_w=$bat"; fi
+  } > "$tmp" || return 0
+  chmod 644 "$tmp"; mv -f "$tmp" "$OUT"
+}
+
+mkdir -p "$(dirname "$OUT")"
+if [ "${1:-}" = --once ]; then sample; exit 0; fi
+while :; do sample; done
