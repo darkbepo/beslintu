@@ -101,3 +101,43 @@ export function splitHidden(aliases, hidden) {
 export const hide = (hidden, alias) => hidden.includes(alias) ? hidden : [...hidden, alias];
 export const show = (hidden, alias) => hidden.filter(a => a !== alias);
 export const hiddenLabel = n => `${n} hidden`;
+
+// --- Rename (spec 005, 2026-12-10) -----------------------------------------
+// Renaming a host renames the alias itself, so `ssh <new>` works everywhere.
+
+const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// A name ssh and the card both handle: no spaces, quotes, patterns or slashes,
+// no leading dash (ssh would read it as an option), not already taken.
+export function validName(name, existing) {
+    return /^[A-Za-z0-9_][A-Za-z0-9._-]{0,63}$/.test(name) && !existing.includes(name);
+}
+
+// One config file's text with alias `from` renamed to `to` in its Host lines
+// and in Match host/originalhost lists; every other byte stays. null when
+// no Host line in this text defines `from`.
+export function renameHost(text, from, to) {
+    let defined = false;
+    const word = new RegExp(`(^|[\\s=])(")?${escRe(from)}\\2(?=\\s|$)`, 'g');
+    const out = text.split('\n').map(raw => {
+        const hash = raw.indexOf('#');
+        const code = hash >= 0 ? raw.slice(0, hash) : raw;
+        const rest = hash >= 0 ? raw.slice(hash) : '';
+        const m = /^(\s*host)(\s*=\s*|\s+)(.*)$/i.exec(code);
+        if (m) {
+            const value = m[3].replace(word, (_, pre, q = '') => {
+                defined = true;
+                return `${pre}${q}${to}${q}`;
+            });
+            return m[1] + m[2] + value + rest;
+        }
+        if (/^\s*match\s/i.test(code))
+            return code.replace(/(\b(?:original)?host\s+)(\S+)/gi, (_, kw, list) =>
+                kw + list.split(',').map(x => x === from ? to : x).join(',')) + rest;
+        return raw;
+    });
+    return defined ? out.join('\n') : null;
+}
+
+// The hidden list after a rename: a hidden host stays hidden.
+export const renameHidden = (hidden, from, to) => hidden.map(a => a === from ? to : a);

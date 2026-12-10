@@ -1,7 +1,8 @@
 // Beslintu SSH card (dev disk only): the hosts in ~/.ssh/config on the
 // desktop, under the status card. Click opens a terminal running
 // `ssh <alias>`; right-click opens a menu: copy that command, hide the host
-// from the card (it stays in the config), edit the config. "N hidden" at the
+// from the card (it stays in the config), rename it (the alias itself, in
+// the config), edit the config. "N hidden" at the
 // bottom brings hidden hosts back. Parsing lives in hosts.js.
 //
 // Stacking: Ubuntu's desktop icons (DING) are a full-screen window that takes
@@ -17,6 +18,7 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as BoxPointer from 'resource:///org/gnome/shell/ui/boxpointer.js';
+import * as ModalDialog from 'resource:///org/gnome/shell/ui/modalDialog.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Hosts from './hosts.js';
 
@@ -136,6 +138,85 @@ function popup(source, items) {
     menu.open(BoxPointer.PopupAnimation.FULL);
 }
 
+// The config file and the files it includes, in the order ssh reads them.
+function configFiles(path, home, depth = 0, out = []) {
+    out.push(path);
+    if (depth >= MAX_DEPTH)
+        return out;
+    let text = null;
+    try {
+        text = new TextDecoder().decode(GLib.file_get_contents(path)[1]);
+    } catch (e) {
+        return out;
+    }
+    for (const pattern of Hosts.parseConfig(text).includes)
+        for (const p of expandInclude(pattern, home))
+            configFiles(p, home, depth + 1, out);
+    return out;
+}
+
+// Renames alias `from` to `to` in the file that defines it; a copy of that
+// file stays as <file>.bak-card. Throws when nothing defines it.
+function renameInConfig(home, from, to) {
+    for (const path of configFiles(`${home}/.ssh/config`, home)) {
+        let text;
+        try {
+            text = new TextDecoder().decode(GLib.file_get_contents(path)[1]);
+        } catch (e) {
+            continue;
+        }
+        const renamed = Hosts.renameHost(text, from, to);
+        if (renamed === null)
+            continue;
+        const file = Gio.File.new_for_path(path);
+        file.copy(Gio.File.new_for_path(`${path}.bak-card`), Gio.FileCopyFlags.OVERWRITE, null, null);
+        file.replace_contents(new TextEncoder().encode(renamed), null, false,
+            Gio.FileCreateFlags.NONE, null);   // atomic: a temporary file renamed over it
+        return;
+    }
+    throw new Error(`No Host line for ${from} found`);
+}
+
+// A small dialog asking for the new name; onOk(name) only for a valid one.
+function askName(alias, existing, onOk) {
+    const dialog = new ModalDialog.ModalDialog({styleClass: 'bssh-rename'});
+    const box = new St.BoxLayout({vertical: true, style_class: 'bssh-rename-box'});
+    box.add_child(new St.Label({text: `Rename ${alias}`, style_class: 'bssh-rename-title'}));
+    const entry = new St.Entry({text: alias, can_focus: true, x_expand: true,
+        style_class: 'bssh-rename-entry'});
+    box.add_child(entry);
+    const hint = new St.Label({style_class: 'bssh-rename-hint',
+        text: `The name you type after “ssh”, and the name to tell Claude.`});
+    box.add_child(hint);
+    dialog.contentLayout.add_child(box);
+    const others = existing.filter(a => a !== alias);
+    const name = () => entry.get_text().trim();
+    const valid = () => name() !== alias && Hosts.validName(name(), others);
+    const ok = () => {
+        if (!valid())
+            return;
+        const to = name();
+        dialog.close();
+        onOk(to);
+    };
+    dialog.addButton({label: 'Cancel', action: () => dialog.close(), key: Clutter.KEY_Escape});
+    const button = dialog.addButton({label: 'Rename', action: ok, default: true});
+    const update = () => {
+        const n = name();
+        button.reactive = valid();
+        hint.text = others.includes(n) ? `${n} is already used.`
+            : n && n !== alias && !Hosts.validName(n, others) ? 'Only letters, digits, “.”, “_” and “-”.'
+                : 'The name you type after “ssh”, and the name to tell Claude.';
+    };
+    entry.clutter_text.connect('text-changed', update);
+    entry.clutter_text.connect('activate', ok);
+    update();
+    dialog.setInitialKeyFocus(entry);
+    dialog.open();
+    entry.clutter_text.set_selection(0, -1);
+    return dialog;
+}
+
 function editConfig(home) {
     const path = `${home}/.ssh/config`;
     try {
@@ -198,6 +279,7 @@ export default class SshCardExtension extends Extension {
         this._hidden = [];
         this._card.hide();   // until there is a host
         this._rows = [];
+        this._known = new Map();   // alias -> last `ssh -G` result
         global.window_group.add_child(this._card);
 
         this._signals = [
@@ -232,6 +314,7 @@ export default class SshCardExtension extends Extension {
 
     disable() {
         GLib.source_remove(this._timer);
+        this._dialog?.destroy();
         if (this._soon)
             GLib.source_remove(this._soon);
         for (const id of this._restackIds ?? [])
@@ -327,12 +410,19 @@ export default class SshCardExtension extends Extension {
         try {
             const aliases = await readHosts(`${this._home}/.ssh/config`, this._home, cancel);
             this._hidden = Hosts.parseHidden(await readOpt(this._hiddenPath, cancel));
+            this._aliases = aliases;
             const {shown, hidden} = Hosts.splitHidden(aliases, this._hidden);
             const rows = shown.map(a => new Row(a, row => this._rowMenu(row)));
-            for (const row of rows)
-                row.resolved(await resolve(row.alias, cancel));
+            // Known hosts draw at once with their last address (the check
+            // right after refreshes it); new ones are asked, all together,
+            // since a host's home-address test can take a second.
+            const fresh = await Promise.all(rows.map(row =>
+                this._known.get(row.alias) ?? resolve(row.alias, cancel)));
+            rows.forEach((row, i) => row.resolved(fresh[i]));
             if (cancel.is_cancelled())
                 return;
+            for (const old of this._rows)
+                old.gone = true;
             this._list.destroy_all_children();
             this._rows = rows;
             for (const row of rows)
@@ -357,8 +447,24 @@ export default class SshCardExtension extends Extension {
                     `Copied “ssh ${alias}”`, null, null);
             }],
             ['Hide from card', () => this._saveHidden(Hosts.hide(this._hidden, alias))],
+            ['Rename…', () => this._rename(alias)],
             ['Edit SSH hosts…', () => editConfig(this._home)],
         ]);
+    }
+
+    _rename(alias) {
+        this._dialog = askName(alias, this._aliases ?? [], to => {
+            try {
+                renameInConfig(this._home, alias, to);
+            } catch (e) {
+                Main.notifyError(`Could not rename ${alias}`, e.message);
+                return;
+            }
+            if (this._hidden.includes(alias))
+                this._saveHidden(Hosts.renameHidden(this._hidden, alias, to));
+            this._reloadSoon();
+        });
+        this._dialog.connect('destroy', () => (this._dialog = null));
     }
 
     _showMenu() {
@@ -381,12 +487,23 @@ export default class SshCardExtension extends Extension {
         this._reloadSoon();
     }
 
+    // Every minute: ask ssh again which address it would use (home or
+    // Tailscale, spec 005), then whether that one answers.
     async _check() {
         const cancel = this._cancel;
-        await Promise.all(this._rows.filter(r => r.r && !r.r.proxied).map(async row => {
+        await Promise.all(this._rows.map(async row => {
             try {
-                const up = await reachable(row.r, cancel);
-                if (!cancel.is_cancelled())
+                const r = await resolve(row.alias, cancel);
+                if (cancel.is_cancelled())
+                    return;
+                this._known.set(row.alias, r);
+                if (row.gone)
+                    return;
+                row.resolved(r);
+                if (r.proxied)
+                    return;
+                const up = await reachable(r, cancel);
+                if (!cancel.is_cancelled() && !row.gone)
                     row.online(up);
             } catch (e) {
                 // Cancelled: the extension is going away.

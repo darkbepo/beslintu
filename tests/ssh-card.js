@@ -74,6 +74,47 @@ check('hide: added once', H.hide(H.hide(['a'], 'b'), 'b'), ['a', 'b']);
 check('show: removed', H.show(['a', 'b'], 'a'), ['b']);
 check('hidden label', [H.hiddenLabel(1), H.hiddenLabel(3)], ['1 hidden', '3 hidden']);
 
+// Rename (spec 005, 2026-12-10): the alias itself, in Host and Match lines.
+const cfg = `# my hosts
+Match originalhost macmini exec "nc -z -w 1 192.168.1.189 22 2>/dev/null"
+    HostName 192.168.1.189
+
+Host macmini
+    # macmini over Tailscale
+    HostName 100.112.80.117
+
+Host macmini2 build macmini.old  # a comment naming macmini
+    HostName 10.0.0.2
+Host="quoted" macmini-x
+Match host other,macmini user manly
+`;
+check('rename: Host and Match lines, only whole names, comments and others untouched',
+    H.renameHost(cfg, 'macmini', 'mini'), `# my hosts
+Match originalhost mini exec "nc -z -w 1 192.168.1.189 22 2>/dev/null"
+    HostName 192.168.1.189
+
+Host mini
+    # macmini over Tailscale
+    HostName 100.112.80.117
+
+Host macmini2 build macmini.old  # a comment naming macmini
+    HostName 10.0.0.2
+Host="quoted" macmini-x
+Match host other,mini user manly
+`);
+check('rename: one name of several on a Host line', H.renameHost('Host a build c\n', 'build', 'b2'), 'Host a b2 c\n');
+check('rename: Host=x form and quoted name',
+    H.renameHost('Host=x\nHost "y" z\n', 'x', 'x1') + H.renameHost('Host "y" z\n', 'y', 'y1'), 'Host=x1\nHost "y" z\nHost "y1" z\n');
+check('rename: name not defined in this file gives null', H.renameHost(cfg, 'surface', 's'), null);
+check('rename: a name only in a Match line is not a host here', H.renameHost('Match originalhost m\n  User u\n', 'm', 'n'), null);
+check('valid names: letters, digits, dot, dash, underscore',
+    ['mini', 'rp2-build', 'my_pc.home', 'a'].map(n => H.validName(n, ['macmini'])), [true, true, true, true]);
+check('invalid names: empty, spaces, patterns, leading dash, taken, too long',
+    ['', 'my pc', 'pc*', '-x', 'macmini', 'x'.repeat(65), 'a/b', 'a"b'].map(n => H.validName(n, ['macmini'])),
+    [false, false, false, false, false, false, false, false]);
+check('rename keeps a hidden host hidden', H.renameHidden(['a', 'old', 'b'], 'old', 'new'), ['a', 'new', 'b']);
+check('rename of a shown host leaves the hidden list', H.renameHidden(['a'], 'old', 'new'), ['a']);
+
 if (failed)
     print(`${failed} FAILED`);
 system.exit(failed ? 1 : 0);
