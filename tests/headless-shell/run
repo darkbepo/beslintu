@@ -1,5 +1,5 @@
 #!/bin/bash
-# tests/headless-shell/run [keyboard|ssh|rename] [OUTDIR]: starts a throwaway
+# tests/headless-shell/run [keyboard|ssh|rename|fans|fans-bios] [OUTDIR]: starts a throwaway
 # headless GNOME Shell (1280x800) with Beslintu's extensions and settings
 # straight from packages/, drives it with a helper extension and saves
 # before.png / after.png (and helper.txt) in OUTDIR. Needs gnome-shell on
@@ -41,9 +41,18 @@ if [ "${BESLINTU_INNER:-}" != 1 ]; then
       'Host beta' '    HostName 127.0.0.3' > "$T/home/.ssh/config"
     HOMEARG=(HOME="$T/home")
   fi
+  # Fans menu: a fake status file and fake helpers; calls go to fans-calls.txt.
+  mkdir -p "$T/fans"
+  FANS0=3; [ "$SCENARIO" = fans-bios ] && FANS0=0
+  printf '{"ready": true, "mode": "quiet", "fans": %s, "needs_driver": true, "driver_installed": false}\n' "$FANS0" > "$T/fans/status.json"
+  printf '#!/bin/sh\necho "fans $*" >> "%s/fans-calls.txt"\n[ "$1" = set ] && sed -i "s/\\"mode\\": *\\"[a-z]*\\"/\\"mode\\": \\"$2\\"/" "%s"\n' \
+    "$OUT" "$T/fans/status.json" > "$T/bin/fake-fans"
+  printf '#!/bin/sh\necho "case-fans $*" >> "%s/fans-calls.txt"\n' "$OUT" > "$T/bin/fake-case-fans"
+  chmod +x "$T/bin/fake-fans" "$T/bin/fake-case-fans"
   env "${HOMEARG[@]}" XDG_CONFIG_HOME="$T/cfg" XDG_STATE_HOME="$T/state" XDG_CACHE_HOME="$T/cache" \
       XDG_DATA_HOME="$T/dh" XDG_RUNTIME_DIR="$T/rt" GSETTINGS_SCHEMA_DIR="$T/schemas" \
-      XDG_DATA_DIRS="$T/data:$REPO/packages/look/usr/share:$REPO/packages/portable/usr/share:/usr/share" \
+      XDG_DATA_DIRS="$T/data:$REPO/packages/look/usr/share:$REPO/packages/portable/usr/share:$REPO/packages/hardware/usr/share:/usr/share" \
+      BESLINTU_FANS_STATUS="$T/fans/status.json" BESLINTU_FANS_CMD="$T/bin/fake-fans" BESLINTU_CASE_FANS_CMD="$T/bin/fake-case-fans" \
       PATH="$T/bin:$PATH" SHOTDIR="$OUT" SCENARIO="$SCENARIO" \
       BESLINTU_INNER=1 timeout 120 dbus-run-session "$0" "$SCENARIO" "$OUT" >/dev/null 2>&1 || true
   dconf dump / > "$T/after.ini"
@@ -52,8 +61,9 @@ if [ "${BESLINTU_INNER:-}" != 1 ]; then
     diff "$T/before.ini" "$T/after.ini" >&2 || true; exit 1
   fi
   [ "$SCENARIO" = rename ] && cp "$T/home/.ssh/config" "$OUT/config.after" && ls "$T/home/.ssh" > "$OUT/ssh-dir.txt"
-  cat "$OUT"/result.txt "$OUT"/helper.txt "$OUT"/terminal.txt 2>/dev/null || true
-  grep -h "JS ERROR" -A2 "$OUT/shell.log" | grep -i "beslintu\|ssh-card\|status-card\|gjsosk" || true
+  cp "$T/fans/status.json" "$OUT/fans-status.after"
+  cat "$OUT"/result.txt "$OUT"/helper.txt "$OUT"/terminal.txt "$OUT"/fans-calls.txt 2>/dev/null || true
+  grep -h "JS ERROR" -A2 "$OUT/shell.log" | grep -i "beslintu\|ssh-card\|status-card\|gjsosk\|fans@" || true
   case $SCENARIO in
     keyboard) grep -q "keyboard-visible=true" "$OUT/result.txt" ;;
     ssh) grep -q "card above desktop window: true" "$OUT/helper.txt" && grep -q "^ssh " "$OUT/terminal.txt" &&
@@ -63,6 +73,14 @@ if [ "${BESLINTU_INNER:-}" != 1 ]; then
             grep -qx 'Host gamma' "$OUT/config.after" && grep -q '^Match originalhost gamma exec' "$OUT/config.after" &&
             grep -qx 'Host beta' "$OUT/config.after" && grep -qx '    # alpha over Tailscale' "$OUT/config.after" &&
             grep -qx 'config.bak-card' "$OUT/ssh-dir.txt" ;;
+    fans) grep -qx "fans toggle: visible=true subtitle=Quiet checked=true" "$OUT/helper.txt" &&
+          grep -qx "menu items: Quiet\*, Balanced, Performance, Control case fans too…" "$OUT/helper.txt" &&
+          grep -qx "fans set balanced" "$OUT/fans-calls.txt" && grep -q '"mode": "balanced"' "$OUT/fans-status.after" &&
+          grep -qx "after switch: subtitle=Balanced" "$OUT/helper.txt" &&
+          grep -qx "menu items: Quiet, Balanced\*, Performance, Control case fans too…" "$OUT/helper.txt" &&
+          grep -qx "case-fans " "$OUT/fans-calls.txt" ;;
+    fans-bios) grep -qx "fans toggle: visible=true subtitle=BIOS control checked=false" "$OUT/helper.txt" &&
+               grep -qx "menu items: Control case fans too…" "$OUT/helper.txt" ;;
   esac && test -s "$OUT/after.png" && echo "PASS: screenshots in $OUT"
   exit
 fi
@@ -71,6 +89,7 @@ SCENARIO=$1 OUT=$2
 case $SCENARIO in
   keyboard) EXT="'gjsosk@vishram1123.com'" ;;
   ssh|rename) EXT="'status-card@beslintu.github.io','ssh-card@beslintu.github.io','ding@rastersoft.com'" ;;
+  fans|fans-bios) EXT="'fans@beslintu.github.io'" ;;
 esac
 gsettings set org.gnome.shell enabled-extensions "[$EXT,'helper@beslintu.test']"
 gnome-shell --headless --wayland --no-x11 --virtual-monitor 1280x800 > "$OUT/shell.log" 2>&1 &
