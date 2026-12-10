@@ -52,5 +52,18 @@ CADDY
 else
   echo "OK: files updated (Caddy already serves beslintu.polisi.dk)"
 fi
+if ! grep -q '^www.beslintu.polisi.dk' "$CF"; then
+  NEW=$(mktemp)
+  cat "$CF" - > "$NEW" <<'CADDY'
+
+www.beslintu.polisi.dk {
+	redir https://beslintu.polisi.dk{uri} permanent
+}
+CADDY
+  caddy validate --config "$NEW" --adapter caddyfile
+  install -m 644 "$NEW" "$CF"; rm -f "$NEW"
+  systemctl reload caddy
+  echo "OK: www.beslintu.polisi.dk now sends visitors to beslintu.polisi.dk"
+fi
 SH
 ssh -t "$HOST" 'sudo sh ~/beslintu-site/activate.sh'
