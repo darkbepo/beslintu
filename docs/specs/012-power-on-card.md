@@ -79,3 +79,4 @@ Wall-plug meters, kWh history and per-app power.
 
 ## Comments
 - 2026-12-10: Built. Card logic 22 gjs checks, meter 9 fake-sensor checks (4 deliberate bugs all caught), container test ALL PASSED with a throwaway key. Seen drawn in the headless shell on this ThinkPad on battery ("Power 11 W", "CPU 9.8 W · battery"). As a user, without root, the meter read the APU at 3.5 W. Left: release, then the owner looks at the ThinkPad and the desktop PC, idle and under load.
+- 2026-12-10: Released as 2026.12.10.5 and promoted to stable. The first try (.4) failed the release test because the upgrade test let the published version install LibreOffice and GSConnect; the test now skips the heavy apps there too. On the dev disk the meter runs and writes cpu_w and battery_w. Left: the owner sees the card (after logging out and in) on the ThinkPad and the desktop PC.

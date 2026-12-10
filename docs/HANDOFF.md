@@ -13,8 +13,8 @@ work stopped). `README.md` covers the packages and the release commands;
   starts the disk's own Beslintu after 3 s (Esc for the ISO list).
 - **Desktop PC**: the first client, on `resolute-stable`, installed from the
   old Ventoy `beslintu-main` entry. It updates itself daily.
-- **Channels**: testing and stable both have 2026.12.10.3 (games, spec 010,
-  and everyday pieces, spec 011).
+- **Channels**: testing and stable both have 2026.12.10.5 (games, spec 010,
+  everyday pieces, spec 011, and power on the status card, spec 012).
 - **Milestones**: M1 to M3 and M6 (everyday ready, spec 011) done. M4
   (installer ISO, spec 009) active, only ticket 05 left: the owner installs
   a real family PC. M5 (gaming, spec 010) active, only ticket 05 left: the
@@ -26,12 +26,8 @@ work stopped). `README.md` covers the packages and the release commands;
   2026.12.10.3.
 
 ## Open work, in order
-0. **Dev disk update**: the owner runs `sudo apt update && sudo apt
-   full-upgrade -y`, then `sudo systemctl start beslintu-vendor-apps`. Check
-   that GE-Proton is at `/usr/lib/beslintu/proton/current`, that LibreOffice,
-   GSConnect and the printer drivers got installed, and after a reboot that
-   battery care turned on the 80 % limit (`journalctl -u
-   beslintu-battery-care`).
+0. **Spec 012 owner look**: after logging out and in, the Power row on the
+   status card of the ThinkPad and the desktop PC, idle and under load.
 1. **Ticket 010/05**: the owner plays a Steam game, an Epic/GOG game in
    Heroic and a double-clicked DRM-free installer on this laptop and the
    NVIDIA PC. The first real Proton run happens there: watch
