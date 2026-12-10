@@ -76,8 +76,8 @@ a host there against a copy of the config, read the file back.
 - [ ] Under the status card; clickable with DING running; windows cover it
 - [ ] Headless shell screenshot; release; checked by the owner on the dev disk
 - [x] Right-click menu: copy, hide, edit; "N hidden" brings hosts back; hidden list logic tested with gjs
-- [ ] Rename from the menu renames the alias (Host and Match lines); tested with gjs and in the headless shell
-- [ ] Address and dot re-resolved every minute (home vs Tailscale)
+- [x] Rename from the menu renames the alias (Host and Match lines); tested with gjs and in the headless shell
+- [x] Address and dot re-resolved every minute (home vs Tailscale)
 
 ## Comments
 - 2026-12-07 (Claude Code): Design agreed with the owner: desktop card,
@@ -85,3 +85,11 @@ a host there against a copy of the config, read the file back.
 - 2026-12-08 (Claude Code): Owner asked for an easy way to remove unused
   hosts; agreed: hide from a right-click menu (not delete), "N hidden" to
   bring them back, and an Edit SSH hosts… entry.
+- 2026-12-10 (Claude Code): Owner asked to rename hosts and to have home and
+  Tailscale addresses as one row. Agreed: renaming renames the alias itself;
+  pairs combined in ~/.ssh/config with a Match exec block (done by hand for
+  macmini and rp2-build). Built: Rename… dialog (refuses taken or invalid
+  names), 34 gjs checks (4 deliberate bugs caught), rename scenario in the
+  headless shell on a throwaway home. Found and fixed on the way: the minute
+  check could touch rows a reload had just removed; a reload now draws at
+  once with each host's last address.
