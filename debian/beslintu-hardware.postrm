@@ -14,6 +14,7 @@ if [ "$1" = purge ]; then
     rm -f /etc/apt/sources.list.d/coolercontrol.sources /usr/share/keyrings/coolercontrol-archive-keyring.gpg
   fi
   rm -f $S/coolercontrol-repo.done
+  rm -rf /var/lib/beslintu/fans /run/beslintu-fans
 fi
 #DEBHELPER#
 exit 0

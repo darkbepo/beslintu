@@ -25,5 +25,8 @@ hardware_coolercontrol(){
     -o APT::Get::List-Cleanup=0 >"$TMP/cc-update.log" 2>&1 || { log "coolercontrol: could not refresh its repo, will retry"; tail -3 "$TMP/cc-update.log"; return 0; }
   if "${APT[@]}" install coolercontrol >"$TMP/coolercontrol.log" 2>&1; then
     mark coolercontrol; log "installed coolercontrol $(dpkg-query -W -f '${Version}' coolercontrol)"
+    # Fan modes right away (and the token while CoolerControl's password is
+    # still its default); at every boot beslintu-fans.service does it again.
+    if [ -d /run/systemd/system ]; then systemctl restart beslintu-fans.service >/dev/null 2>&1 || true; fi
   else log "could not install coolercontrol, will retry"; tail -3 "$TMP/coolercontrol.log"; fi
 }

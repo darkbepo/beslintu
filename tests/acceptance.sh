@@ -415,6 +415,18 @@ if [ $RC -eq 0 ]; then pass "lights: $(grep -c '^PASS' <<<"$OUT") tests (RAM lig
 else fail "lights"; grep -A2 '^FAIL' <<<"$OUT"; tail -3 <<<"$OUT"; fi
 check "RAM lighting check runs at boot" test -L /etc/systemd/system/multi-user.target.wants/beslintu-ram-rgb.service
 check "lights profile starts at login" bash -c 'grep -qx "Exec=/usr/lib/beslintu/hardware/rgb-profile" /etc/xdg/autostart/beslintu-rgb-profile.desktop'
+OUT=$(python3 /tests/fans.py /usr/lib/beslintu/hardware/fans 2>&1); RC=$?
+if [ $RC -eq 0 ]; then pass "fan modes: $(grep -c '^PASS' <<<"$OUT") tests against a fake CoolerControl (curves, token, GPU fan untouched)"
+else fail "fan modes"; grep -A2 '^FAIL' <<<"$OUT"; tail -3 <<<"$OUT"; fi
+check "fan modes applied at boot" test -L /etc/systemd/system/multi-user.target.wants/beslintu-fans.service
+check "the person at the PC switches modes without a password (polkit)" bash -c 'grep -q "<allow_active>yes</allow_active>" /usr/share/polkit-1/actions/org.beslintu.fans.policy && grep -q "exec.path\">/usr/lib/beslintu/hardware/fans<" /usr/share/polkit-1/actions/org.beslintu.fans.policy'
+# The real daemon (no fans it can drive in a container): token and status.
+coolercontrold >/tmp/ccd.log 2>&1 & CCD=$!
+OUT=$(BESLINTU_FANS_WAIT=90 /usr/lib/beslintu/hardware/fans apply 2>&1); RC=$?
+if [ $RC -eq 0 ] && python3 -c 'import json,sys; s=json.load(open("/run/beslintu-fans/status.json")); sys.exit(0 if s["ready"] and s["mode"]=="quiet" else 1)' && [ "$(stat -c %a /var/lib/beslintu/fans/token)" = 600 ]; then
+  pass "real CoolerControl $(dpkg-query -W -f '${Version}' coolercontrold): token kept root-only, status ready"
+else fail "real CoolerControl: fans apply"; echo "$OUT"; cat /run/beslintu-fans/status.json 2>&1; tail -5 /tmp/ccd.log; fi
+kill $CCD 2>/dev/null; wait $CCD 2>/dev/null
 check "never acpi_enforce_resources=lax" bash -c '! grep -rs acpi_enforce_resources /etc/default/grub /etc/default/grub.d/ /usr/lib/beslintu/'
 apt-get remove -y -qq beslintu-hardware >/dev/null 2>&1
 $HELPER >/dev/null 2>&1

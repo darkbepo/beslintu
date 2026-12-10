@@ -1,0 +1,214 @@
+#!/usr/bin/python3
+# fans: Beslintu's fan modes on top of CoolerControl (spec 013). Root only.
+#   fans apply                       at boot (beslintu-fans.service) and after
+#                                    CoolerControl's first install
+#   fans set quiet|balanced|performance   from the Fans menu (pkexec; polkit
+#                                    lets the active local user run it)
+#
+# One CoolerControl profile, "Beslintu", drives every case and CPU fan
+# CoolerControl can control, from the CPU temperature; the GPU fan keeps
+# NVIDIA's or AMD's own curve. A mode is that profile's curve. The mode chosen
+# is kept in the state dir; the menu reads the status file in /run.
+#
+# Access: CoolerControl's API needs a login. On first start, while its
+# password is still the default, this makes a write token and keeps it
+# (root-only). If the password was changed before that, nothing is reset:
+# the menu just stays hidden.
+#   BESLINTU_FANS_API / _STATE / _RUN / _WAIT and BESLINTU_SYS: tests only
+import base64, http.cookiejar, json, os, subprocess, sys, time, urllib.error, urllib.request
+
+API = os.environ.get('BESLINTU_FANS_API', 'http://127.0.0.1:11987')
+STATE = os.environ.get('BESLINTU_FANS_STATE', '/var/lib/beslintu/fans')
+RUN = os.environ.get('BESLINTU_FANS_RUN', '/run/beslintu-fans')
+SYS = os.environ.get('BESLINTU_SYS', '/sys')
+WAIT = int(os.environ.get('BESLINTU_FANS_WAIT', '60'))   # s for the daemon to come up
+PROFILE = 'beslintu'
+MODES = ('quiet', 'balanced', 'performance')
+# CPU temperature (°C) -> fan speed (%). Full speed by 85 °C in every mode.
+CURVES = {
+    'quiet':       [[0, 25], [50, 25], [65, 40], [80, 70], [85, 100]],
+    'balanced':    [[0, 30], [45, 30], [60, 50], [75, 80], [80, 100]],
+    'performance': [[0, 40], [40, 40], [55, 65], [70, 90], [75, 100]],
+}
+DRIVERS = {'gigabyte': 'it87-dkms', 'micro-star': 'nct6687d-dkms'}
+
+
+# --- Pure logic --------------------------------------------------------------
+def controlled(devices):
+    """(device uid, channel) of every fan Beslintu drives: writable fans of
+    motherboard chips (Hwmon), never a GPU's."""
+    out = []
+    for d in devices.get('devices', []):
+        if d.get('type') != 'Hwmon':
+            continue
+        for name, ch in sorted((d.get('info') or {}).get('channels', {}).items()):
+            if (ch.get('speed_options') or {}).get('fixed_enabled'):
+                out.append((d['uid'], name))
+    return out
+
+
+def cpu_temp(devices):
+    for d in devices.get('devices', []):
+        temps = (d.get('info') or {}).get('temps') or {}
+        if d.get('type') == 'CPU' and temps:
+            return (d['uid'], sorted(temps)[0])
+    return None
+
+
+def speed_at(mode, temp):
+    pts = CURVES[mode]
+    for (t0, p0), (t1, p1) in zip(pts, pts[1:]):
+        if t0 <= temp <= t1:
+            return p0 + (p1 - p0) * (temp - t0) / (t1 - t0)
+    return pts[-1][1]
+
+
+def driver_for(vendor):
+    v = vendor.lower()
+    return next((pkg for key, pkg in DRIVERS.items() if v.startswith(key)), None)
+
+
+def needs_driver(vendor, fans):
+    """The board's fan chip needs a driver Ubuntu doesn't ship (opt-in)."""
+    return fans == 0 and driver_for(vendor) is not None
+
+
+# --- CoolerControl's API -----------------------------------------------------
+class Api:
+    def __init__(self, token=None):
+        self.token = token
+        self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+
+    def call(self, method, path, body=None, headers=None):
+        h = {'Content-Type': 'application/json', **(headers or {})}
+        if self.token and 'Authorization' not in h:
+            h['Authorization'] = 'Bearer ' + self.token
+        data = json.dumps(body).encode() if body is not None else None
+        req = urllib.request.Request(API + path, data=data, method=method, headers=h)
+        with self.opener.open(req, timeout=10) as r:
+            text = r.read()
+        return json.loads(text) if text else None
+
+
+def up():
+    deadline = time.time() + WAIT
+    while True:
+        try:
+            Api().call('GET', '/health')
+            return True
+        except urllib.error.HTTPError:
+            return True           # it answers, if only with an error
+        except (OSError, ValueError):
+            if time.time() >= deadline:
+                return False
+            time.sleep(1)
+
+
+def token():
+    """The kept write token, or a new one while the password is the default."""
+    path = os.path.join(STATE, 'token')
+    try:
+        t = open(path).read().strip()
+        Api(t).call('GET', '/devices')
+        return t
+    except (OSError, urllib.error.HTTPError):
+        pass
+    api = Api()
+    try:
+        basic = base64.b64encode(b'CCAdmin:coolAdmin').decode()
+        api.call('POST', '/login', headers={'Authorization': 'Basic ' + basic})
+        t = api.call('POST', '/tokens', {'label': 'beslintu', 'write_access': True})['token']
+    except (OSError, urllib.error.HTTPError, KeyError, TypeError, ValueError):
+        return None
+    os.makedirs(STATE, mode=0o700, exist_ok=True)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, 'w') as f:
+        f.write(t + '\n')
+    return t
+
+
+def read(path, default=''):
+    try:
+        return open(path).read().strip()
+    except OSError:
+        return default
+
+
+def saved_mode():
+    m = read(os.path.join(STATE, 'mode'))
+    return m if m in MODES else 'quiet'
+
+
+def installed(pkg):
+    r = subprocess.run(['dpkg-query', '-W', '-f', '${db:Status-Status}', pkg],
+                       capture_output=True, text=True)
+    return r.stdout == 'installed'
+
+
+def write_status(ready, mode=None, fans=0):
+    vendor = read(os.path.join(SYS, 'class/dmi/id/board_vendor'))
+    drv = driver_for(vendor)
+    st = {'ready': ready, 'mode': mode if ready else None, 'fans': fans,
+          'needs_driver': needs_driver(vendor, fans),
+          'driver_installed': bool(drv) and installed(drv)}
+    os.makedirs(RUN, exist_ok=True)
+    os.chmod(RUN, 0o755)
+    tmp = os.path.join(RUN, 'status.json.tmp')
+    with open(tmp, 'w') as f:
+        json.dump(st, f)
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, os.path.join(RUN, 'status.json'))
+
+
+def apply(mode):
+    """Makes CoolerControl drive the fans with this mode's curve. Returns the
+    number of fans driven, or None when CoolerControl can't be used."""
+    if not up():
+        return None
+    t = token()
+    if not t:
+        return None
+    api = Api(t)
+    try:
+        devices = api.call('GET', '/devices')
+        src = cpu_temp(devices)
+        fans = controlled(devices)
+        if src and fans:
+            profile = {'uid': PROFILE, 'name': 'Beslintu', 'p_type': 'Graph', 'function_uid': '0',
+                       'speed_profile': CURVES[mode],
+                       'temp_source': {'device_uid': src[0], 'temp_name': src[1]}}
+            have = {p.get('uid') for p in (api.call('GET', '/profiles') or {}).get('profiles', [])}
+            api.call('PUT' if PROFILE in have else 'POST', '/profiles', profile)
+            driven = 0
+            for uid, ch in fans:
+                try:   # one fan refusing (a broken channel) doesn't stop the others
+                    api.call('PUT', f'/devices/{uid}/settings/{ch}/profile', {'profile_uid': PROFILE})
+                    driven += 1
+                except urllib.error.HTTPError as e:
+                    print(f'fans: {uid} {ch} refused: {e}', file=sys.stderr)
+            return driven
+        return 0
+    except (OSError, urllib.error.HTTPError, ValueError) as e:
+        print(f'fans: CoolerControl refused: {e}', file=sys.stderr)
+        return None
+
+
+def main(argv):
+    if argv[:1] == ['apply'] and len(argv) == 1:
+        mode = saved_mode()
+    elif argv[:1] == ['set'] and len(argv) == 2 and argv[1] in MODES:
+        mode = argv[1]
+    else:
+        print('usage: fans apply | fans set quiet|balanced|performance', file=sys.stderr)
+        return 2
+    n = apply(mode)
+    if n is not None and argv[0] == 'set':
+        os.makedirs(STATE, mode=0o700, exist_ok=True)
+        with open(os.path.join(STATE, 'mode'), 'w') as f:
+            f.write(mode + '\n')
+    write_status(n is not None, mode, n or 0)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

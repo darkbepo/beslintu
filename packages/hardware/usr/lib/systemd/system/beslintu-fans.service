@@ -1,0 +1,13 @@
+[Unit]
+Description=Beslintu fan modes (CoolerControl)
+After=coolercontrold.service
+Wants=coolercontrold.service
+ConditionPathExists=/usr/bin/coolercontrold
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/beslintu/hardware/fans apply
+
+[Install]
+WantedBy=multi-user.target
