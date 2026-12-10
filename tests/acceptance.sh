@@ -34,12 +34,19 @@ purge_all(){ apt-get purge -y $(BESLINTU_PKGS) >/dev/null 2>&1; rm -rf /var/lib/
 BF_VERIFY0=$(dpkg --verify base-files 2>&1)
 APPS="brave-browser anydesk discord parsec"
 HELPER=/usr/lib/beslintu/vendor-apps
+# LibreOffice, GSConnect (it pulls in GNOME Shell), the scanner app and
+# Gutenprint are too big to install on every run: marked as removed by the
+# user, so the helper skips them (also in the published version's upgrade
+# test). The light ones it installs are tested.
+HEAVY="libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-gnome gnome-shell-extension-gsconnect simple-scan printer-driver-gutenprint"
+skip_heavy(){ mkdir -p /var/lib/beslintu/vendor-apps; for p in $HEAVY; do : > /var/lib/beslintu/vendor-apps/pkg-$p.done; done; }
 
 if [ -z "$LIVE" ] && [ -f /prev/dists/resolute-$CHANNEL/InRelease ]; then
   section "Upgrade from the published $CHANNEL version"
   # Mark the apps as handled so the upgrade test doesn't download them.
   mkdir -p /var/lib/beslintu/vendor-apps
   for a in $APPS firefox-snap; do : > /var/lib/beslintu/vendor-apps/$a.done; done
+  skip_heavy
   if sh /prev/bootstrap.sh --channel "$CHANNEL" --repo file:///prev >/tmp/prev.log 2>&1; then
     OLD=$(dpkg-query -W -f '${Version}' beslintu-base)
     pass "published version $OLD installed"
@@ -103,14 +110,7 @@ else
   cp /repo/bootstrap.sh /tmp/bootstrap.sh
   set -- --channel "$CHANNEL" --repo file:///repo
 fi
-# LibreOffice, GSConnect (it pulls in GNOME Shell), the scanner app and
-# Gutenprint are too big to install on every run: marked as removed by the
-# user, so the helper skips them. The light ones it installs are tested.
-mkdir -p /var/lib/beslintu/vendor-apps
-for p in libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-gnome \
-         gnome-shell-extension-gsconnect simple-scan printer-driver-gutenprint; do
-  : > /var/lib/beslintu/vendor-apps/pkg-$p.done
-done
+skip_heavy
 # No package lists at all, as on a machine installed without internet.
 rm -rf /var/lib/apt/lists/*
 if sh /tmp/bootstrap.sh "$@" >/tmp/bootstrap.log 2>&1; then
