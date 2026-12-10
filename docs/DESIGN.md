@@ -81,6 +81,8 @@ receives them as ordinary system updates.
   (`~/.local/share/applications/beslintu-windows/`) and shows one plain
   notification when a program fails at once. An AppArmor profile for umu-run
   (like Ubuntu's for Steam) lets Proton's container use user namespaces.
+  Steam needs xterm (Ptyxis doesn't satisfy it), so the package diverts
+  xterm's two menu entries aside: one terminal in the menu, `xterm` still runs.
   Removing the package leaves the launchers, Proton and games; i386 stays on.
 - `beslintu-hardware` (desktops only, removable): RGB lights and fan modes
   (spec 013). The `vendor-apps` helper installs it once on a machine without a

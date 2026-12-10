@@ -6,5 +6,15 @@ if [ "$1" = configure ] && command -v apparmor_parser >/dev/null && \
    ! systemd-detect-virt --container --quiet 2>/dev/null; then
   apparmor_parser -r -W /etc/apparmor.d/beslintu-umu-run >/dev/null 2>&1 || true
 fi
+# Steam needs xterm (it doesn't accept Ptyxis); keep it out of the app menu,
+# so the menu shows one terminal. Set before Steam brings xterm in, so dpkg
+# puts its menu entries aside from the start. Undone when this is removed.
+if [ "$1" = configure ]; then
+  for f in debian-xterm debian-uxterm; do
+    dpkg-divert --package beslintu-games --rename --quiet \
+      --divert /usr/share/applications/$f.desktop.beslintu-hidden \
+      --add /usr/share/applications/$f.desktop
+  done
+fi
 #DEBHELPER#
 exit 0

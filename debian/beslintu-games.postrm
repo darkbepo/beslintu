@@ -12,5 +12,11 @@ if [ "$1" = purge ]; then
   rm -rf /usr/lib/beslintu/proton /var/cache/beslintu/proton
   rmdir /var/cache/beslintu 2>/dev/null || true
 fi
+if [ "$1" = remove ] || [ "$1" = purge ]; then
+  for f in debian-xterm debian-uxterm; do
+    dpkg-divert --package beslintu-games --rename --quiet \
+      --remove /usr/share/applications/$f.desktop
+  done
+fi
 #DEBHELPER#
 exit 0
