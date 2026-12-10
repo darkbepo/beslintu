@@ -38,4 +38,4 @@
 ## M8: Lights and fans
 - Goals: G8
 - Done when: OpenRGB and CoolerControl come with Beslintu on desktops, Quiet / Balanced / Performance switch from the top-right menu, and the opt-in case-fan driver works on the owner's desktop (spec 013).
-- Status: planned
+- Status: active
