@@ -445,6 +445,29 @@ check "a laptop (battery) doesn't get it" bash -c '! dpkg -s beslintu-hardware 2
 BESLINTU_POWER_SUPPLY=/tmp/psu-mouse $HELPER >/dev/null 2>&1
 check "a desktop with a wireless mouse's battery gets it" bash -c 'dpkg -s beslintu-hardware | grep -q "ok installed"'
 
+fi
+
+# Crash dumps hold back RAM: purged once, with their GRUB setting.
+if apt-get install -y -qq kdump-tools >/dev/null 2>&1; then
+  rm -f /var/lib/beslintu/vendor-apps/kdump-tools.done
+  $HELPER >/dev/null 2>&1
+  check "kdump-tools purged once, crashkernel setting gone" bash -c '! dpkg -s kdump-tools 2>/dev/null | grep -q "ok installed" && ! test -e /etc/default/grub.d/kdump-tools.cfg && test -e /var/lib/beslintu/vendor-apps/kdump-tools.done'
+  apt-get install -y -qq kdump-tools >/dev/null 2>&1; $HELPER >/dev/null 2>&1
+  check "kdump-tools installed again by hand stays" bash -c 'dpkg -s kdump-tools | grep -q "ok installed"'
+  apt-get purge -y -qq kdump-tools >/dev/null 2>&1
+else fail "could not install kdump-tools to test its removal"; fi
+apt-get remove -y beslintu-apps >/dev/null 2>&1
+check "removing beslintu-apps keeps the apps" bash -c 'for a in brave-browser anydesk discord parsec; do dpkg -s $a | grep -q "Status: install ok installed" || exit 1; done; test -x /usr/bin/brave-browser -a -x /usr/bin/anydesk -a -x /usr/bin/discord -a -x /usr/bin/parsecd'
+OUT=$(apt-get update 2>&1); RC=$?
+if [ $RC -eq 0 ] && ! grep -E '^(E|W):' <<<"$OUT" | grep -qE 'brave|anydesk' && grep -q brave-browser-apt-release <<<"$OUT"; then
+  pass "apt still updates Brave and AnyDesk after removal"; else fail "apt still updates Brave and AnyDesk after removal"; grep -E '^(E|W):' <<<"$OUT"; fi
+apt-get remove -y parsec >/dev/null 2>&1
+apt-get install -y beslintu-desktop >/dev/null 2>&1
+$HELPER >/dev/null 2>&1
+check "updater: an app the user removed stays removed" bash -c '! dpkg -s parsec 2>/dev/null | grep -q "Status: install ok installed"'
+fi
+
+if dpkg -s beslintu-look >/dev/null 2>&1; then
 section "Look (beslintu-look)"
 D2P=/usr/share/gnome-shell/extensions/dash-to-panel@jderose9.github.com
 LOOK_OVR=/usr/share/glib-2.0/schemas/91_beslintu-look.gschema.override
@@ -461,26 +484,6 @@ glib-compile-schemas /tmp/schemas 2>/dev/null
 gs(){ GSETTINGS_SCHEMA_DIR=/tmp/schemas GSETTINGS_BACKEND=memory gsettings get "$@" 2>/dev/null; }
 if [ -e /usr/share/glib-2.0/schemas/90_beslintu-base.gschema.override ]; then
 check "Software Updater never opens by itself for normal updates" bash -c '[ "$(GSETTINGS_SCHEMA_DIR=/tmp/schemas GSETTINGS_BACKEND=memory gsettings get com.ubuntu.update-notifier regular-auto-launch-interval)" = 36500 ] && [ "$(GSETTINGS_SCHEMA_DIR=/tmp/schemas GSETTINGS_BACKEND=memory gsettings get com.ubuntu.update-notifier hide-reboot-notification)" = false ]'
-fi
-
-apt-get remove -y beslintu-apps >/dev/null 2>&1
-check "removing beslintu-apps keeps the apps" bash -c 'for a in brave-browser anydesk discord parsec; do dpkg -s $a | grep -q "Status: install ok installed" || exit 1; done; test -x /usr/bin/brave-browser -a -x /usr/bin/anydesk -a -x /usr/bin/discord -a -x /usr/bin/parsecd'
-OUT=$(apt-get update 2>&1); RC=$?
-if [ $RC -eq 0 ] && ! grep -E '^(E|W):' <<<"$OUT" | grep -qE 'brave|anydesk' && grep -q brave-browser-apt-release <<<"$OUT"; then
-  pass "apt still updates Brave and AnyDesk after removal"; else fail "apt still updates Brave and AnyDesk after removal"; grep -E '^(E|W):' <<<"$OUT"; fi
-apt-get remove -y parsec >/dev/null 2>&1
-apt-get install -y beslintu-desktop >/dev/null 2>&1
-$HELPER >/dev/null 2>&1
-check "updater: an app the user removed stays removed" bash -c '! dpkg -s parsec 2>/dev/null | grep -q "Status: install ok installed"'
-# Crash dumps hold back RAM: purged once, with their GRUB setting.
-if apt-get install -y -qq kdump-tools >/dev/null 2>&1; then
-  rm -f /var/lib/beslintu/vendor-apps/kdump-tools.done
-  $HELPER >/dev/null 2>&1
-  check "kdump-tools purged once, crashkernel setting gone" bash -c '! dpkg -s kdump-tools 2>/dev/null | grep -q "ok installed" && ! test -e /etc/default/grub.d/kdump-tools.cfg && test -e /var/lib/beslintu/vendor-apps/kdump-tools.done'
-  apt-get install -y -qq kdump-tools >/dev/null 2>&1; $HELPER >/dev/null 2>&1
-  check "kdump-tools installed again by hand stays" bash -c 'dpkg -s kdump-tools | grep -q "ok installed"'
-  apt-get purge -y -qq kdump-tools >/dev/null 2>&1
-else fail "could not install kdump-tools to test its removal"; fi
 fi
 
 check "default theme: dark, red accent, Yaru-red-dark" bash -c '[ "$(GSETTINGS_SCHEMA_DIR=/tmp/schemas GSETTINGS_BACKEND=memory gsettings get org.gnome.desktop.interface gtk-theme)" = "'"'Yaru-red-dark'"'" ] && [ "$(GSETTINGS_SCHEMA_DIR=/tmp/schemas GSETTINGS_BACKEND=memory gsettings get org.gnome.desktop.interface color-scheme)" = "'"'prefer-dark'"'" ]'
