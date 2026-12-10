@@ -34,7 +34,7 @@ CPU 12 W · GPU 24 W
 
 ### Where the numbers come from
 A small root service, `beslintu-power` (in `beslintu-look`, next to the
-card), samples every 5 s and writes `/run/beslintu/power` (world-readable,
+card), samples every 5 s and writes `/run/beslintu-power/power` (world-readable,
 `key=value` lines). The card only reads that file, as it only reads
 `/proc` and `/sys` today.
 
@@ -71,7 +71,7 @@ Wall-plug meters, kWh history and per-app power.
 
 ## Acceptance criteria
 - [ ] Power row on the status card with total and measured parts, every 5 s
-- [ ] `beslintu-power` service writes `/run/beslintu/power`; RAPL stays root-only
+- [ ] `beslintu-power` service writes `/run/beslintu-power/power`; RAPL stays root-only
 - [ ] Integrated graphics never counted twice; a sleeping NVIDIA GPU is never woken
 - [ ] On battery: measured total, marked `· battery`
 - [ ] Row hidden when no sensor exists (e.g. the container, a VM)

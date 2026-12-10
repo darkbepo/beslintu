@@ -21,7 +21,7 @@ updates. See `docs/DESIGN.md` and `docs/MILESTONES.md`; taking over the work:
   password (asked once, then never again).
 - `beslintu-look`: the desktop look: panel at the bottom (Dash to Panel), dark
   red theme, eclipse wallpaper and lock screen, and the status card (free disk
-  space, CPU and GPU temperature on the desktop), as defaults users can change;
+  space, CPU and GPU temperature and power use on the desktop), as defaults users can change;
   also the login screen, boot splash and a floating On-Screen Keyboard (Show Apps
   or the panel button); full-range colour on TVs that can show it (asked once per TV).
 - `beslintu-games`: Steam (Valve's repo), Heroic for Epic, GOG and Amazon games,

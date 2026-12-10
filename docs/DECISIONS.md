@@ -250,3 +250,10 @@ Only caches, logs, crash reports and old snap revisions go. Disk health for
 NVMe comes from udisks (no smartmontools), because GNOME's notifier only
 reads SATA SMART.
 
+## 0037: Power on the card is an estimate from sensors, measured on battery
+No PC reports its wall power, so the card adds the CPU (RAPL, or an AMD
+APU's PPT) and discrete GPU figures to a fixed 25 W for the rest of a
+desktop (CPU and GPU divided by 0.88 for the power supply) or 4 W for a
+laptop, marked "≈"; a laptop on battery shows the battery's measured figure.
+RAPL stays root-only (PLATYPUS); a root service shares only a rounded 5 s
+average.

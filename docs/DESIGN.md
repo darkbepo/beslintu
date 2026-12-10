@@ -92,7 +92,13 @@ receives them as ordinary system updates.
   token) never go into the public repo.
   It also ships Beslintu's own GNOME Shell extension, the status card
   (`status-card@beslintu.github.io`, spec 003): free space per disk and CPU
-  and GPU temperature on the desktop, top left, amber/red near the limits. Its
+  and GPU temperature on the desktop, top left, amber/red near the limits,
+  and power use (spec 012): the whole PC's watts, estimated from the CPU and
+  GPU sensors plus a fixed allowance, or measured by the battery while a
+  laptop runs on it. A root service, `beslintu-power`, samples the
+  root-only RAPL counter, amdgpu and `nvidia-smi` (never waking a sleeping
+  NVIDIA GPU) every 5 s into `/run/beslintu-power/power`; the card only
+  reads that file. Its
   decisions live in a pure `card.js` tested with gjs in the release test; the
   extension only reads `/proc` and `/sys` asynchronously and draws. It is on
   by default and added once per user by the login script, so turning it off
