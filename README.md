@@ -10,9 +10,13 @@ updates. See `docs/DESIGN.md` and `docs/MILESTONES.md`; taking over the work:
 - `beslintu-base`: the Beslintu apt source and key, zram swap, memory and
   journal limits, short apt timeouts, automatic daily updates (Beslintu,
   Ubuntu, Brave, AnyDesk; never an automatic restart); recommends firmware and
-  drivers.
+  drivers, printer and scanner drivers and Document Scanner; laptops stop
+  charging at about 80% (switch in Settings > Power); the disk cleans up after
+  itself and warns in plain words when it's full or failing.
 - `beslintu-apps`: Brave and AnyDesk from their repos, Discord and Parsec kept
   current by a daily helper, Firefox removed, Brave as default browser;
+  LibreOffice saving Word, Excel and PowerPoint files, with fonts the size of
+  Microsoft's; GSConnect to link Android phones and iPhones (KDE Connect app);
   on machines that log in automatically, apps stop asking for the keyring
   password (asked once, then never again).
 - `beslintu-look`: the desktop look: panel at the bottom (Dash to Panel), dark

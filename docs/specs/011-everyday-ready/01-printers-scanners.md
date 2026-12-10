@@ -1,8 +1,7 @@
 # 01: Printers and scanners
 
-Status: in-progress
+Status: done
 Blocked by: None
-Claimed by: Claude Code · manly-nvme · 2026-12-10 00:45
 Milestone: M6
 Goals: G6, G4
 
@@ -15,5 +14,5 @@ Spec: `docs/specs/011-everyday-ready.md`
 printing, `ipp-usb`, `sane-airscan`, HPLIP, brlaser, splix, foo2zjs).
 
 ## Acceptance criteria
-- [ ] Container test: the new Recommends exist in the archive and are recommended; Ubuntu's printing and scanning pieces are on a desktop install
-- [ ] Owner: a home printer prints and its scanner scans in Document Scanner without setup
+- [x] Container test: the new Recommends exist in the archive and are recommended; Ubuntu's printing and scanning pieces are on a desktop install
+- [ ] Owner, after the release: a home printer prints and its scanner scans in Document Scanner without setup

@@ -99,12 +99,15 @@ on existing machines with a normal update):
   7 days. A daily root timer, when the root file system has less than 10% or
   less than 5 GB free: `apt-get clean`, journal vacuum to 100 MB, old crash
   reports, unused snap revisions, the helper's download cache; then, if still
-  under 5%, one plain notification to logged-in users. Users' own files are
+  under 5% and under 10 GB (so big disks don't warn with plenty left), one
+  plain notification to logged-in users. Users' own files are
   never deleted by it. Old kernels are already removed by
   unattended-upgrades (checked).
-- **Disk health:** GNOME's disk-health warning (gnome-disk-utility's notifier
-  through udisks) is checked to fire on this hardware; if it doesn't cover
-  NVMe here, `smartmontools` with a Beslintu notification is the fallback.
+- **Disk health:** GNOME's disk-health warning (gnome-disk-utility's
+  notifier) only reads SATA SMART, so it misses NVMe disks like this
+  laptop's. The daily disk check reads udisks' NVMe critical warnings (not
+  temperature, which comes and goes) and notifies the users; no new
+  dependency (smartmontools isn't needed).
 - **Controllers:** Linux already drives these (hid-playstation, xpad,
   hid-microsoft, hid-nintendo); Steam's udev rules (from `steam-launcher`,
   which `beslintu-games` installs) give games access to the raw devices, also

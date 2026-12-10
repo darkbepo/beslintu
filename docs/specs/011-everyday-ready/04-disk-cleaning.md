@@ -1,8 +1,7 @@
 # 04: Self-cleaning disks
 
-Status: in-progress
+Status: done
 Blocked by: None
-Claimed by: Claude Code · manly-nvme · 2026-12-10 00:45
 Milestone: M6
 Goals: G6, G2
 
@@ -19,7 +18,17 @@ that GNOME's disk-health warning works for this NVMe disk (fallback:
 smartmontools with a Beslintu notification).
 
 ## Acceptance criteria
-- [ ] Container test: GNOME trash/temp defaults read back; apt autoclean set
-- [ ] Container test: the cleaner on a small, nearly full file system cleans the listed caches, leaves home folders alone, notifies only when still full, does nothing when there's space
-- [ ] Old kernels removed automatically (unattended-upgrades setting checked)
-- [ ] Disk-health warning checked on this laptop (or fallback built)
+- [x] Container test: GNOME trash/temp defaults read back; apt autoclean set
+- [x] Container test: the cleaner on a small, nearly full file system cleans the listed caches, leaves home folders alone, notifies only when still full, does nothing when there's space
+- [x] Old kernels removed automatically (unattended-upgrades setting checked)
+- [x] Disk-health warning checked on this laptop (or fallback built)
+
+## Comments
+- 2026-12-10: GNOME's disk-health notifier (gsd-disk-utility-notify) only
+  reads ATA SMART, so it misses NVMe. disk-care reads udisks' NVMe
+  SmartCriticalWarning instead (no smartmontools); checked on this laptop:
+  the SK hynix NVMe reports none, the USB disk has no NVMe interface and is
+  skipped. Warning threshold changed to "under 5% and under 10 GB" so a big
+  disk doesn't warn with plenty left (spec updated).
+- Old kernels: unattended-upgrades' Remove-Unused-Kernel-Packages is on by
+  default; the test checks nothing turns it off.

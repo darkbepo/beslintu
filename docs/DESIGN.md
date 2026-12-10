@@ -10,6 +10,28 @@ receives them as ordinary system updates.
   journal cap), the Beslintu apt source and signing key, unattended updates.
   Hardware support (firmware, microcode, Mesa/Intel video drivers, thermald,
   power profiles, GPU switching) comes in as Recommends.
+- Everyday pieces (spec 011). `beslintu-base`: the Epson and Gutenprint
+  printer drivers and Document Scanner as Recommends (Ubuntu already brings
+  CUPS, driverless printing, ipp-usb, sane-airscan, HPLIP, brlaser, splix,
+  foo2zjs); `battery-care`, a boot-time oneshot that turns on UPower's charge
+  limit once per battery (NativePath, model and serial), so GNOME's Settings
+  switch stays the user's; `disk-care`, a daily timer that frees caches,
+  crash reports, old snaps and the journal under 10% or 5 GB free and warns
+  the users under 5% and 10 GB, and warns about NVMe critical warnings from
+  udisks (GNOME's own disk warning reads only SATA SMART); GNOME's 30-day
+  trash and temp cleanup on and apt's weekly autoclean. `beslintu-apps`:
+  LibreOffice, the free fonts with Microsoft's metrics (Carlito, Caladea,
+  Liberation 2), GSConnect and the iPhone tools as Recommends, and
+  `/usr/lib/libreoffice/share/registry/beslintu.xcd` (LibreOffice only reads
+  registry layers there) with Office save formats and the format question
+  off. `look-setup` turns GSConnect on once per user. Controllers need
+  nothing new: the kernel drives them and steam-launcher's udev rules give
+  the user access to their raw devices and uinput.
+- Packages added as Recommends later reach existing machines once through
+  `vendor-apps`, which installs each name in `/usr/lib/beslintu/install-once.d/*`
+  that was never installed (unattended-upgrades doesn't add new Recommends);
+  removed later, a package stays removed. It also adds LibreOffice's
+  translation for the machine's language.
 - Settings ship as drop-ins under `/usr/lib` wherever the system reads them
   from there (zram, sysctl, journald), so upgrades never prompt and a machine
   overrides them in `/etc`. Only apt config has to live in `/etc`.

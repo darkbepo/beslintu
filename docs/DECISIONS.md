@@ -222,3 +222,31 @@ namespaces, which Proton's container (pressure-vessel) needs; Ubuntu ships
 such a profile for Steam but not for umu-launcher. beslintu-games ships the
 same kind of allow-everything profile for `/usr/bin/umu-run`, so
 double-clicked games start; nothing else gets the exception.
+
+
+## 0033: Recommends added later are installed once by vendor-apps
+unattended-upgrades upgrades packages but doesn't install Recommends a new
+version adds, so existing family PCs would never get the new printer drivers,
+LibreOffice or GSConnect. Each package lists such names in
+`/usr/lib/beslintu/install-once.d/`, and vendor-apps installs each once
+(marked like the apps), so a package the user removes stays removed.
+
+## 0034: Free metric-compatible fonts instead of Microsoft's core fonts
+`ttf-mscorefonts-installer` needs Microsoft's licence accepted on every
+machine and downloads from SourceForge at install time. Carlito, Caladea and
+Liberation 2 have the same metrics as Calibri, Cambria, Arial, Times New
+Roman and Courier New, so documents keep their layout, and fontconfig maps
+the Microsoft names to them.
+
+## 0035: Battery care through UPower, once per battery
+UPower's charge threshold is the same setting as GNOME's Settings > Power
+switch and it remembers it. Beslintu turns it on once per battery at boot and
+never again, so the family can switch it off for a trip and it stays off.
+
+## 0036: Disk cleaner cleans early, warns late, never deletes own files
+Cleaning caches is harmless, so it starts under 10% or 5 GB free; the warning
+waits until under 5% and under 10 GB, so big disks don't warn with lots left.
+Only caches, logs, crash reports and old snap revisions go. Disk health for
+NVMe comes from udisks (no smartmontools), because GNOME's notifier only
+reads SATA SMART.
+
