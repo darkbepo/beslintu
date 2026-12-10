@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # test — run the acceptance test in a fresh Ubuntu 26.04 container (rootless podman).
+# /small is a 64 MB disk for the disk cleaner test.
 #   scripts/test REPO_DIR [testing|stable] [PREV_DIR]   against a local repo directory;
 #       PREV_DIR (the published repo) adds the upgrade-from-published test
 #   scripts/test --live [testing|stable]     against the published GitHub Pages repo
 set -euo pipefail
 cd "$(dirname "$0")/.."
 IMAGE=docker.io/library/ubuntu:26.04
-ARGS=(--rm --network=host -v "$PWD/tests":/tests:ro,Z -v "$PWD/ventoy":/answers:ro,Z -v "$PWD/iso":/iso:ro,Z)
+ARGS=(--rm --network=host --tmpfs /small:size=64m -v "$PWD/tests":/tests:ro,Z -v "$PWD/ventoy":/answers:ro,Z -v "$PWD/iso":/iso:ro,Z)
 if [[ ${1:?usage: scripts/test REPO_DIR|--live [channel]} == --live ]]; then
   ARGS+=(-e LIVE=1)
 else

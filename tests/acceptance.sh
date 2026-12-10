@@ -103,6 +103,14 @@ else
   cp /repo/bootstrap.sh /tmp/bootstrap.sh
   set -- --channel "$CHANNEL" --repo file:///repo
 fi
+# LibreOffice, GSConnect (it pulls in GNOME Shell), the scanner app and
+# Gutenprint are too big to install on every run: marked as removed by the
+# user, so the helper skips them. The light ones it installs are tested.
+mkdir -p /var/lib/beslintu/vendor-apps
+for p in libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-gnome \
+         gnome-shell-extension-gsconnect simple-scan printer-driver-gutenprint; do
+  : > /var/lib/beslintu/vendor-apps/pkg-$p.done
+done
 # No package lists at all, as on a machine installed without internet.
 rm -rf /var/lib/apt/lists/*
 if sh /tmp/bootstrap.sh "$@" >/tmp/bootstrap.log 2>&1; then
@@ -151,6 +159,14 @@ for p in linux-firmware amd64-microcode intel-microcode mesa-vulkan-drivers mesa
   case " $REC " in *" $p "*) ;; *) fail "hardware package $p not recommended"; continue ;; esac
   check "hardware package $p recommended and in the archive" apt-cache show "$p"
 done
+if [ -x /usr/lib/beslintu/battery-care ]; then
+for p in printer-driver-escpr printer-driver-gutenprint simple-scan; do
+  case " $REC " in *" $p "*) ;; *) fail "printing package $p not recommended"; continue ;; esac
+  check "printing package $p recommended and in the archive" apt-cache show "$p"
+done
+check "printing: Ubuntu's CUPS, driverless printing, HP, Brother, Samsung and scanner pieces in the archive" \
+  apt-cache show cups cups-browsed ipp-usb sane-airscan hplip printer-driver-brlaser printer-driver-splix printer-driver-foo2zjs
+fi
 
 if [ -x /usr/lib/beslintu/brand ]; then
 section "Branding (name and logo)"
@@ -231,6 +247,74 @@ OUT=$(timeout 300 /tests/keyring-setup 2>&1); RC=$?
 if [ $RC -eq 0 ]; then pass "keyring script: $(grep -c '^PASS' <<<"$OUT") checks (asks once, then apps never ask)"
 else fail "keyring script"; grep -E 'FAIL|Error' <<<"$OUT"; fi
 
+if [ -x /usr/lib/beslintu/battery-care ]; then
+section "Everyday (printers, Office files, battery, disk, phone)"
+# Packages added later reach older machines once, through the helper.
+check "the helper installed the printer driver, fonts and iPhone tools once" bash -c 'for p in printer-driver-escpr fonts-crosextra-carlito fonts-crosextra-caladea fonts-liberation2 libimobiledevice-utils ifuse; do dpkg -s $p | grep -q "Status: install ok installed" && test -e /var/lib/beslintu/vendor-apps/pkg-$p.done || exit 1; done'
+check "packages the user removed aren't installed (LibreOffice, GSConnect here)" bash -c '! dpkg -s libreoffice-writer gnome-shell-extension-gsconnect 2>/dev/null | grep -q "Status: install ok installed"'
+apt-get remove -y ifuse >/dev/null 2>&1; $HELPER >/dev/null 2>&1
+check "a package the user removed later stays removed" bash -c '! dpkg -s ifuse 2>/dev/null | grep -q "Status: install ok installed"'
+REC=$(dpkg-query -W -f '${Recommends}' beslintu-apps | tr -d ' ' | tr ',' ' ')
+for p in libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-gnome fonts-crosextra-carlito \
+         fonts-crosextra-caladea fonts-liberation2 gnome-shell-extension-gsconnect libimobiledevice-utils ifuse; do
+  case " $REC " in *" $p "*) ;; *) fail "app package $p not recommended"; continue ;; esac
+  check "app package $p recommended and in the archive" apt-cache show "$p"
+done
+check "every install-once package is a Recommends" bash -c 'for f in /usr/lib/beslintu/install-once.d/*; do for p in $(sed "s/#.*//" $f); do grep -qw "$p" <<<"$(dpkg-query -W -f "\${Recommends} " beslintu-base beslintu-apps)" || exit 1; done; done'
+# Office files: LibreOffice's own configuration, read headless.
+apt-get install -y -qq libreoffice-core-nogui libreoffice-writer-nogui libreoffice-calc-nogui \
+  libreoffice-impress-nogui python3-uno fontconfig > /tmp/lo-apt.log 2>&1 || { echo "APT FAILED:"; tail -5 /tmp/lo-apt.log; }
+OUT=$(timeout 180 python3 /tests/lo-defaults.py 2>&1)
+if grep -qx 'com.sun.star.text.TextDocument = MS Word 2007 XML' <<<"$OUT" &&
+   grep -qx 'com.sun.star.sheet.SpreadsheetDocument = Calc MS Excel 2007 XML' <<<"$OUT" &&
+   grep -qx 'com.sun.star.presentation.PresentationDocument = Impress MS PowerPoint 2007 XML' <<<"$OUT"; then
+  pass "LibreOffice saves as Word, Excel and PowerPoint by default"; else fail "LibreOffice default save formats"; echo "$OUT"; fi
+check "LibreOffice doesn't ask \"Keep current format\"" grep -qx 'WarnAlienFormat = False' <<<"$OUT"
+check "Microsoft's font names give the same-size free fonts" bash -c '[ "$(fc-match -f %{family} Calibri)" = Carlito ] && [ "$(fc-match -f %{family} Cambria)" = Caladea ] && [ "$(fc-match -f %{family} Arial)" = "Liberation Sans" ] && [ "$(fc-match -f %{family} "Times New Roman")" = "Liberation Serif" ] && [ "$(fc-match -f %{family} "Courier New")" = "Liberation Mono" ]'
+cp /etc/default/locale /tmp/locale.bak 2>/dev/null; echo 'LANG=da_DK.UTF-8' > /etc/default/locale
+$HELPER >/dev/null 2>&1
+check "LibreOffice in the machine's language (Danish here)" bash -c 'dpkg -s libreoffice-l10n-da | grep -q "Status: install ok installed"'
+if [ -f /tmp/locale.bak ]; then cp /tmp/locale.bak /etc/default/locale; else rm -f /etc/default/locale; fi
+apt-get purge -y -qq $(dpkg-query -W -f '${Package} ' 'libreoffice*' 2>/dev/null) python3-uno >/dev/null 2>&1; apt-get autoremove -y -qq >/dev/null 2>&1
+# Battery care, against a fake UPower.
+check "battery care starts at boot" test -L /etc/systemd/system/multi-user.target.wants/beslintu-battery-care.service
+OUT=$(timeout 120 python3 -W ignore /tests/battery-care.py 2>&1); RC=$?
+if [ $RC -eq 0 ]; then pass "battery care: $(grep -c '^PASS' <<<"$OUT") tests (on once per battery, a user's off stays off)"
+else fail "battery care"; grep -A3 FAIL <<<"$OUT"; fi
+# Self-cleaning: GNOME's and apt's settings, then the cleaner on a 64 MB disk.
+check "apt cleans its download cache weekly" bash -c 'apt-config dump | grep -qxF "APT::Periodic::AutocleanInterval \"7\";"'
+check "old kernels are removed automatically" bash -c '! apt-config dump | grep -qxF "Unattended-Upgrade::Remove-Unused-Kernel-Packages \"false\";"'
+apt-get install -y -qq gsettings-desktop-schemas libglib2.0-bin >/dev/null 2>&1
+privacy_ok(){
+  rm -rf /tmp/sch; mkdir -p /tmp/sch; cp /usr/share/glib-2.0/schemas/*.xml /usr/share/glib-2.0/schemas/90_beslintu-base.gschema.override /tmp/sch/
+  glib-compile-schemas /tmp/sch 2>/dev/null || return 1
+  g(){ GSETTINGS_SCHEMA_DIR=/tmp/sch GSETTINGS_BACKEND=memory gsettings get org.gnome.desktop.privacy "$1"; }
+  [ "$(g remove-old-trash-files)" = true ] && [ "$(g remove-old-temp-files)" = true ] && [ "$(g old-files-age)" = "uint32 30" ]
+}
+check "trash and temporary files older than 30 days go by themselves" privacy_ok
+check "disk check runs daily" test -L /etc/systemd/system/timers.target.wants/beslintu-disk-care.timer
+if mountpoint -q /small; then
+# A 64 MB disk stands for the system disk; limits 1 MB (clean) and 8 MB (warn).
+DC=/usr/lib/beslintu/disk-care
+junk(){ mkdir -p /var/cache/apt/archives /var/crash /var/cache/beslintu/proton /home/kid
+  echo x > /var/cache/apt/archives/fake_1_all.deb; echo x > /var/crash/_usr_bin_foo.1000.crash
+  echo x > /var/cache/beslintu/proton/GE-Proton.tar.gz; echo mine > /home/kid/video.mp4; }
+cleaned(){ ! ls /var/cache/apt/archives/fake_1_all.deb /var/crash/_usr_bin_foo.1000.crash /var/cache/beslintu/proton/GE-Proton.tar.gz 2>/dev/null; }
+junk; OUT=$(DISK_CARE_MOUNT=/small DISK_CARE_MIN_KB=1024 DISK_CARE_WARN_KB=8192 $DC 2>&1); RC=$?
+check "disk cleaner: nothing done when there's space" bash -c "[ $RC -eq 0 ] && test -e /var/cache/apt/archives/fake_1_all.deb && ! grep -q cleaning <<<'$OUT'"
+head -c 60M /dev/zero > /small/fill
+OUT=$(DISK_CARE_MOUNT=/small DISK_CARE_MIN_KB=1024 DISK_CARE_WARN_KB=8192 $DC 2>&1)
+if cleaned && grep -q 'cleaning up' <<<"$OUT" && ! grep -q 'telling the users' <<<"$OUT"; then
+  pass "disk cleaner: low on space, caches cleaned, no warning yet"; else fail "disk cleaner: low on space"; echo "$OUT"; fi
+junk; head -c 3M /dev/zero > /small/fill2
+OUT=$(DISK_CARE_MOUNT=/small DISK_CARE_MIN_KB=1024 DISK_CARE_WARN_KB=8192 $DC 2>&1); RC=$?
+if [ $RC -eq 0 ] && cleaned && grep -q 'telling the users' <<<"$OUT"; then
+  pass "disk cleaner: still nearly full, the users are told"; else fail "disk cleaner: nearly full"; echo "$OUT"; fi
+check "disk cleaner never touches anyone's own files" grep -qx mine /home/kid/video.mp4
+rm -rf /small/fill /small/fill2 /home/kid
+fi
+fi
+
 if apt-cache show beslintu-games >/dev/null 2>&1; then
 section "Games (beslintu-games)"
 GH=/usr/lib/beslintu/games/steps
@@ -243,6 +327,7 @@ OUT=$(apt-get update 2>&1); RC=$?
 if [ $RC -eq 0 ] && ! grep -E '^(E|W):' <<<"$OUT" | grep -qiE 'steam|i386'; then pass "apt update has no problems with Steam's repo or i386"
 else fail "apt update with Steam's repo and i386"; grep -E '^(E|W):' <<<"$OUT"; fi
 check "automatic updates take Steam from Valve's repo" bash -c 'apt-config dump | grep -qxF "Unattended-Upgrade::Origins-Pattern:: \"origin=Valve Software LLC\";"'
+check "controllers: Steam's rules let games use PlayStation, Xbox, Nintendo, 8BitDo, PDP and Hori pads" bash -c 'r=/lib/udev/rules.d/60-steam-input.rules; for v in 054c 045e 057e 2dc8 0e6f 0f0d; do grep -qi "idVendor}==\"$v\"\|$v:" $r || exit 1; done; grep -q "KERNEL==\"uinput\".*uaccess" $r'
 check "GameMode installed" bash -c 'dpkg -s gamemode && test -x /usr/games/gamemoderun'
 check "Heroic installed" bash -c 'dpkg -s heroic && test -s /usr/share/applications/heroic.desktop'
 check "umu-launcher installed" bash -c 'dpkg -s umu-launcher python3-umu-launcher && command -v umu-run'
@@ -351,6 +436,14 @@ rm -rf /tmp/u; mkdir -p /tmp/u
 printf "%s" "['status-card@beslintu.github.io', 'x@y']" > /tmp/ks/enabled-extensions; printf "%s" "@as []" > /tmp/ks/favorite-apps
 look
 check "look login script: the card isn't added twice, the keyboard is; empty dock gets BESTV" bash -c "grep -qx \"\['status-card@beslintu.github.io', 'x@y', 'gjsosk@vishram1123.com'\]\" /tmp/ks/enabled-extensions && grep -qx \"\['bestv.desktop'\]\" /tmp/ks/favorite-apps"
+GSC=/usr/share/gnome-shell/extensions/gsconnect@andyholmes.github.io
+if [ ! -e $GSC ]; then
+  mkdir -p $GSC; printf "%s" "['x@y']" > /tmp/ks/enabled-extensions; look
+  check "look login script: GSConnect (phone link) turned on once it's installed" grep -qx "\['x@y', 'gsconnect@andyholmes.github.io'\]" /tmp/ks/enabled-extensions
+  printf "%s" "['x@y']" > /tmp/ks/enabled-extensions; look
+  check "look login script: GSConnect turned off stays off" grep -qx "\['x@y'\]" /tmp/ks/enabled-extensions
+  rmdir $GSC
+fi
 # The status card: our own extension, on by default; its logic tested with gjs.
 CARD=/usr/share/gnome-shell/extensions/status-card@beslintu.github.io
 check "status card installed system-wide" bash -c "test -s $CARD/extension.js && test -s $CARD/card.js && test -s $CARD/stylesheet.css"
