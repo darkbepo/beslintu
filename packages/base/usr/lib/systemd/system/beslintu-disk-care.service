@@ -1,0 +1,8 @@
+[Unit]
+Description=Free disk space when the system disk runs low; warn about failing disks
+
+[Service]
+Type=oneshot
+Nice=10
+IOSchedulingClass=idle
+ExecStart=/usr/lib/beslintu/disk-care

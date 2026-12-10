@@ -1,0 +1,4 @@
+// Beslintu: clean apt's download cache of packages that can't be
+// downloaded any more, weekly. Old kernels are removed by unattended-upgrades
+// (Remove-Unused-Kernel-Packages, on by default).
+APT::Periodic::AutocleanInterval "7";

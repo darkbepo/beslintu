@@ -4,3 +4,9 @@
 [com.ubuntu.update-notifier]
 regular-auto-launch-interval=36500
 notify-ubuntu-advantage-available=false
+
+# Self-cleaning: trash and temporary files older than 30 days go by themselves.
+[org.gnome.desktop.privacy]
+remove-old-trash-files=true
+remove-old-temp-files=true
+old-files-age=uint32 30
