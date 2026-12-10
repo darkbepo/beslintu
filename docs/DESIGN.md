@@ -98,7 +98,10 @@ receives them as ordinary system updates.
   laptop runs on it. A root service, `beslintu-power`, samples the
   root-only RAPL counter, amdgpu and `nvidia-smi` (never waking a sleeping
   NVIDIA GPU) every 5 s into `/run/beslintu-power/power`; the card only
-  reads that file. Its
+  reads that file. The same `nvidia-smi` call gives the NVIDIA GPU's
+  temperature (its driver has no hwmon sensor), which the card shows as the
+  GPU temperature when no other GPU sensor exists. The meter runs in the C
+  locale, so a comma-decimal system language can't break its numbers. Its
   decisions live in a pure `card.js` tested with gjs in the release test; the
   extension only reads `/proc` and `/sys` asynchronously and draws. It is on
   by default and added once per user by the login script, so turning it off

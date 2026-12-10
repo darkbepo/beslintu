@@ -2,6 +2,13 @@
 
 Newest at the top.
 
+## 2026-12-10: SSH card rename, one row per machine; NVIDIA temperature
+- By: Claude Code · manly-nvme
+- Done: SSH card: Rename… in the right-click menu renames the SSH alias itself (Host and Match lines, backup kept), and each host's address is asked again every minute, so a machine with a home and a Tailscale address is one row using whichever answers (spec 005 addition). Status card: NVIDIA GPUs now show their temperature, and the power meter no longer breaks on a Danish system language (the desktop PC's Power row was missing because of it). Desktop PC: keyring popup gone after the owner typed the password once; its 10 s blue GRUB menu (os-prober finding Windows) turned off for that PC only, so it boots straight in (Windows via the firmware's boot menu key).
+- Next: Owner logs out and in on the dev disk, tries Rename… on the SSH card, and checks the GPU temperature and Power row on the desktop PC once it has the update. Then spec 012 and M7 are done. Still open: 011 and 010/05 owner checks, 009/05, 005 and 007 owner checks.
+- Blockers: None.
+- Spec status: 005 in-progress (owner checks); 012 in-progress (owner's look); 011 done; 010 and 009 in-progress (owner checks).
+
 ## 2026-12-10: Power use on the status card released (M7, spec 012)
 - By: Claude Code · manly-nvme
 - Done: The status card on every Beslintu PC gets a Power row: the whole PC's watts (estimated from CPU and GPU sensors plus a fixed allowance, or the battery's measured figure on a laptop on battery) with the measured parts underneath. A small root service, beslintu-power, reads the sensors every 5 s (decision 0037). Released as 2026.12.10.5 and promoted to stable (the .4 try failed on a test-order problem, now fixed). Dev disk updated: power meter running, Proton GE-Proton11-17, LibreOffice, GSConnect, printer and scanner apps installed, battery care at 80 %. DNS records for www.beslintu and www.universell added at DNS.services, with Caddy redirects on the Mac mini. Mac mini idle power tuned. Open Parsec (separate project) now allows guests by default.
