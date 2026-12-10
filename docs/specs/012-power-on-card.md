@@ -17,9 +17,9 @@ A **Power** row on the status card (spec 003), on every Beslintu PC, under
 the temperatures:
 
 ```
-Power          ≈ 68 W
-CPU 12 W · GPU 24 W
+Power  ≈ 68 W          CPU 12 W · GPU 24 W
 ```
+(One line since 2026-12-11; first released as two lines.)
 
 - The big number is the whole PC. `≈` marks an estimate: CPU + graphics +
   a fixed allowance for the rest. On a laptop running on battery the number

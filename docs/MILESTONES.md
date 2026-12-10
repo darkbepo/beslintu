@@ -34,3 +34,8 @@
 - Goals: G7
 - Done when: the status card shows each Beslintu PC's power use, idle and under load (spec 012), released and seen on the ThinkPad and the desktop PC.
 - Status: active
+
+## M8: Lights and fans
+- Goals: G8
+- Done when: OpenRGB and CoolerControl come with Beslintu on desktops, Quiet / Balanced / Performance switch from the top-right menu, and the opt-in case-fan driver works on the owner's desktop (spec 013).
+- Status: planned
