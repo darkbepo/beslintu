@@ -12,24 +12,32 @@ Architecture: all
 Depends: ${misc:Depends}, apt (>= 2.4), systemd-zram-generator, unattended-upgrades
 Recommends: linux-firmware, amd64-microcode, intel-microcode,
  mesa-vulkan-drivers, mesa-va-drivers, intel-media-va-driver-non-free,
- i965-va-driver, thermald, power-profiles-daemon, switcheroo-control
+ i965-va-driver, thermald, power-profiles-daemon, switcheroo-control,
+ printer-driver-escpr, printer-driver-gutenprint, simple-scan, libnotify-bin
 Description: Beslintu base system
  Core of every Beslintu machine: the Beslintu apt repository and its
  signing key, so Beslintu changes arrive as ordinary system updates.
  .
  It also sets the system defaults every Beslintu machine shares: zram swap,
  memory and journal limits, short apt timeouts, and the firmware and drivers
- for Intel, AMD and NVIDIA (open driver) hardware.
+ for Intel, AMD and NVIDIA (open driver) hardware. Printers and scanners of
+ the common brands work without setup, laptops stop charging at about 80%
+ (switchable in Settings > Power), and the disk cleans up after itself.
 
 Package: beslintu-apps
 Architecture: all
 Depends: ${misc:Depends}, beslintu-base (= ${binary:Version}), curl, ca-certificates
-Recommends: brave-browser, anydesk, python3-gi, zenity
+Recommends: brave-browser, anydesk, python3-gi, zenity,
+ libreoffice-writer, libreoffice-calc, libreoffice-impress, libreoffice-gnome,
+ fonts-crosextra-carlito, fonts-crosextra-caladea, fonts-liberation2,
+ gnome-shell-extension-gsconnect, libimobiledevice-utils, ifuse
 Conflicts: firefox
 Description: Beslintu apps: Brave, AnyDesk, Discord and Parsec
  Sets up Brave's and AnyDesk's official apt repositories and installs them,
  replaces Firefox with Brave (default browser and dock), and keeps Discord
- and Parsec up to date from their vendors with a daily timer.
+ and Parsec up to date from their vendors with a daily timer. LibreOffice
+ saves Word, Excel and PowerPoint files by default, with fonts the size of
+ Microsoft's, and GSConnect links Android phones and iPhones (KDE Connect).
  .
  Removing this package leaves the apps installed and working.
 

@@ -1,0 +1,5 @@
+# beslintu-base: installed once by vendor-apps on machines from before these
+# were Recommends (removed later, they stay removed).
+printer-driver-escpr
+printer-driver-gutenprint
+simple-scan

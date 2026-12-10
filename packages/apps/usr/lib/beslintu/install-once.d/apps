@@ -1,0 +1,12 @@
+# beslintu-apps: installed once by vendor-apps on machines from before these
+# were Recommends (removed later, they stay removed).
+libreoffice-writer
+libreoffice-calc
+libreoffice-impress
+libreoffice-gnome
+fonts-crosextra-carlito
+fonts-crosextra-caladea
+fonts-liberation2
+gnome-shell-extension-gsconnect
+libimobiledevice-utils
+ifuse
