@@ -32,6 +32,11 @@ export default class X {
             at(ms + 300, () => dev.notify_button(t(), button, Clutter.ButtonState.RELEASED));
         };
 
+        if (GLib.getenv('SCENARIO') === 'fans' || GLib.getenv('SCENARIO') === 'fans-bios') {
+            at(2000, () => this._fans(at, click, shot, GLib.getenv('SCENARIO') === 'fans'));
+            return;
+        }
+
         if (GLib.getenv('SCENARIO') === 'ssh' || GLib.getenv('SCENARIO') === 'rename') {
             // Wait (up to 25 s) for DING's desktop window, then test.
             const isDesk = a => a instanceof Meta.WindowActor &&
@@ -200,6 +205,85 @@ export default class X {
             note(`card shows: ${nameOf(firstRow())}`);
             shot('done');
         });
+    }
+
+    // Fans menu: open the system menu, click the Fans toggle's body (it opens
+    // its menu), list the items (active one marked *), then for `drive`:
+    // pick Balanced, check the subtitle, and click "Control case fans too…".
+    _fans(at, click, shot, drive) {
+        const qs = Main.panel.statusArea.quickSettings;
+        const walk = (a, test) => {
+            if (test(a) && a.is_mapped())
+                return a;
+            for (const c of a.get_children()) {
+                const r = walk(c, test);
+                if (r)
+                    return r;
+            }
+            return null;
+        };
+        const centre = a => {
+            const [x, y] = a.get_transformed_position(), [w, h] = a.get_transformed_size();
+            return [Math.round(x + w / 2), Math.round(y + h / 2)];
+        };
+        const toggle = () => walk(Main.uiGroup, a => a.has_style_class_name?.('beslintu-fans'));
+        const all = (a, test, out = []) => {
+            if (test(a) && a.is_mapped())
+                out.push(a);
+            for (const c of a.get_children())
+                all(c, test, out);
+            return out;
+        };
+        const items = () => {
+            const menu = toggle()?.menu;
+            if (!menu?.isOpen)
+                return 'menu not open';
+            return menu._getMenuItems().filter(i => i.label?.text)
+                .map(i => i.label.text + (i._ornament === 2 ? '*' : '')).join(', ');   // 2: Ornament.CHECK
+        };
+        // In the Fans menu only: Power Mode's subtitle also reads "Balanced".
+        const label = text => toggle()?.menu.isOpen
+            ? walk(toggle().menu.box, a => a instanceof St.Label && a.text === text) : null;
+        const clickLabel = text => {
+            const l = label(text);
+            note(`${text}: ${l ? 'found' : 'NOT FOUND'}`);
+            if (l)
+                click(0, ...centre(l), Clutter.BUTTON_PRIMARY);
+        };
+        const describe = () => {
+            const t = toggle();
+            note(`fans toggle: visible=${!!t} subtitle=${t?.subtitle} checked=${t?.checked}`);
+        };
+        at(0, () => qs.menu.open());
+        at(1000, () => { describe(); shot('before'); });
+        at(1200, () => {
+            const t = toggle();
+            // The toggle's body, left of its arrow button.
+            if (t) {
+                const [x, y] = t.get_transformed_position(), [, h] = t.get_transformed_size();
+                click(0, Math.round(x + 40), Math.round(y + h / 2), Clutter.BUTTON_PRIMARY);
+            }
+        });
+        at(2200, () => { note(`menu items: ${items()}`); shot('menu'); });
+        if (!drive) {
+            at(2600, () => shot('after'));
+            at(3000, () => shot('done'));
+            return;
+        }
+        at(2600, () => clickLabel('Balanced'));
+        at(4500, () => {
+            note(`after switch: subtitle=${toggle()?.subtitle ?? 'NOT SHOWN'}`);
+            if (!qs.menu.isOpen)
+                qs.menu.open();
+        });
+        at(5300, () => {
+            const t = toggle();
+            if (t && !t.menu.isOpen)
+                t.menu.open();
+        });
+        at(6100, () => { note(`menu items: ${items()}`); shot('after'); });
+        at(6500, () => clickLabel('Control case fans too…'));
+        at(7500, () => shot('done'));
     }
 
     disable() {}

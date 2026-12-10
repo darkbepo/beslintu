@@ -195,6 +195,21 @@ receives them as ordinary system updates.
   group just above DING's window (found by its `customJS_ding` marker) and is
   put back there on every restack; normal windows still cover it. The look
   login script turns it on once where it is installed.
+- `beslintu-hardware` (desktops, spec 013) carries the **Fans menu**
+  (`fans@beslintu.github.io`): a "Fans" toggle in the system menu (Quick
+  Settings, top right) with the active mode as subtitle; its menu switches
+  Quiet / Balanced / Performance in one click by running
+  `pkexec /usr/lib/beslintu/hardware/fans set <mode>` (a polkit rule spares
+  the active local user a password). The toggle has no "off": its body opens
+  the menu, and "on" only means a mode is active. It only reads the helper's
+  `/run/beslintu-fans/status.json` (when the menu opens and every 10 s):
+  hidden while `ready` is false or the file is missing; with no fan Beslintu
+  can drive (`fans` 0) no modes, subtitle "BIOS control". "Control case fans
+  too…" (runs `/usr/lib/beslintu/hardware/case-fans`) shows only when the
+  board needs an extra driver that isn't installed. Its logic lives in a pure
+  `fans.js` tested with gjs; `tests/headless-shell/run fans|fans-bios`
+  drives it with a fake helper. The look login script turns it on once where
+  it is installed, so turning it off sticks.
 - Quiet boot (`beslintu-base`, every machine): kernel options in
   `/etc/default/grub.d/80-beslintu-quiet.cfg`, appended after Ubuntu's and
   the owner's own, hide the text the splash doesn't cover (`loglevel=3`,

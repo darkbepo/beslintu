@@ -39,4 +39,7 @@ enable_once look-setup-3 gjsosk@vishram1123.com
 # 5: GSConnect (phone link), once it's installed.
 [ -d /usr/share/gnome-shell/extensions/gsconnect@andyholmes.github.io ] &&
   enable_once look-setup-5 gsconnect@andyholmes.github.io
+# 6: the Fans menu, only where beslintu-hardware installed it (desktops).
+[ -d /usr/share/gnome-shell/extensions/fans@beslintu.github.io ] &&
+  enable_once look-setup-6 fans@beslintu.github.io
 exit 0

@@ -421,6 +421,13 @@ if [ $RC -eq 0 ] && python3 -c 'import json,sys; s=json.load(open("/run/beslintu
   pass "real CoolerControl $(dpkg-query -W -f '${Version}' coolercontrold): token kept root-only, status ready"
 else fail "real CoolerControl: fans apply"; echo "$OUT"; cat /run/beslintu-fans/status.json 2>&1; tail -5 /tmp/ccd.log; fi
 kill $CCD 2>/dev/null; wait $CCD 2>/dev/null
+# The Fans menu: our own extension in Quick Settings; its logic tested with gjs.
+FANSX=/usr/share/gnome-shell/extensions/fans@beslintu.github.io
+check "Fans menu installed, supports GNOME Shell 50" python3 -c "import json,os,sys; m=json.load(open('$FANSX/metadata.json')); sys.exit(not (m['uuid']=='fans@beslintu.github.io' and '50' in m['shell-version'] and all(os.path.getsize('$FANSX/'+f) for f in ['extension.js','fans.js','icons/fan-symbolic.svg'])))"
+apt-get install -y -qq gjs >/dev/null 2>&1
+OUT=$(gjs -m /tests/fans-menu.js $FANSX 2>&1); RC=$?
+if [ $RC -eq 0 ]; then pass "Fans menu logic: $(grep -c '^PASS' <<<"$OUT") gjs tests"
+else fail "Fans menu logic"; grep -A2 '^FAIL' <<<"$OUT"; tail -3 <<<"$OUT"; fi
 check "never acpi_enforce_resources=lax" bash -c '! grep -rs acpi_enforce_resources /etc/default/grub /etc/default/grub.d/ /usr/lib/beslintu/'
 apt-get remove -y -qq beslintu-hardware >/dev/null 2>&1
 $HELPER >/dev/null 2>&1
@@ -473,6 +480,10 @@ check "the :ubuntu session gets the same theme and wallpaper" bash -c "grep -A2 
 rm -rf /tmp/u /tmp/ks; mkdir -p /tmp/u /tmp/ks
 printf '#!/bin/sh\ncase $1 in get) cat /tmp/ks/$3;; set) printf %%s "$4" > /tmp/ks/$3;; esac\n' > /tmp/ks/gsettings; chmod +x /tmp/ks/gsettings
 look(){ HOME=/tmp/u PATH=/tmp/ks:$PATH /usr/lib/beslintu/look-setup; }
+# The Fans menu (beslintu-hardware, desktops) is set aside so the lists below
+# stay exact; it is checked on its own after GSConnect.
+FANSX=/usr/share/gnome-shell/extensions/fans@beslintu.github.io
+rm -rf /tmp/fans-ext; [ -d $FANSX ] && mv $FANSX /tmp/fans-ext
 printf "%s" "['ubuntu-desktop-bootstrap_ubuntu-desktop-bootstrap.desktop', 'brave-browser.desktop', 'thunderbird_thunderbird.desktop', 'org.gnome.Nautilus.desktop', 'my-own.desktop', 'org.gnome.Yelp.desktop']" > /tmp/ks/favorite-apps
 printf "%s" "['dash-to-panel@jderose9.github.com', 'my-ext@example.org']" > /tmp/ks/enabled-extensions
 look
@@ -494,6 +505,14 @@ if [ ! -e $GSC ]; then
   check "look login script: GSConnect turned off stays off" grep -qx "\['x@y'\]" /tmp/ks/enabled-extensions
   rmdir $GSC
 fi
+# Fans menu: turned on once where beslintu-hardware put it (an empty stand-in
+# folder where it isn't installed); turned off stays off.
+if [ -d /tmp/fans-ext ]; then mv /tmp/fans-ext $FANSX; FANS_FAKE=; else mkdir -p $FANSX; FANS_FAKE=1; fi
+printf "%s" "['x@y']" > /tmp/ks/enabled-extensions; look
+check "look login script turns the Fans menu on where beslintu-hardware is installed" grep -q "'fans@beslintu.github.io'" /tmp/ks/enabled-extensions
+printf "%s" "['x@y']" > /tmp/ks/enabled-extensions; look
+check "look login script: the Fans menu turned off stays off" grep -qx "\['x@y'\]" /tmp/ks/enabled-extensions
+[ -n "$FANS_FAKE" ] && rmdir $FANSX
 # The status card: our own extension, on by default; its logic tested with gjs.
 CARD=/usr/share/gnome-shell/extensions/status-card@beslintu.github.io
 check "status card installed system-wide" bash -c "test -s $CARD/extension.js && test -s $CARD/card.js && test -s $CARD/stylesheet.css"
@@ -630,6 +649,7 @@ check "all Beslintu packages gone" bash -c '! dpkg -l "beslintu-*" 2>/dev/null |
 LEFT=$(find /etc -iname '*beslintu*' 2>/dev/null)
 if [ -z "$LEFT" ]; then pass "no Beslintu files left in /etc"; else fail "left in /etc: $LEFT"; fi
 check "system settings files gone" bash -c "! ls $APT_CONF $UU_CONF $ZRAM_CONF $SYSCTL_CONF $JOURNAL_CONF"
+check "hardware files gone (Fans menu)" bash -c '! ls /usr/share/gnome-shell/extensions/fans@beslintu.github.io 2>/dev/null'
 check "look files gone" bash -c '! ls /usr/share/gnome-shell/extensions/dash-to-panel@jderose9.github.com /usr/share/gnome-shell/extensions/status-card@beslintu.github.io /usr/share/backgrounds/beslintu /usr/share/glib-2.0/schemas/91_beslintu-look.gschema.override /usr/share/gdm/dconf/95-beslintu-settings /usr/share/gnome-shell/extensions/login-eclipse@beslintu.github.io /usr/share/plymouth/themes/beslintu /usr/share/applications/beslintu-keyboard.desktop /usr/lib/beslintu/keyboard-toggle /usr/share/gnome-shell/extensions/gjsosk@vishram1123.com /usr/share/glib-2.0/schemas/org.gnome.shell.extensions.gjsosk.gschema.xml /usr/lib/beslintu/tv-colour /etc/xdg/autostart/beslintu-tv-colour.desktop /usr/lib/beslintu/power /usr/lib/systemd/system/beslintu-power.service /usr/share/applications/org.beslintu.TvColour.desktop'
 
 check "Ubuntu's name files back, unchanged" bash -c '[ "$(dpkg --verify base-files 2>&1)" = "$1" ] && ! ls /usr/lib/os-release.ubuntu /etc/issue.ubuntu /etc/issue.net.ubuntu /etc/lsb-release.ubuntu 2>/dev/null && [ "$(. /etc/os-release && echo "$NAME")" = Ubuntu ] && [ -z "$(dpkg-divert --list | grep beslintu)" ]' _ "$BF_VERIFY0"
