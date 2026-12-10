@@ -377,25 +377,16 @@ OUT=$(HEROIC_REPO=http://127.0.0.1:$FAKE_PORT/hgl/heroic $HELPER 2>&1)
 if grep -q 'heroic 99.0 is up to date' <<<"$OUT"; then pass "games: then Heroic is up to date"; else fail "games: then Heroic is up to date"; grep heroic <<<"$OUT"; fi
 apt-get remove -y heroic steam-launcher >/dev/null 2>&1
 $HELPER >/dev/null 2>&1
+check "one terminal in the menu: Steam's xterm is hidden, still runs" bash -c 'dpkg -s xterm >/dev/null && ! test -e /usr/share/applications/debian-xterm.desktop && ! test -e /usr/share/applications/debian-uxterm.desktop && test -x /usr/bin/xterm'
 check "games: launchers the user removed (Heroic, Steam) stay removed" bash -c 'for p in heroic steam-launcher; do ! dpkg -s $p 2>/dev/null | grep -q "Status: install ok installed" || exit 1; done'
 apt-get remove -y beslintu-games >/dev/null 2>&1
 $HELPER >/dev/null 2>&1
 check "removing beslintu-games keeps umu-launcher and Proton; it isn't put back" bash -c '! dpkg -s beslintu-games 2>/dev/null | grep -q "Status: install ok installed" && dpkg -s umu-launcher >/dev/null && test -x /usr/lib/beslintu/proton/current/proton && ! test -e /usr/lib/beslintu/run-windows'
+check "removing beslintu-games shows xterm in the menu again" bash -c '! dpkg -s xterm >/dev/null 2>&1 || test -e /usr/share/applications/debian-xterm.desktop'
 check "beslintu-desktop stays installed without beslintu-games" bash -c 'dpkg -s beslintu-desktop | grep -q "Status: install ok installed"'
 check "apt still works without beslintu-games" apt-get update -qq
 apt-get purge -y beslintu-games >/dev/null 2>&1
 check "purged: Beslintu's Proton copy and the runner's settings gone" bash -c '! ls /usr/lib/beslintu/proton /var/cache/beslintu/proton /etc/xdg/mimeapps.list /etc/apt/apt.conf.d/52beslintu-games-unattended /etc/apparmor.d/beslintu-umu-run 2>/dev/null'
-fi
-
-apt-get remove -y beslintu-apps >/dev/null 2>&1
-check "removing beslintu-apps keeps the apps" bash -c 'for a in brave-browser anydesk discord parsec; do dpkg -s $a | grep -q "Status: install ok installed" || exit 1; done; test -x /usr/bin/brave-browser -a -x /usr/bin/anydesk -a -x /usr/bin/discord -a -x /usr/bin/parsecd'
-OUT=$(apt-get update 2>&1); RC=$?
-if [ $RC -eq 0 ] && ! grep -E '^(E|W):' <<<"$OUT" | grep -qE 'brave|anydesk' && grep -q brave-browser-apt-release <<<"$OUT"; then
-  pass "apt still updates Brave and AnyDesk after removal"; else fail "apt still updates Brave and AnyDesk after removal"; grep -E '^(E|W):' <<<"$OUT"; fi
-apt-get remove -y parsec >/dev/null 2>&1
-apt-get install -y beslintu-desktop >/dev/null 2>&1
-$HELPER >/dev/null 2>&1
-check "updater: an app the user removed stays removed" bash -c '! dpkg -s parsec 2>/dev/null | grep -q "Status: install ok installed"'
 fi
 
 if dpkg -s beslintu-look >/dev/null 2>&1; then
@@ -460,6 +451,18 @@ gs(){ GSETTINGS_SCHEMA_DIR=/tmp/schemas GSETTINGS_BACKEND=memory gsettings get "
 if [ -e /usr/share/glib-2.0/schemas/90_beslintu-base.gschema.override ]; then
 check "Software Updater never opens by itself for normal updates" bash -c '[ "$(GSETTINGS_SCHEMA_DIR=/tmp/schemas GSETTINGS_BACKEND=memory gsettings get com.ubuntu.update-notifier regular-auto-launch-interval)" = 36500 ] && [ "$(GSETTINGS_SCHEMA_DIR=/tmp/schemas GSETTINGS_BACKEND=memory gsettings get com.ubuntu.update-notifier hide-reboot-notification)" = false ]'
 fi
+
+apt-get remove -y beslintu-apps >/dev/null 2>&1
+check "removing beslintu-apps keeps the apps" bash -c 'for a in brave-browser anydesk discord parsec; do dpkg -s $a | grep -q "Status: install ok installed" || exit 1; done; test -x /usr/bin/brave-browser -a -x /usr/bin/anydesk -a -x /usr/bin/discord -a -x /usr/bin/parsecd'
+OUT=$(apt-get update 2>&1); RC=$?
+if [ $RC -eq 0 ] && ! grep -E '^(E|W):' <<<"$OUT" | grep -qE 'brave|anydesk' && grep -q brave-browser-apt-release <<<"$OUT"; then
+  pass "apt still updates Brave and AnyDesk after removal"; else fail "apt still updates Brave and AnyDesk after removal"; grep -E '^(E|W):' <<<"$OUT"; fi
+apt-get remove -y parsec >/dev/null 2>&1
+apt-get install -y beslintu-desktop >/dev/null 2>&1
+$HELPER >/dev/null 2>&1
+check "updater: an app the user removed stays removed" bash -c '! dpkg -s parsec 2>/dev/null | grep -q "Status: install ok installed"'
+fi
+
 check "default theme: dark, red accent, Yaru-red-dark" bash -c '[ "$(GSETTINGS_SCHEMA_DIR=/tmp/schemas GSETTINGS_BACKEND=memory gsettings get org.gnome.desktop.interface gtk-theme)" = "'"'Yaru-red-dark'"'" ] && [ "$(GSETTINGS_SCHEMA_DIR=/tmp/schemas GSETTINGS_BACKEND=memory gsettings get org.gnome.desktop.interface color-scheme)" = "'"'prefer-dark'"'" ]'
 check "default wallpaper is Beslintu's" grep -qx "'file:///usr/share/backgrounds/beslintu/beslintu-eclipse.jpg'" <<<"$(gs org.gnome.desktop.background picture-uri)"
 check "default lock screen is Beslintu's" grep -qx "'file:///usr/share/backgrounds/beslintu/beslintu-eclipse-lock.jpg'" <<<"$(gs org.gnome.desktop.screensaver picture-uri)"
