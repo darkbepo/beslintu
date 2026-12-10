@@ -453,6 +453,11 @@ apt-get install -y -qq gjs >/dev/null 2>&1
 OUT=$(gjs -m /tests/status-card.js $CARD 2>&1); RC=$?
 if [ $RC -eq 0 ]; then pass "status card logic: $(grep -c '^PASS' <<<"$OUT") gjs tests"
 else fail "status card logic"; grep -A2 '^FAIL' <<<"$OUT"; tail -3 <<<"$OUT"; fi
+# Power use on the card (spec 012): the root meter service, tested on fake /sys trees.
+check "power meter starts at boot, writes for the card" bash -c "test -x /usr/lib/beslintu/power && test -L /etc/systemd/system/multi-user.target.wants/beslintu-power.service && grep -qx 'RuntimeDirectory=beslintu-power' /usr/lib/systemd/system/beslintu-power.service"
+OUT=$(timeout 120 bash /tests/power-meter.sh /usr/lib/beslintu/power 2>&1); RC=$?
+if [ $RC -eq 0 ]; then pass "power meter: $(grep -c '^PASS' <<<"$OUT") fake-sensor tests"
+else fail "power meter"; grep -A2 '^FAIL' <<<"$OUT"; tail -3 <<<"$OUT"; fi
 check "look login script starts at login" grep -qx 'Exec=/usr/lib/beslintu/look-setup' /etc/xdg/autostart/beslintu-look-setup.desktop
 # TV colour (spec 007): full range on TVs that can show it; logic tested with gjs.
 TVC=/usr/lib/beslintu/tv-colour
@@ -575,7 +580,7 @@ check "all Beslintu packages gone" bash -c '! dpkg -l "beslintu-*" 2>/dev/null |
 LEFT=$(find /etc -iname '*beslintu*' 2>/dev/null)
 if [ -z "$LEFT" ]; then pass "no Beslintu files left in /etc"; else fail "left in /etc: $LEFT"; fi
 check "system settings files gone" bash -c "! ls $APT_CONF $UU_CONF $ZRAM_CONF $SYSCTL_CONF $JOURNAL_CONF"
-check "look files gone" bash -c '! ls /usr/share/gnome-shell/extensions/dash-to-panel@jderose9.github.com /usr/share/gnome-shell/extensions/status-card@beslintu.github.io /usr/share/backgrounds/beslintu /usr/share/glib-2.0/schemas/91_beslintu-look.gschema.override /usr/share/gdm/dconf/95-beslintu-settings /usr/share/gnome-shell/extensions/login-eclipse@beslintu.github.io /usr/share/plymouth/themes/beslintu /usr/share/applications/beslintu-keyboard.desktop /usr/lib/beslintu/keyboard-toggle /usr/share/gnome-shell/extensions/gjsosk@vishram1123.com /usr/share/glib-2.0/schemas/org.gnome.shell.extensions.gjsosk.gschema.xml /usr/lib/beslintu/tv-colour /etc/xdg/autostart/beslintu-tv-colour.desktop /usr/share/applications/org.beslintu.TvColour.desktop'
+check "look files gone" bash -c '! ls /usr/share/gnome-shell/extensions/dash-to-panel@jderose9.github.com /usr/share/gnome-shell/extensions/status-card@beslintu.github.io /usr/share/backgrounds/beslintu /usr/share/glib-2.0/schemas/91_beslintu-look.gschema.override /usr/share/gdm/dconf/95-beslintu-settings /usr/share/gnome-shell/extensions/login-eclipse@beslintu.github.io /usr/share/plymouth/themes/beslintu /usr/share/applications/beslintu-keyboard.desktop /usr/lib/beslintu/keyboard-toggle /usr/share/gnome-shell/extensions/gjsosk@vishram1123.com /usr/share/glib-2.0/schemas/org.gnome.shell.extensions.gjsosk.gschema.xml /usr/lib/beslintu/tv-colour /etc/xdg/autostart/beslintu-tv-colour.desktop /usr/lib/beslintu/power /usr/lib/systemd/system/beslintu-power.service /usr/share/applications/org.beslintu.TvColour.desktop'
 
 check "Ubuntu's name files back, unchanged" bash -c '[ "$(dpkg --verify base-files 2>&1)" = "$1" ] && ! ls /usr/lib/os-release.ubuntu /etc/issue.ubuntu /etc/issue.net.ubuntu /etc/lsb-release.ubuntu 2>/dev/null && [ "$(. /etc/os-release && echo "$NAME")" = Ubuntu ] && [ -z "$(dpkg-divert --list | grep beslintu)" ]' _ "$BF_VERIFY0"
 [ -n "${SPEC008:-}" ] && check "Ubuntu's help links, release offer and Pro advert back, unchanged" bash -c '! ls /etc/update-motd.d/*.ubuntu /etc/update-manager/*.ubuntu /etc/gnome-initial-setup/vendor.conf /usr/share/icons/hicolor/scalable/actions/ubuntu-mascot-light.svg /usr/share/glib-2.0/schemas/90_beslintu-base.gschema.override 2>/dev/null && test -x /etc/update-motd.d/10-help-text -a -x /etc/update-motd.d/91-contract-ua-esm-status && grep -qx Prompt=lts /etc/update-manager/release-upgrades && ! dpkg --verify ubuntu-release-upgrader-core ubuntu-pro-client 2>&1 | grep -q " /etc/"'
