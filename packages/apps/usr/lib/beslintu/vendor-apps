@@ -3,7 +3,8 @@
 # and once by the bootstrap.
 #  - Installs Brave, AnyDesk, Discord and Parsec the first time. An app the
 #    user removes later is not reinstalled.
-#  - Removes the Firefox snap once, only after Brave is installed.
+#  - Removes the Firefox snap once, only after Brave is installed, and
+#    kernel crash dumps (kdump-tools, they hold back RAM) once.
 #  - Keeps Discord and Parsec current from their vendors' download URLs
 #    (Brave and AnyDesk update through apt).
 #  - Installs packages Beslintu added later once (install-once.d lists:
@@ -57,6 +58,23 @@ if installed brave-browser && ! done_once firefox-snap; then
     snap remove --purge firefox >/dev/null 2>&1 && { mark firefox-snap; log "removed the Firefox snap"; }
   else
     mark firefox-snap
+  fi
+fi
+
+# Kernel crash dumps (kdump-tools, recommended by Ubuntu's desktop) reserve
+# 320 MB to 4 GB of RAM at every boot for dumps a family never reads: purged
+# once (purge, so its crashkernel= GRUB setting goes too). Reinstalled by
+# hand, it stays.
+if ! done_once kdump-tools; then
+  if installed kdump-tools; then
+    if "${APT[@]}" purge kdump-tools >"$TMP/kdump.log" 2>&1; then
+      mark kdump-tools; log "removed kdump-tools (RAM back after the next restart)"
+      if [ -x /usr/sbin/update-grub ] && [ -e /boot/grub/grub.cfg ] && grep -q crashkernel= /boot/grub/grub.cfg; then
+        update-grub >/dev/null 2>&1 || log "update-grub failed; crashkernel stays until the next one"
+      fi
+    else log "could not remove kdump-tools, will retry"; tail -3 "$TMP/kdump.log"; fi
+  else
+    mark kdump-tools
   fi
 fi
 

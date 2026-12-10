@@ -468,6 +468,15 @@ apt-get remove -y parsec >/dev/null 2>&1
 apt-get install -y beslintu-desktop >/dev/null 2>&1
 $HELPER >/dev/null 2>&1
 check "updater: an app the user removed stays removed" bash -c '! dpkg -s parsec 2>/dev/null | grep -q "Status: install ok installed"'
+# Crash dumps hold back RAM: purged once, with their GRUB setting.
+if apt-get install -y -qq kdump-tools >/dev/null 2>&1; then
+  rm -f /var/lib/beslintu/vendor-apps/kdump-tools.done
+  $HELPER >/dev/null 2>&1
+  check "kdump-tools purged once, crashkernel setting gone" bash -c '! dpkg -s kdump-tools 2>/dev/null | grep -q "ok installed" && ! test -e /etc/default/grub.d/kdump-tools.cfg && test -e /var/lib/beslintu/vendor-apps/kdump-tools.done'
+  apt-get install -y -qq kdump-tools >/dev/null 2>&1; $HELPER >/dev/null 2>&1
+  check "kdump-tools installed again by hand stays" bash -c 'dpkg -s kdump-tools | grep -q "ok installed"'
+  apt-get purge -y -qq kdump-tools >/dev/null 2>&1
+else fail "could not install kdump-tools to test its removal"; fi
 fi
 
 check "default theme: dark, red accent, Yaru-red-dark" bash -c '[ "$(GSETTINGS_SCHEMA_DIR=/tmp/schemas GSETTINGS_BACKEND=memory gsettings get org.gnome.desktop.interface gtk-theme)" = "'"'Yaru-red-dark'"'" ] && [ "$(GSETTINGS_SCHEMA_DIR=/tmp/schemas GSETTINGS_BACKEND=memory gsettings get org.gnome.desktop.interface color-scheme)" = "'"'prefer-dark'"'" ]'
