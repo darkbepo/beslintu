@@ -4,6 +4,8 @@
 # on machines that log in automatically, where no password unlocks the keyring.
 #
 # - Keyring already unlocked (the user typed a password at login): nothing.
+# - Locked but without a password (set up by this script before): opened
+#   silently; GNOME starts even a passwordless keyring locked.
 # - Locked: asks for the password once, then takes the keyring's own password
 #   away, so it opens by itself at every later login. Cancel or three wrong
 #   passwords: nothing changes; asks again at the next login.
@@ -74,6 +76,14 @@ def main():
         call(ROOT, SVC, 'SetAlias', GLib.Variant('(so)', ('default', path)))
         return
 
+    if not prop(LOGIN, 'org.freedesktop.Secret.Collection', 'Locked'):
+        return
+
+    try:
+        call(ROOT, GNOME, 'UnlockWithMasterPassword', GLib.Variant(
+            '(o(oayays))', (LOGIN, secret(session, ''))))
+    except GLib.Error:
+        pass  # it has a password
     if not prop(LOGIN, 'org.freedesktop.Secret.Collection', 'Locked'):
         return
 

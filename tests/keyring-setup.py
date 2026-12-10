@@ -145,6 +145,11 @@ check('locked: asks again after a wrong password', run(['nope', 'pw']) >= 2)
 check('locked: unlocked right away', not locked())
 check('locked: saved secrets still there', read() == 's3cret')
 restart_daemon()
+# A new automatic login: the daemon starts the passwordless keyring locked
+# (seen on GNOME 50); the script must open it without asking.
+check('next login, straight after start: no dialog', run([]) == 0)
+check('next login, straight after start: keyring unlocked', not locked())
+restart_daemon()
 check('next login: no password needed', not unlock_needs_prompt())
 check('next login: saved secrets still there', read() == 's3cret')
 check('next login: no dialog', run([]) == 0)
