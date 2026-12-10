@@ -2,6 +2,13 @@
 
 Newest at the top.
 
+## 2026-12-10: Everyday ready (M6, spec 011) on stable, new ISO on the site
+- By: Claude Code · manly-nvme
+- Done: Released 2026.12.10.1 (Proton fix) and 2026.12.10.3 (spec 011: printers and scanners, LibreOffice opening and saving Office files, free Office-compatible fonts, battery care, self-cleaning disks with NVMe health warnings, phone link with GSConnect and iPhone photo tools; controllers already worked) to testing and promoted .3 to stable, all ALL PASSED. Rebuilt the installer ISO (iso-check ALL PASSED) and put it on beslintu.polisi.dk; checksum checked live. Decisions 0033 to 0036. Deleted the old ISO and the VM test disk (16 GB freed).
+- Next: Owner updates the dev disk (apt full-upgrade, then start beslintu-vendor-apps) and checks Proton, LibreOffice and battery care. Then the owner checks in tickets 011/01, 03, 05 and 06 and the game tests in 010/05. Still open: 009/05 (real PC install), 005 and 007 owner checks.
+- Blockers: None.
+- Spec status: 011 done (M6 done); 010 in-progress (05 waits for the owner); 009 in-progress (05 waits for the owner).
+
 ## 2026-12-09: Gaming package built (M5, spec 010 tickets 01 to 04)
 - By: Claude Code · manly-nvme
 - Done: New removable `beslintu-games`, recommended by `beslintu-desktop` and installed once by the vendor-apps helper (so existing machines get it): Steam from Valve's repo with i386, Heroic and umu-launcher from GitHub releases, one GE-Proton per machine, GameMode, the 32-bit NVIDIA libraries where the driver is, and `.exe`/`.msi` files opening with Proton by double-click, with installed games added to the app menu. Decisions 0030 to 0032. The container test passes (test key, fresh install path), and so does a new runner test.

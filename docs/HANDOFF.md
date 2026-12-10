@@ -5,7 +5,7 @@ For an AI session (any tool) or person taking over. Read `AGENTS.md` first
 work stopped). `README.md` covers the packages and the release commands;
 `docs/DESIGN.md` how each part works; `docs/DECISIONS.md` why.
 
-## Where things are (2026-12-09)
+## Where things are (2026-12-10)
 - **Dev disk**: hostname `manly-nvme`, a portable NVMe disk, currently in the
   owner's ThinkPad (which also has Windows on its internal disk). On the
   `resolute-testing` channel. This is where all work happens. Its Ventoy
@@ -13,38 +13,47 @@ work stopped). `README.md` covers the packages and the release commands;
   starts the disk's own Beslintu after 3 s (Esc for the ISO list).
 - **Desktop PC**: the first client, on `resolute-stable`, installed from the
   old Ventoy `beslintu-main` entry. It updates itself daily.
-- **Channels**: stable has 2026.12.09.1, testing 2026.12.09.3 (spec 008).
-- **Milestones**: M1 to M3 done; M4 (installer ISO, spec 009) active, with
-  only ticket 05 left: the owner installs a real family PC from the ISO.
-  M5 (gaming, spec 010) active: `beslintu-games` is built and passes the
-  container test but isn't released yet (ticket 05: release, then the
-  owner's real checks).
+- **Channels**: testing and stable both have 2026.12.10.3 (games, spec 010,
+  and everyday pieces, spec 011).
+- **Milestones**: M1 to M3 and M6 (everyday ready, spec 011) done. M4
+  (installer ISO, spec 009) active, only ticket 05 left: the owner installs
+  a real family PC. M5 (gaming, spec 010) active, only ticket 05 left: the
+  owner's real game checks.
 - **Installer ISO**: `scripts/build-iso` (about a minute; copies it to the
-  Ventoy `ISO` folder when mounted), checked by `tests/iso-check`. It carries
-  stable's base and look packages, so it is rebuilt after each promote.
+  Ventoy `ISO` folder when mounted; needs the stock Ubuntu ISO there),
+  checked by `tests/iso-check`. It carries stable's base and look packages,
+  so it is rebuilt after each promote. The one on beslintu.polisi.dk is
+  2026.12.10.3.
 
 ## Open work, in order
-0. **Ticket 010/05**: release `beslintu-games` (`scripts/release` in a user
-   terminal; its upgrade-from-published test hasn't run yet), let the dev
-   disk update, then the owner plays a Steam game, an Epic/GOG game in
+0. **Dev disk update**: the owner runs `sudo apt update && sudo apt
+   full-upgrade -y`, then `sudo systemctl start beslintu-vendor-apps`. Check
+   that GE-Proton is at `/usr/lib/beslintu/proton/current`, that LibreOffice,
+   GSConnect and the printer drivers got installed, and after a reboot that
+   battery care turned on the 80 % limit (`journalctl -u
+   beslintu-battery-care`).
+1. **Ticket 010/05**: the owner plays a Steam game, an Epic/GOG game in
    Heroic and a double-clicked DRM-free installer on this laptop and the
    NVIDIA PC. The first real Proton run happens there: watch
    `~/Games/Windows/beslintu-run.log`, the AppArmor profile for umu-run
    (decision 0032) and the GE-Proton download (about 500 MB, once per
    machine, by the vendor-apps timer).
-1. **Ticket 009/05**: how the owner installs the real PC. Started from the
+2. **Spec 011 owner checks** (unticked "Owner, after the release" lines in
+   tickets 01, 03, 05 and 06): a real printer and scanner, battery limit in
+   Settings, controllers in Steam, phone pairing with GSConnect and iPhone
+   photos.
+3. **Ticket 009/05**: how the owner installs the real PC. Started from the
    enclosure, the installer pre-selects the enclosure's own disk (the dev
    disk) as the target; from a USB stick written with the ISO it doesn't.
    See the ticket's comments. The owner chose the enclosure and picks the
    drive by hand. M4 is done when that PC reaches the Beslintu desktop with
    the apps.
-2. **Owner checks**: the TV colour check on the X13 (spec 007; set the range
+4. **Owner checks**: the TV colour check on the X13 (spec 007; set the range
    to automatic first) and the SSH card (spec 005).
-3. Promote 2026.12.09.3 to stable when the owner wants it, then rebuild the
-   ISO and run `scripts/site-deploy` so beslintu.polisi.dk offers it (it asks
-   for the Mac mini's sudo password at the end; type it in time or sudo times
-   out, then rerun only `ssh -t macmini 'sudo sh ~/beslintu-site/activate.sh'`).
-4. **VM tooling** (`~/.cache/beslintu-vm/`, outside the repo):
+5. **Site redeploys**: `scripts/site-deploy` asks for the Mac mini's sudo
+   password at the end; type it in time or sudo times out, then simply rerun
+   it (the ISO is already there, so it takes seconds).
+6. **VM tooling** (`~/.cache/beslintu-vm/`, outside the repo):
    `run-iso.sh ISO [net|nonet] [fresh]` installs from an ISO with Secure Boot
    (`run-iso.sh - net` boots the installed disk);
    `run-ventoy.sh /dev/sda [fresh]` boots the real enclosure through a
