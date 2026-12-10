@@ -112,6 +112,10 @@ export function pickSensors(chips) {
     const gpus = withTemps.filter(c => c.name in GPU_CHIPS);
     gpus.forEach((g, i) => add(gpus.length > 1 ? `GPU ${i + 1}` : 'GPU', g,
         preferred(g, GPU_CHIPS[g.name])));
+    // No GPU sensor (NVIDIA's driver has none): the power meter's gpu_c,
+    // hidden while it has no reading.
+    if (!gpus.length)
+        out.push({name: 'GPU', power: true, ...HOT});
     return out;
 }
 
@@ -138,7 +142,7 @@ export function parsePower(text) {
     if (typeof text !== 'string')
         return null;
     const out = {};
-    const keys = {time: 'time', cpu_w: 'cpu', gpu_w: 'gpu', battery_w: 'battery'};
+    const keys = {time: 'time', cpu_w: 'cpu', gpu_w: 'gpu', gpu_c: 'gpuTemp', battery_w: 'battery'};
     for (const line of text.split('\n')) {
         const [k, v] = line.split('=', 2);
         if (k === 'kind' && (v === 'desktop' || v === 'laptop'))
@@ -147,6 +151,13 @@ export function parsePower(text) {
             out[keys[k]] = Number(v);
     }
     return out;
+}
+
+// The NVIDIA GPU's temperature from a fresh power file, else undefined.
+export function powerTemp(p, nowS) {
+    if (!p || !Number.isFinite(p.time) || nowS - p.time > POWER_STALE_S)
+        return undefined;
+    return p.gpuTemp;
 }
 
 export function formatWatts(w) {

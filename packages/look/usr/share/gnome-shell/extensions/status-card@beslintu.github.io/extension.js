@@ -227,8 +227,8 @@ export default class StatusCardExtension extends Extension {
             } else if (this._ticks % DISK_EVERY === 0) {
                 await this._refreshDisks(Card.parseMounts(text), cancel);
             }
-            await this._readTemps(cancel);
             await this._readPower(cancel);
+            await this._readTemps(cancel);
             this._ticks++;
         } catch (e) {
             if (!isCancel(e))
@@ -280,13 +280,15 @@ export default class StatusCardExtension extends Extension {
             return;
         const readings = [];
         for (const s of this._sensors)
-            readings.push(Card.tempReading(s, milli(await readOpt(`${HWMON}/${s.chip}/temp${s.n}_input`, cancel))));
+            readings.push(Card.tempReading(s, s.power
+                ? Card.powerTemp(this._powerData, Math.floor(Date.now() / 1000))
+                : milli(await readOpt(`${HWMON}/${s.chip}/temp${s.n}_input`, cancel))));
         this._tempLine.set(readings);
         this._update();
     }
 
     async _readPower(cancel) {
-        const p = Card.parsePower(await readOpt(POWER_FILE, cancel));
+        const p = this._powerData = Card.parsePower(await readOpt(POWER_FILE, cancel));
         this._power.set(Card.powerReading(p, Math.floor(Date.now() / 1000)));
         this._update();
     }

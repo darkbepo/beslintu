@@ -1,7 +1,8 @@
 #!/bin/sh
 # Beslintu power meter (spec 012): every 5 s, writes what this PC's sensors
 # say about its power use to /run/beslintu-power/power for the status card:
-#   time=<epoch>  kind=desktop|laptop  cpu_w=  gpu_w=  battery_w=
+#   time=<epoch>  kind=desktop|laptop  cpu_w=  gpu_w=  gpu_c=  battery_w=
+# gpu_c: the hottest awake NVIDIA GPU (its driver has no hwmon sensor).
 # A key is left out when there is no sensor for it. Runs as root because the
 # CPU's RAPL energy counter is root-only; only a 5 s average leaves here.
 #   BESLINTU_POWER_SYS       root of /sys (tests use a fake tree)
@@ -9,6 +10,8 @@
 #   BESLINTU_POWER_INTERVAL  seconds per sample (default 5)
 #   --once                   one sample, then exit (tests)
 set -u
+export LC_ALL=C   # "3.5", not the "3,5" a Danish locale prints and the card cannot read
+
 SYS=${BESLINTU_POWER_SYS:-}/sys
 OUT=${BESLINTU_POWER_OUT:-/run/beslintu-power/power}
 IV=${BESLINTU_POWER_INTERVAL:-5}
@@ -61,8 +64,10 @@ nvidias(){
   done
 }
 
-# Discrete GPUs' watts summed, or empty when there are none.
+# Sets gpu (discrete GPUs' watts summed, empty when there are none) and
+# gpu_c (hottest NVIDIA GPU, empty without one).
 gpu_w(){
+  gpu=; gpu_c=
   tot=; have=
   for x in $(amdgpus | awk '$2=="dis"{print $1}'); do
     p=$(amd_w "$x") || continue
@@ -75,12 +80,13 @@ gpu_w(){
     if [ -z "$awake" ]; then
       have=1; tot=${tot:-0}   # all asleep: 0 W, and asking would wake them
     elif command -v nvidia-smi >/dev/null 2>&1; then
-      p=$(nvidia-smi --query-gpu=power.draw --format=csv,noheader,nounits 2>/dev/null |
-          awk '$1+0==$1 {s+=$1; n++} END{if(n) printf "%.1f", s}')
+      q=$(nvidia-smi --query-gpu=power.draw,temperature.gpu --format=csv,noheader,nounits 2>/dev/null)
+      p=$(printf '%s\n' "$q" | awk -F', *' '$1+0==$1 {s+=$1; n++} END{if(n) printf "%.1f", s}')
+      gpu_c=$(printf '%s\n' "$q" | awk -F', *' '$2+0==$2 && (!n || $2>m) {m=$2; n=1} END{if(n) print m}')
       [ -n "$p" ] && { have=1; tot=$(awk -v a="${tot:-0}" -v p="$p" 'BEGIN{printf "%.1f", a+p}'); }
     fi
   fi
-  [ -n "$have" ] && echo "$tot"
+  if [ -n "$have" ]; then gpu=$tot; fi
 }
 
 # One sample: CPU from the RAPL counter over IV seconds (wraps handled), else
@@ -98,7 +104,7 @@ sample(){
       p=$(amd_w "$x") && { cpu=$(awk -v p="$p" 'BEGIN{printf "%.1f", p/1000000}'); break; }
     done
   fi
-  gpu=$(gpu_w); bat=$(battery_w)
+  gpu_w; bat=$(battery_w)
   kind=desktop; [ -n "$(batteries)" ] && kind=laptop
   tmp="$OUT.tmp"
   {
@@ -106,6 +112,7 @@ sample(){
     echo "kind=$kind"
     [ -n "$cpu" ] && echo "cpu_w=$cpu"
     [ -n "$gpu" ] && echo "gpu_w=$gpu"
+    if [ -n "$gpu_c" ]; then echo "gpu_c=$gpu_c"; fi
     if [ -n "$bat" ]; then echo "battery_w=$bat"; fi
   } > "$tmp" || return 0
   chmod 644 "$tmp"; mv -f "$tmp" "$OUT"

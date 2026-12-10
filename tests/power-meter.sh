@@ -51,10 +51,22 @@ bat(){ # bat CASE NAME STATUS SCOPE [power_now | current voltage]
 # Intel desktop with an awake RTX card: RAPL over 1 s, nvidia-smi summed.
 R=$T/intel/sys/class/powercap/intel-rapl:0
 put "$R/energy_uj" 1000000; put "$R/max_energy_range_uj" 262143328850
-nvgpu intel active; nvsmi intel "23.50"
+nvgpu intel active; nvsmi intel "23.50, 41"
 bat intel hidpp_battery_0 Discharging Device 5000000
 check "Intel desktop: RAPL watts, NVIDIA watts, a mouse battery is no laptop" \
-  "$(run intel 11000000)" "kind=desktop cpu_w=10.0 gpu_w=23.5"
+  "$(run intel 11000000)" "kind=desktop cpu_w=10.0 gpu_w=23.5 gpu_c=41"
+
+# A comma-decimal locale (the desktop PC is Danish): still "10.0", read right.
+L=$(locale -a 2>/dev/null | grep -iE '^(da_DK|de_DE)\.utf-?8$' | head -1)
+if [ -n "$L" ]; then
+  R=$T/danish/sys/class/powercap/intel-rapl:0
+  put "$R/energy_uj" 1000000; put "$R/max_energy_range_uj" 262143328850
+  nvgpu danish active; nvsmi danish "23.50, 41"
+  check "comma-decimal locale ($L): dots, NVIDIA figures kept" \
+    "$(LC_ALL=$L run danish 11000000)" "kind=desktop cpu_w=10.0 gpu_w=23.5 gpu_c=41"
+else
+  echo "SKIP  comma-decimal locale (none installed)"
+fi
 
 # RAPL counter wraps during the sample.
 R=$T/wrap/sys/class/powercap/intel-rapl:0

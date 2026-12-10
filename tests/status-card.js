@@ -99,10 +99,17 @@ const intel = [
     {id: 'hwmon2', name: 'i915', temps: []},
     {id: 'hwmon3', name: 'drivetemp', temps: [t(1, null)]},
 ];
-check('Intel laptop: package temperature, no GPU',
-    C.pickSensors(intel).map(s => `${s.name}:${s.chip}/${s.n}`), ['CPU:hwmon1/1']);
+check('Intel laptop: package temperature; GPU only from the power file',
+    C.pickSensors(intel).map(s => `${s.name}:${s.chip ?? 'power'}/${s.n ?? ''}`), ['CPU:hwmon1/1', 'GPU:power/']);
 
-check('NVIDIA driver or VM: no sensors, no line', C.pickSensors([{id: 'hwmon0', name: 'nvme', temps: [t(1, 'Composite')]}]), []);
+check('NVIDIA driver (no GPU hwmon): GPU from the power file',
+    C.pickSensors([{id: 'hwmon0', name: 'nvme', temps: [t(1, 'Composite')]}]),
+    [{name: 'GPU', power: true, amber: 85, red: 95}]);
+check('NVIDIA temperature: read from a fresh power file only',
+    [C.powerTemp(C.parsePower('time=998\ngpu_w=30\ngpu_c=47'), 1000),
+        C.powerTemp(C.parsePower('time=900\ngpu_c=47'), 1000),
+        C.powerTemp(C.parsePower('time=998\ngpu_w=0'), 1000), C.powerTemp(null, 1000)],
+    [47, undefined, undefined, undefined]);
 
 const cpu = {name: 'CPU', amber: 85, red: 95};
 check('readings: rounded, normal/amber/red',
@@ -115,8 +122,8 @@ check('readings: unreadable values give nothing',
 const NOW = 1000;
 const P = (s) => C.parsePower(`time=${NOW - 2}\n${s}`);
 check('power file parsed: numbers, kind, unknown keys ignored',
-    C.parsePower('time=998\nkind=laptop\ncpu_w=3.5\ngpu_w=0.0\nbattery_w=11.4\nfoo=bar\n'),
-    {time: 998, kind: 'laptop', cpu: 3.5, gpu: 0, battery: 11.4});
+    C.parsePower('time=998\nkind=laptop\ncpu_w=3.5\ngpu_w=0.0\ngpu_c=44\nbattery_w=11.4\nfoo=bar\n'),
+    {time: 998, kind: 'laptop', cpu: 3.5, gpu: 0, gpuTemp: 44, battery: 11.4});
 check('desktop: estimate = (cpu + gpu) / 0.88 + 25, parts measured',
     C.powerReading(P('kind=desktop\ncpu_w=12.4\ngpu_w=23.5'), NOW),
     {name: 'Power', text: '≈ 66 W', parts: 'CPU 12 W · GPU 24 W'});
