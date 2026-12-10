@@ -200,6 +200,13 @@ os.remove(os.path.join(T, 'state/token'))  # token lost, password not the defaul
 check('no token and password changed: exits 0, nothing reset', run('apply'), 0)
 check('...the menu is hidden', status()['ready'], False)
 
+# Gigabyte board, no controllable fan yet: the case-fans item; gone once it87 is loaded.
+DEVICES['devices'] = [d for d in DEVICES['devices'] if d['uid'] != 'it87']
+run('apply')
+check('Gigabyte, no fans: needs the driver, not loaded', (status()['fans'], status()['needs_driver'], status()['driver_installed']), (0, True, False))
+os.makedirs(os.path.join(T, 'sys/module/it87'))
+run('apply')
+check('it87 loaded (blue screen done): driver installed', status()['driver_installed'], True)
 srv.shutdown()
 ENV['BESLINTU_FANS_API'] = 'http://127.0.0.1:9'
 check('CoolerControl not running: exits 0, not ready', (run('apply'), status()['ready']), (0, False))

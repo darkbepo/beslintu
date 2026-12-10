@@ -1,0 +1,34 @@
+#!/bin/bash
+# case-fans: "Control case fans too…" from the Fans menu (spec 013). Explains,
+# then runs case-fans-install as root (asks for the password once) and shows
+# what comes next. Opt-in only; nothing else ever starts this.
+#   BESLINTU_CASE_FANS_ROOT: tests only (instead of pkexec .../case-fans-install)
+T="Case fans"
+ROOT=${BESLINTU_CASE_FANS_ROOT:-pkexec /usr/lib/beslintu/hardware/case-fans-install}
+zenity --question --title "$T" --width 460 --ok-label Continue --cancel-label "Not now" --text \
+"Beslintu can control your case fans too, so Quiet, Balanced and Performance cover the whole PC.
+
+This board needs an extra driver for that. Secure Boot keeps your PC safe by asking you to approve it once: after the next restart a blue screen appears, and it takes about 20 seconds.
+
+If you skip it, nothing breaks: the case fans keep the BIOS settings." || exit 0
+
+out=$($ROOT 2>&1 | tail -1)
+case $out in
+  ready)
+    zenity --info --title "$T" --width 400 --text "Done. Your case fans now follow the fan mode." ;;
+  restart)
+    if zenity --question --title "$T" --width 460 --ok-label "Restart now" --cancel-label Later --text \
+"One restart left. On the blue screen:
+
+  1. Choose <b>Enroll MOK</b>
+  2. Choose <b>Continue</b>, then <b>Yes</b>
+  3. Type the password <b>1234</b>
+  4. Choose <b>Reboot</b>
+
+Missed it? Nothing breaks; choose \"Control case fans too…\" again later."; then
+      systemctl reboot
+    fi ;;
+  *)
+    zenity --error --title "$T" --width 400 --text "That didn't work, and nothing was changed on your fans.\n\n${out#failed: }" ;;
+esac
+exit 0

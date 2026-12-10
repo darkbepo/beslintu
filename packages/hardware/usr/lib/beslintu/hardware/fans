@@ -15,7 +15,7 @@
 # (root-only). If the password was changed before that, nothing is reset:
 # the menu just stays hidden.
 #   BESLINTU_FANS_API / _STATE / _RUN / _WAIT and BESLINTU_SYS: tests only
-import base64, http.cookiejar, json, os, subprocess, sys, time, urllib.error, urllib.request
+import base64, http.cookiejar, json, os, sys, time, urllib.error, urllib.request
 
 API = os.environ.get('BESLINTU_FANS_API', 'http://127.0.0.1:11987')
 STATE = os.environ.get('BESLINTU_FANS_STATE', '/var/lib/beslintu/fans')
@@ -31,6 +31,7 @@ CURVES = {
     'performance': [[0, 40], [40, 40], [55, 65], [70, 90], [75, 100]],
 }
 DRIVERS = {'gigabyte': 'it87-dkms', 'micro-star': 'nct6687d-dkms'}
+MODULES = {'it87-dkms': 'it87', 'nct6687d-dkms': 'nct6687'}   # package -> kernel module
 
 
 # --- Pure logic --------------------------------------------------------------
@@ -139,18 +140,12 @@ def saved_mode():
     return m if m in MODES else 'quiet'
 
 
-def installed(pkg):
-    r = subprocess.run(['dpkg-query', '-W', '-f', '${db:Status-Status}', pkg],
-                       capture_output=True, text=True)
-    return r.stdout == 'installed'
-
-
 def write_status(ready, mode=None, fans=0):
     vendor = read(os.path.join(SYS, 'class/dmi/id/board_vendor'))
     drv = driver_for(vendor)
     st = {'ready': ready, 'mode': mode if ready else None, 'fans': fans,
           'needs_driver': needs_driver(vendor, fans),
-          'driver_installed': bool(drv) and installed(drv)}
+          'driver_installed': bool(drv) and os.path.isdir(os.path.join(SYS, 'module', MODULES[drv]))}
     os.makedirs(RUN, exist_ok=True)
     os.chmod(RUN, 0o755)
     tmp = os.path.join(RUN, 'status.json.tmp')

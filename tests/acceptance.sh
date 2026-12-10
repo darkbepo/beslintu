@@ -418,6 +418,9 @@ check "lights profile starts at login" bash -c 'grep -qx "Exec=/usr/lib/beslintu
 OUT=$(python3 /tests/fans.py /usr/lib/beslintu/hardware/fans 2>&1); RC=$?
 if [ $RC -eq 0 ]; then pass "fan modes: $(grep -c '^PASS' <<<"$OUT") tests against a fake CoolerControl (curves, token, GPU fan untouched)"
 else fail "fan modes"; grep -A2 '^FAIL' <<<"$OUT"; tail -3 <<<"$OUT"; fi
+OUT=$(python3 /tests/case-fans.py /usr/lib/beslintu/hardware 2>&1); RC=$?
+if [ $RC -eq 0 ]; then pass "case fans (opt-in): $(grep -c '^PASS' <<<"$OUT") tests (driver, key with password 1234, nothing breaks)"
+else fail "case fans"; grep -A2 '^FAIL' <<<"$OUT"; tail -3 <<<"$OUT"; fi
 check "fan modes applied at boot" test -L /etc/systemd/system/multi-user.target.wants/beslintu-fans.service
 check "the person at the PC switches modes without a password (polkit)" bash -c 'grep -q "<allow_active>yes</allow_active>" /usr/share/polkit-1/actions/org.beslintu.fans.policy && grep -q "exec.path\">/usr/lib/beslintu/hardware/fans<" /usr/share/polkit-1/actions/org.beslintu.fans.policy'
 # The real daemon (no fans it can drive in a container): token and status.

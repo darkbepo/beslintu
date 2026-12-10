@@ -15,6 +15,7 @@ if [ "$1" = purge ]; then
   fi
   rm -f $S/coolercontrol-repo.done
   rm -rf /var/lib/beslintu/fans /run/beslintu-fans
+  rm -f /etc/modules-load.d/beslintu-case-fans.conf
 fi
 #DEBHELPER#
 exit 0

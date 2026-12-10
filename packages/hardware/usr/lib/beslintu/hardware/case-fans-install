@@ -1,0 +1,48 @@
+#!/bin/bash
+# case-fans-install: root part of "Control case fans too…" (spec 013, opt-in
+# only). Run through pkexec by case-fans. Installs the fan driver this board
+# needs from CoolerControl's repo, loads it at every boot, and, with Secure
+# Boot on, asks the firmware to trust Ubuntu's DKMS signing key: the blue
+# MokManager screen at the next restart, password 1234. Prints one last line:
+#   ready      the driver is loaded now; no restart needed
+#   restart    restart and approve the key on the blue screen
+#   failed: <why>
+# Nothing here touches booting: if the driver never loads, the case fans
+# simply keep the BIOS curve.
+#   BESLINTU_SYS, BESLINTU_MOK_DIR, BESLINTU_MODULES_LOAD: tests only
+set -u
+SYS=${BESLINTU_SYS:-/sys}
+MOK=${BESLINTU_MOK_DIR:-/var/lib/shim-signed/mok}
+LOADCONF=${BESLINTU_MODULES_LOAD:-/etc/modules-load.d/beslintu-case-fans.conf}
+export DEBIAN_FRONTEND=noninteractive
+fail(){ echo "failed: $*"; exit 1; }
+
+vendor=$(tr 'A-Z' 'a-z' < "$SYS/class/dmi/id/board_vendor" 2>/dev/null)
+case $vendor in
+  gigabyte*) pkg=it87-dkms mod=it87 ;;
+  micro-star*) pkg=nct6687d-dkms mod=nct6687 ;;
+  *) fail "this board needs no extra driver" ;;
+esac
+
+# Ubuntu's DKMS signing key (made by Ubuntu when a DKMS driver first needs it).
+if [ ! -s "$MOK/MOK.der" ]; then
+  update-secureboot-policy --new-key >/dev/null 2>&1 || fail "could not make the signing key"
+fi
+apt-get update -q -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/coolercontrol.sources \
+  -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0 >/tmp/beslintu-case-fans.log 2>&1
+apt-get -y -q -o DPkg::Lock::Timeout=600 install "$pkg" dkms >>/tmp/beslintu-case-fans.log 2>&1 \
+  || fail "could not install $pkg (see /tmp/beslintu-case-fans.log)"
+mkdir -p "$(dirname "$LOADCONF")"
+echo "$mod" > "$LOADCONF"
+
+if mokutil --sb-state 2>/dev/null | grep -q "SecureBoot enabled" && \
+   ! mokutil --test-key "$MOK/MOK.der" 2>/dev/null | grep -q "is already enrolled"; then
+  h=$(mktemp); mokutil --generate-hash=1234 > "$h" || fail "could not prepare the key request"
+  mokutil --import "$MOK/MOK.der" --hash-file "$h" >/dev/null 2>&1 || { rm -f "$h"; fail "could not request the key"; }
+  rm -f "$h"
+  echo restart
+  exit 0
+fi
+modprobe "$mod" 2>/dev/null || { echo restart; exit 0; }
+systemctl restart beslintu-fans.service >/dev/null 2>&1 || true
+echo ready
