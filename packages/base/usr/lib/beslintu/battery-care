@@ -1,0 +1,24 @@
+#!/bin/sh
+# battery-care: turns on UPower's charge limit (laptops stop charging at about
+# 80%) once for each battery that supports it. GNOME's Settings > Power switch
+# changes the same setting, and a battery is never turned on twice, so a user
+# who switches it off keeps it off. Run at boot by beslintu-battery-care.
+STATE=${BESLINTU_BATTERY_STATE:-/var/lib/beslintu/battery-care}
+UP=org.freedesktop.UPower
+DEV=$UP.Device
+log(){ echo "battery-care: $*"; }
+prop(){ busctl --system get-property $UP "$1" $DEV "$2" 2>/dev/null | cut -d' ' -f2- | tr -d '"'; }
+mkdir -p "$STATE" || exit 0
+for d in $(busctl --system call $UP /org/freedesktop/UPower $UP EnumerateDevices 2>/dev/null | cut -d' ' -f3- | tr -d '"'); do
+  [ "$(prop "$d" Type)" = 2 ] || continue                        # 2 = battery
+  [ "$(prop "$d" ChargeThresholdSupported)" = true ] || continue
+  key=$(printf '%s-%s-%s' "$(prop "$d" NativePath)" "$(prop "$d" Model)" "$(prop "$d" Serial)" | tr -c 'A-Za-z0-9._-' _)
+  [ -e "$STATE/$key" ] && continue
+  if [ "$(prop "$d" ChargeThresholdEnabled)" = true ] || \
+     busctl --system call $UP "$d" $DEV EnableChargeThreshold b true >/dev/null 2>&1; then
+    : > "$STATE/$key"; log "on for ${d##*/}"
+  else
+    log "could not turn on for ${d##*/}, will retry"
+  fi
+done
+exit 0

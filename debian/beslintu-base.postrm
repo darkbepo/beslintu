@@ -21,7 +21,7 @@ if [ "$1" = remove ] || [ "$1" = purge ] || [ "$1" = abort-install ]; then
 fi
 case "$1" in
   remove) rm -f /etc/apt/sources.list.d/beslintu.sources ;;
-  purge)  rm -f /etc/apt/sources.list.d/beslintu.sources; rm -rf /etc/beslintu ;;
+  purge)  rm -f /etc/apt/sources.list.d/beslintu.sources; rm -rf /etc/beslintu /var/lib/beslintu/battery-care ;;
 esac
 #DEBHELPER#
 exit 0

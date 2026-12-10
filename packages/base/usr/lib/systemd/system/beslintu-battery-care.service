@@ -1,0 +1,12 @@
+[Unit]
+Description=Turn on battery care (stop charging at about 80%) once per battery
+After=upower.service
+Wants=upower.service
+ConditionPathExistsGlob=/sys/class/power_supply/BAT*
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/beslintu/battery-care
+
+[Install]
+WantedBy=multi-user.target
