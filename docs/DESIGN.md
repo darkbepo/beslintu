@@ -82,6 +82,36 @@ receives them as ordinary system updates.
   notification when a program fails at once. An AppArmor profile for umu-run
   (like Ubuntu's for Steam) lets Proton's container use user namespaces.
   Removing the package leaves the launchers, Proton and games; i386 stays on.
+- `beslintu-hardware` (desktops only, removable): RGB lights and fan modes
+  (spec 013). The `vendor-apps` helper installs it once on a machine without a
+  system battery (a mouse's battery, scope Device, doesn't count); nothing
+  recommends it, so laptops never get it. It brings OpenRGB (Ubuntu's, with its
+  udev rules for use without root) and installs CoolerControl from
+  CoolerControl's own repo, the same source and key its setup script writes
+  (unattended-upgrades allows origin CoolerControl).
+  - Lights: Beslintu leaves them as they are. `beslintu-ram-rgb.service` loads
+    `i2c-dev` at boot only when the firmware's memory table (SMBIOS type 17)
+    says DDR4; never `acpi_enforce_resources=lax`. If the user saves an
+    OpenRGB profile named "Beslintu", `rgb-profile` (autostart) applies it at
+    login and after every wake from sleep.
+  - Fans: `fans` (root) keeps one CoolerControl profile, "Beslintu", from the
+    CPU temperature, assigned to every case and CPU fan CoolerControl can set;
+    GPU fans keep their own curve. Quiet (default), Balanced and Performance
+    are that profile's curve, all at full speed by 85 °C. It talks to
+    CoolerControl's API with a write token made at first start while the
+    password is still the default (kept root-only in `/var/lib/beslintu/fans`);
+    if the user changed the password first, nothing is reset and the menu
+    stays hidden. `beslintu-fans.service` reapplies the chosen mode at boot;
+    `/run/beslintu-fans/status.json` tells the menu what to show; polkit lets
+    the active local user run `fans set <mode>` without a password.
+  - Fans menu: a Quick Settings toggle (`fans@beslintu.github.io`) with the
+    three modes.
+  - Case fans (opt-in, never prompted): boards whose fan chip Ubuntu doesn't
+    drive (Gigabyte IT87xx, MSI NCT6687) get "Control case fans too…". It
+    installs `it87-dkms` or `nct6687d-dkms` from CoolerControl's repo, loads
+    it at boot, and with Secure Boot on asks the firmware to trust Ubuntu's
+    DKMS key (blue MokManager screen once, password 1234), with the steps on
+    screen. Skipped or failed, the case fans keep the BIOS curve.
 - `beslintu-look` (in beslintu-desktop): Dash to Panel installed system-wide
   (without its own compiled schema, so the system defaults reach it), the
   eclipse wallpaper and lock screen, and a gschema override that makes the

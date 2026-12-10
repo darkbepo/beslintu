@@ -257,3 +257,12 @@ desktop (CPU and GPU divided by 0.88 for the power supply) or 4 W for a
 laptop, marked "≈"; a laptop on battery shows the battery's measured figure.
 RAPL stays root-only (PLATYPUS); a root service shares only a rounded 5 s
 average.
+
+## 0038: Lights and fans through OpenRGB and CoolerControl, desktops only
+Beslintu doesn't write its own RGB or fan apps: OpenRGB (Ubuntu's archive)
+and CoolerControl (its own apt repo, an outside source like Valve's) do the
+work, and Beslintu adds only a profile applied at login and wake, three fan
+curves and a Quick Settings menu. RAM lighting is DDR4-only and never uses
+`acpi_enforce_resources=lax`, because that lets two drivers fight over the
+SMBus. The extra case-fan driver needs a Secure Boot key, so it is opt-in
+from the Fans menu and never prompted; skipping it changes nothing.
