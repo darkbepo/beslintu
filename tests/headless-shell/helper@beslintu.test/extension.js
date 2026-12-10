@@ -32,7 +32,7 @@ export default class X {
             at(ms + 300, () => dev.notify_button(t(), button, Clutter.ButtonState.RELEASED));
         };
 
-        if (GLib.getenv('SCENARIO') === 'ssh') {
+        if (GLib.getenv('SCENARIO') === 'ssh' || GLib.getenv('SCENARIO') === 'rename') {
             // Wait (up to 25 s) for DING's desktop window, then test.
             const isDesk = a => a instanceof Meta.WindowActor &&
                 (a.get_meta_window()?.get_window_type() === Meta.WindowType.DESKTOP ||
@@ -42,7 +42,10 @@ export default class X {
                 const ready = global.window_group.get_children().some(isDesk);
                 if (!ready && Date.now() - started < 25000)
                     return true;
-                this._ssh(at, click, shot, isDesk);
+                if (GLib.getenv('SCENARIO') === 'rename')
+                    this._rename(at, click, shot);
+                else
+                    this._ssh(at, click, shot, isDesk);
                 return false;
             });
             return;
@@ -141,6 +144,62 @@ export default class X {
         at(9800, () => clickText(Main.uiGroup, `Show ${alias}`));
         at(11500, () => note(`shown again: ${rows() === n0 && !more()?.visible}`));
         at(11800, () => shot('done'));
+    }
+
+    // Rename the first host (alpha) to gamma; first try a taken name (beta).
+    _rename(at, click, shot) {
+        const card = () => global.window_group.get_children().find(a => a.has_style_class_name?.('beslintu-ssh-card'));
+        const firstRow = () => card()?.get_child_at_index(1)?.get_child_at_index(0);
+        const centre = a => {
+            const [x, y] = a.get_transformed_position(), [w, h] = a.get_transformed_size();
+            return [Math.round(x + w / 2), Math.round(y + h / 2)];
+        };
+        const walk = (a, test) => {
+            if (test(a) && a.is_mapped())
+                return a;
+            for (const c of a.get_children()) {
+                const r = walk(c, test);
+                if (r)
+                    return r;
+            }
+            return null;
+        };
+        const label = (root, text) => walk(root, a => a instanceof St.Label && a.text === text);
+        const nameOf = row => row?.get_child().get_child_at_index(1).get_child_at_index(0).text;
+        let entry, button;
+        at(1000, () => {
+            note(`card shows first: ${nameOf(firstRow())}`);
+            shot('before');
+            click(0, ...centre(firstRow()), Clutter.BUTTON_SECONDARY);
+        });
+        at(1900, () => {
+            const item = label(Main.uiGroup, 'Rename…');
+            note(`Rename…: ${item ? 'found' : 'NOT FOUND'}`);
+            if (item)
+                click(0, ...centre(item), Clutter.BUTTON_PRIMARY);
+        });
+        at(3000, () => {
+            entry = walk(Main.uiGroup, a => a instanceof St.Entry);
+            button = walk(Main.uiGroup, a => a instanceof St.Button && a.label === 'Rename');
+            note(`dialog: entry=${entry?.get_text()} button=${!!button}`);
+            entry?.set_text('beta');
+        });
+        at(3500, () => {
+            const hint = label(Main.uiGroup, 'beta is already used.');
+            note(`taken refused: ${!!hint && button?.reactive === false}`);
+            shot('menu');
+            entry?.set_text('gamma');
+        });
+        at(4000, () => {
+            note(`gamma allowed: ${button?.reactive}`);
+            shot('after');
+            if (button)
+                click(0, ...centre(button), Clutter.BUTTON_PRIMARY);
+        });
+        at(7000, () => {
+            note(`card shows: ${nameOf(firstRow())}`);
+            shot('done');
+        });
     }
 
     disable() {}

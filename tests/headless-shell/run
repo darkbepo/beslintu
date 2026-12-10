@@ -1,5 +1,5 @@
 #!/bin/bash
-# tests/headless-shell/run [keyboard|ssh] [OUTDIR]: starts a throwaway
+# tests/headless-shell/run [keyboard|ssh|rename] [OUTDIR]: starts a throwaway
 # headless GNOME Shell (1280x800) with Beslintu's extensions and settings
 # straight from packages/, drives it with a helper extension and saves
 # before.png / after.png (and helper.txt) in OUTDIR. Needs gnome-shell on
@@ -11,6 +11,9 @@
 #             that only records what it was asked to run), copies it, hides
 #             it and shows it again through the right-click and "N hidden" menus.
 #             Reads the real ~/.ssh/config and checks the hosts' SSH ports.
+#   rename:   SSH card with a throwaway home and a made-up ~/.ssh/config
+#             (one host with a home/Tailscale Match block): renames it from
+#             the right-click menu, tries a taken name, reads the file back.
 #
 # Isolation: every XDG dir and the runtime dir are temporary, and they are set
 # BEFORE dbus-run-session, so the test's own dconf service writes to the temp
@@ -29,7 +32,16 @@ if [ "${BESLINTU_INNER:-}" != 1 ]; then
   cp -r "$REPO/tests/headless-shell/helper@beslintu.test" "$T/data/gnome-shell/extensions/"
   printf '#!/bin/sh\necho "$*" >> "%s/terminal.txt"\n' "$OUT" > "$T/bin/xdg-terminal-exec"; chmod +x "$T/bin/xdg-terminal-exec"
   dconf dump / > "$T/before.ini"
-  env XDG_CONFIG_HOME="$T/cfg" XDG_STATE_HOME="$T/state" XDG_CACHE_HOME="$T/cache" \
+  HOMEARG=()
+  if [ "$SCENARIO" = rename ]; then
+    mkdir -p "$T/home/.ssh"; chmod 700 "$T/home/.ssh"
+    printf '%s\n' '# test hosts' \
+      'Match originalhost alpha exec "nc -z -w 1 127.0.0.1 9 2>/dev/null"' '    HostName 127.0.0.1' '' \
+      'Host alpha' '    # alpha over Tailscale' '    HostName 127.0.0.2' '    User tester' '' \
+      'Host beta' '    HostName 127.0.0.3' > "$T/home/.ssh/config"
+    HOMEARG=(HOME="$T/home")
+  fi
+  env "${HOMEARG[@]}" XDG_CONFIG_HOME="$T/cfg" XDG_STATE_HOME="$T/state" XDG_CACHE_HOME="$T/cache" \
       XDG_DATA_HOME="$T/dh" XDG_RUNTIME_DIR="$T/rt" GSETTINGS_SCHEMA_DIR="$T/schemas" \
       XDG_DATA_DIRS="$T/data:$REPO/packages/look/usr/share:$REPO/packages/portable/usr/share:/usr/share" \
       PATH="$T/bin:$PATH" SHOTDIR="$OUT" SCENARIO="$SCENARIO" \
@@ -39,6 +51,7 @@ if [ "${BESLINTU_INNER:-}" != 1 ]; then
     echo "FAIL: the real user's settings changed during the test (a leak, or the live desktop itself):" >&2
     diff "$T/before.ini" "$T/after.ini" >&2 || true; exit 1
   fi
+  [ "$SCENARIO" = rename ] && cp "$T/home/.ssh/config" "$OUT/config.after" && ls "$T/home/.ssh" > "$OUT/ssh-dir.txt"
   cat "$OUT"/result.txt "$OUT"/helper.txt "$OUT"/terminal.txt 2>/dev/null || true
   grep -h "JS ERROR" -A2 "$OUT/shell.log" | grep -i "beslintu\|ssh-card\|status-card\|gjsosk" || true
   case $SCENARIO in
@@ -46,6 +59,10 @@ if [ "${BESLINTU_INNER:-}" != 1 ]; then
     ssh) grep -q "card above desktop window: true" "$OUT/helper.txt" && grep -q "^ssh " "$OUT/terminal.txt" &&
          grep -q "^clipboard=ssh " "$OUT/helper.txt" &&
          grep -q "hidden ok: true" "$OUT/helper.txt" && grep -q "shown again: true" "$OUT/helper.txt" ;;
+    rename) grep -q "taken refused: true" "$OUT/helper.txt" && grep -q "card shows: gamma" "$OUT/helper.txt" &&
+            grep -qx 'Host gamma' "$OUT/config.after" && grep -q '^Match originalhost gamma exec' "$OUT/config.after" &&
+            grep -qx 'Host beta' "$OUT/config.after" && grep -qx '    # alpha over Tailscale' "$OUT/config.after" &&
+            grep -qx 'config.bak-card' "$OUT/ssh-dir.txt" ;;
   esac && test -s "$OUT/after.png" && echo "PASS: screenshots in $OUT"
   exit
 fi
@@ -53,7 +70,7 @@ fi
 SCENARIO=$1 OUT=$2
 case $SCENARIO in
   keyboard) EXT="'gjsosk@vishram1123.com'" ;;
-  ssh) EXT="'status-card@beslintu.github.io','ssh-card@beslintu.github.io','ding@rastersoft.com'" ;;
+  ssh|rename) EXT="'status-card@beslintu.github.io','ssh-card@beslintu.github.io','ding@rastersoft.com'" ;;
 esac
 gsettings set org.gnome.shell enabled-extensions "[$EXT,'helper@beslintu.test']"
 gnome-shell --headless --wayland --no-x11 --virtual-monitor 1280x800 > "$OUT/shell.log" 2>&1 &
@@ -65,6 +82,6 @@ if [ "$SCENARIO" = keyboard ]; then
   echo "keyboard-visible=$(gsettings get org.gnome.shell.extensions.gjsosk.indicator keyboard-visible)" > "$OUT/result.txt"
   sleep 6
 else
-  for i in $(seq 60); do [ -s "$OUT/after.png" ] && { [ "$SCENARIO" != ssh ] || [ -s "$OUT/done.png" ]; } && break; sleep 1; done; sleep 1
+  for i in $(seq 60); do [ -s "$OUT/after.png" ] && { [ "$SCENARIO" = keyboard ] || [ -s "$OUT/done.png" ]; } && break; sleep 1; done; sleep 1
 fi
 kill $P; wait $P || true
