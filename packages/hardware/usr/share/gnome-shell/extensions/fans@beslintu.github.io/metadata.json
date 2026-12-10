@@ -1,0 +1,7 @@
+{
+  "uuid": "fans@beslintu.github.io",
+  "name": "Beslintu Fans",
+  "description": "Fans: Quiet, Balanced or Performance in one click from the system menu, top right.",
+  "shell-version": ["50"],
+  "url": "https://github.com/darkbepo/beslintu"
+}
