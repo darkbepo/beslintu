@@ -1,0 +1,10 @@
+[Unit]
+Description=Beslintu: RAM lighting support on DDR4 machines
+ConditionVirtualization=no
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/beslintu/hardware/ram-rgb-setup
+
+[Install]
+WantedBy=multi-user.target

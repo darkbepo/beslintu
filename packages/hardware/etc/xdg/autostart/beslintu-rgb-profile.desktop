@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Beslintu lights
+Comment=Applies the OpenRGB profile named Beslintu at login and after sleep
+Exec=/usr/lib/beslintu/hardware/rgb-profile
+NoDisplay=true

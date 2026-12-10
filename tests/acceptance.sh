@@ -410,6 +410,12 @@ OUT=$(apt-get update 2>&1); RC=$?
 if [ $RC -eq 0 ] && ! grep -E '^(E|W):' <<<"$OUT" | grep -qi coolercontrol; then pass "apt update verifies CoolerControl's repo"
 else fail "apt update with CoolerControl's repo"; grep -E '^(E|W):' <<<"$OUT"; fi
 check "automatic updates take CoolerControl" bash -c 'apt-config dump | grep -qxF "Unattended-Upgrade::Origins-Pattern:: \"origin=CoolerControl\";"'
+OUT=$(python3 /tests/hardware.py /usr/lib/beslintu/hardware 2>&1); RC=$?
+if [ $RC -eq 0 ]; then pass "lights: $(grep -c '^PASS' <<<"$OUT") tests (RAM lighting only on DDR4, profile at login and after sleep)"
+else fail "lights"; grep -A2 '^FAIL' <<<"$OUT"; tail -3 <<<"$OUT"; fi
+check "RAM lighting check runs at boot" test -L /etc/systemd/system/multi-user.target.wants/beslintu-ram-rgb.service
+check "lights profile starts at login" bash -c 'grep -qx "Exec=/usr/lib/beslintu/hardware/rgb-profile" /etc/xdg/autostart/beslintu-rgb-profile.desktop'
+check "never acpi_enforce_resources=lax" bash -c '! grep -rs acpi_enforce_resources /etc/default/grub /etc/default/grub.d/ /usr/lib/beslintu/'
 apt-get remove -y -qq beslintu-hardware >/dev/null 2>&1
 $HELPER >/dev/null 2>&1
 check "removed by the user: stays removed, CoolerControl and OpenRGB kept" bash -c '! dpkg -s beslintu-hardware 2>/dev/null | grep -q "ok installed" && dpkg -s coolercontrol openrgb'

@@ -1,0 +1,43 @@
+#!/usr/bin/python3
+# ram-rgb-setup: at boot (beslintu-ram-rgb.service), turns on RAM lighting
+# support (the i2c-dev module OpenRGB uses for the SMBus) on DDR4 machines
+# only. On DDR5 the SMBus also holds the RAM's settings chip, and RGB tools
+# have damaged some; Beslintu leaves it off there (spec 013). The RAM type
+# comes from the firmware's memory table (SMBIOS type 17), which is there
+# before any driver loads. Never fails the boot.
+#   BESLINTU_SYS   root of /sys (tests use a fake tree)
+import glob, os, subprocess
+
+SYS = os.environ.get('BESLINTU_SYS', '/sys')
+DDR4 = {0x1A, 0x1E}   # DDR4, LPDDR4
+DDR5 = {0x22, 0x23}   # DDR5, LPDDR5
+
+
+def ram_kind(sys_root):
+    """'ddr4', 'ddr5' or None, from the fitted memory devices."""
+    kinds = set()
+    for raw in glob.glob(os.path.join(sys_root, 'firmware/dmi/entries/17-*/raw')):
+        try:
+            with open(raw, 'rb') as f:
+                b = f.read()
+        except OSError:
+            continue
+        if len(b) <= 0x12 or int.from_bytes(b[0x0C:0x0E], 'little') == 0:
+            continue  # short entry or empty slot
+        kinds.add('ddr5' if b[0x12] in DDR5 else 'ddr4' if b[0x12] in DDR4 else 'other')
+    if 'ddr5' in kinds:
+        return 'ddr5'
+    return 'ddr4' if 'ddr4' in kinds else None
+
+
+def want_i2c(kind):
+    return kind == 'ddr4'
+
+
+if __name__ == '__main__':
+    kind = ram_kind(SYS)
+    if want_i2c(kind):
+        subprocess.run(['modprobe', 'i2c-dev'], check=False)
+        print('DDR4: RAM lighting support on (i2c-dev)')
+    else:
+        print(f'RAM {kind or "type unknown"}: RAM lighting support left off')
