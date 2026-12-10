@@ -6,6 +6,9 @@
 #  - Removes the Firefox snap once, only after Brave is installed.
 #  - Keeps Discord and Parsec current from their vendors' download URLs
 #    (Brave and AnyDesk update through apt).
+#  - Installs packages Beslintu added later once (install-once.d lists:
+#    printer drivers, LibreOffice, GSConnect, ...) and LibreOffice's
+#    translation for the machine's language.
 #  - Installs beslintu-games once (machines installed before it existed get
 #    it too; removed, it stays removed), then runs the steps other Beslintu
 #    packages drop into vendor-apps.d (beslintu-games: Steam, Heroic, ...).
@@ -93,6 +96,30 @@ if wanted parsec; then
     else log "parsec: download failed, will retry"; fi
   else
     log "parsec: no answer from the download server, will retry"
+  fi
+fi
+
+# --- Packages Beslintu added later, once (install-once.d lists) -------------
+# Machines installed before a package became a Recommends get it once; one the
+# user removes later stays removed.
+for list in /usr/lib/beslintu/install-once.d/*; do
+  [ -f "$list" ] || continue
+  for p in $(sed 's/#.*//' "$list"); do
+    installed "$p" && { mark "pkg-$p"; continue; }
+    done_once "pkg-$p" && continue
+    apt-cache show "$p" >/dev/null 2>&1 || continue
+    if "${APT[@]}" install "$p" >"$TMP/pkg.log" 2>&1; then mark "pkg-$p"; log "installed $p"
+    else log "could not install $p, will retry"; tail -3 "$TMP/pkg.log"; fi
+  done
+done
+# LibreOffice in the machine's language (English is built in).
+LANGC=$(sed -nE 's/^LANG="?([a-z]{2,3})[_.].*/\1/p' /etc/default/locale 2>/dev/null | head -1)
+if [ -n "$LANGC" ] && [ "$LANGC" != en ] && installed libreoffice-common; then
+  p=libreoffice-l10n-$LANGC
+  installed "$p" && mark "pkg-$p"
+  if ! done_once "pkg-$p" && apt-cache show "$p" >/dev/null 2>&1; then
+    if "${APT[@]}" install "$p" >"$TMP/pkg.log" 2>&1; then mark "pkg-$p"; log "installed $p"
+    else log "could not install $p, will retry"; fi
   fi
 fi
 
