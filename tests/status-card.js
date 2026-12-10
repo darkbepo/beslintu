@@ -111,6 +111,32 @@ check('readings: rounded, normal/amber/red',
 check('readings: unreadable values give nothing',
     [C.tempReading(cpu, NaN), C.tempReading(cpu, undefined), C.tempReading(cpu, -273)], [null, null, null]);
 
+// --- Power (spec 012) ---
+const NOW = 1000;
+const P = (s) => C.parsePower(`time=${NOW - 2}\n${s}`);
+check('power file parsed: numbers, kind, unknown keys ignored',
+    C.parsePower('time=998\nkind=laptop\ncpu_w=3.5\ngpu_w=0.0\nbattery_w=11.4\nfoo=bar\n'),
+    {time: 998, kind: 'laptop', cpu: 3.5, gpu: 0, battery: 11.4});
+check('desktop: estimate = (cpu + gpu) / 0.88 + 25, parts measured',
+    C.powerReading(P('kind=desktop\ncpu_w=12.4\ngpu_w=23.5'), NOW),
+    {name: 'Power', text: '≈ 66 W', parts: 'CPU 12 W · GPU 24 W'});
+check('laptop on mains: cpu + 4, small values with one decimal',
+    C.powerReading(P('kind=laptop\ncpu_w=3.5'), NOW),
+    {name: 'Power', text: '≈ 7.5 W', parts: 'CPU 3.5 W'});
+check('laptop on battery: measured total, no ≈, marked battery',
+    C.powerReading(P('kind=laptop\ncpu_w=3.5\nbattery_w=11.4'), NOW),
+    {name: 'Power', text: '11 W', parts: 'CPU 3.5 W · battery'});
+check('battery only, no other sensor',
+    C.powerReading(P('kind=laptop\nbattery_w=8.25'), NOW),
+    {name: 'Power', text: '8.3 W', parts: 'battery'});
+check('sleeping NVIDIA GPU shows as 0 W',
+    C.powerReading(P('kind=laptop\ncpu_w=5\ngpu_w=0'), NOW).parts, 'CPU 5.0 W · GPU 0 W');
+check('no sensors, no file, old file or bad text: no row',
+    [C.powerReading(P('kind=desktop'), NOW), C.powerReading(null, NOW),
+        C.powerReading(C.parsePower('time=900\nkind=desktop\ncpu_w=10'), NOW),
+        C.powerReading(C.parsePower('garbage'), NOW)],
+    [null, null, null, null]);
+
 if (failed) {
     print(`${failed} failed`);
     system.exit(1);

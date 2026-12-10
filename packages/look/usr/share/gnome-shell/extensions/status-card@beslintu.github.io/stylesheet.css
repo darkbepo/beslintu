@@ -13,6 +13,7 @@
 .beslintu-status-card .bsc-temps { spacing: 16px; }
 .beslintu-status-card .bsc-temp { spacing: 6px; }
 .beslintu-status-card .bsc-value { color: rgba(255, 255, 255, 0.85); }
+.beslintu-status-card .bsc-parts { color: rgba(255, 255, 255, 0.6); font-size: 9pt; }
 .beslintu-status-card .bsc-bar {
   height: 6px;
   border-radius: 3px;

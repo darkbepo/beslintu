@@ -1,5 +1,5 @@
 // Beslintu status card: a see-through card on the desktop, top left of the
-// main screen, with free disk space and temperatures. Windows cover it like
+// main screen, with free disk space, temperatures and power use. Windows cover it like
 // the wallpaper; it takes no clicks. All decisions live in card.js; this file
 // only reads files, calls card.js and draws.
 import GLib from 'gi://GLib';
@@ -21,6 +21,8 @@ const BAR_WIDTH = 260;      // matches the card's width in stylesheet.css
 const TICK = 5;             // s between temperature readings and mount checks
 const DISK_EVERY = 6;       // ticks between free-space refreshes (30 s)
 const HWMON = '/sys/class/hwmon';
+// From beslintu-power (spec 012); the variable is for tests only.
+const POWER_FILE = GLib.getenv('BESLINTU_POWER_FILE') ?? '/run/beslintu-power/power';
 
 const isCancel = e => e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED);
 
@@ -138,6 +140,24 @@ class TempLine {
     }
 }
 
+// Power use: the total on the right, the measured parts small underneath.
+class PowerRow {
+    constructor() {
+        this._row = new Row(false);
+        this.actor = this._row.actor;
+        this._parts = new St.Label({style_class: 'bsc-parts'});
+        this.actor.add_child(this._parts);
+    }
+
+    set(reading) {
+        this.actor.visible = !!reading;
+        if (!reading)
+            return;
+        this._row.set({...reading, level: 'normal'});
+        this._parts.text = reading.parts;
+    }
+}
+
 export default class StatusCardExtension extends Extension {
     enable() {
         this._cancel = new Gio.Cancellable();
@@ -147,6 +167,9 @@ export default class StatusCardExtension extends Extension {
         this._temps = new St.BoxLayout({vertical: true});
         this._card.add_child(this._disks);
         this._card.add_child(this._temps);
+        this._power = new PowerRow();
+        this._power.actor.hide();
+        this._card.add_child(this._power.actor);
         this._card.hide();   // until there is something to show
         Main.layoutManager._backgroundGroup.add_child(this._card);
 
@@ -174,7 +197,7 @@ export default class StatusCardExtension extends Extension {
         for (const [obj, id] of this._signals)
             obj.disconnect(id);
         this._card.destroy();
-        this._card = this._disks = this._temps = this._signals = this._cancel = this._timer = null;
+        this._card = this._disks = this._temps = this._power = this._signals = this._cancel = this._timer = null;
         this._sensors = [];
         this._tempLine = null;
     }
@@ -205,6 +228,7 @@ export default class StatusCardExtension extends Extension {
                 await this._refreshDisks(Card.parseMounts(text), cancel);
             }
             await this._readTemps(cancel);
+            await this._readPower(cancel);
             this._ticks++;
         } catch (e) {
             if (!isCancel(e))
@@ -261,8 +285,15 @@ export default class StatusCardExtension extends Extension {
         this._update();
     }
 
+    async _readPower(cancel) {
+        const p = Card.parsePower(await readOpt(POWER_FILE, cancel));
+        this._power.set(Card.powerReading(p, Math.floor(Date.now() / 1000)));
+        this._update();
+    }
+
     _update() {
         this._temps.visible = !!this._tempLine?.actor.visible;
-        this._card.visible = this._disks.get_n_children() > 0 || this._temps.visible;
+        this._card.visible = this._disks.get_n_children() > 0 || this._temps.visible ||
+            this._power.actor.visible;
     }
 }

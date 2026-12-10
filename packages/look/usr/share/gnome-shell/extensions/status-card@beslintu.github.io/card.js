@@ -124,3 +124,56 @@ export function tempReading(sensor, celsius) {
         level: level(celsius, sensor.amber, sensor.red),
     };
 }
+
+// --- Power (spec 012) ------------------------------------------------------
+// The root service beslintu-power writes /run/beslintu-power/power every 5 s:
+// time=, kind=desktop|laptop and, when a sensor exists, cpu_w=, gpu_w= and
+// battery_w= (only while discharging). The card turns that into one row.
+
+export const REST_W = {desktop: 25, laptop: 4};   // board, RAM, disks, fans, screen
+export const PSU_EFFICIENCY = 0.88;               // desktops only; laptops measure DC
+export const POWER_STALE_S = 30;                  // older file: the service is gone
+
+export function parsePower(text) {
+    if (typeof text !== 'string')
+        return null;
+    const out = {};
+    const keys = {time: 'time', cpu_w: 'cpu', gpu_w: 'gpu', battery_w: 'battery'};
+    for (const line of text.split('\n')) {
+        const [k, v] = line.split('=', 2);
+        if (k === 'kind' && (v === 'desktop' || v === 'laptop'))
+            out.kind = v;
+        else if (k in keys && v !== '' && Number.isFinite(Number(v)))
+            out[keys[k]] = Number(v);
+    }
+    return out;
+}
+
+export function formatWatts(w) {
+    if (w === 0)
+        return '0 W';
+    return `${w < 10 ? w.toFixed(1) : Math.round(w)} W`;
+}
+
+// {name, text, parts} for the Power row, or null when there is nothing to show.
+export function powerReading(p, nowS) {
+    if (!p || !Number.isFinite(p.time) || nowS - p.time > POWER_STALE_S)
+        return null;
+    const kind = p.kind ?? 'desktop';
+    const parts = [];
+    if (p.cpu !== undefined)
+        parts.push(`CPU ${formatWatts(p.cpu)}`);
+    if (p.gpu !== undefined)
+        parts.push(`GPU ${formatWatts(p.gpu)}`);
+    if (p.battery !== undefined) {
+        parts.push('battery');
+        return {name: 'Power', text: formatWatts(p.battery), parts: parts.join(' · ')};
+    }
+    if (p.cpu === undefined && p.gpu === undefined)
+        return null;
+    const measured = (p.cpu ?? 0) + (p.gpu ?? 0);
+    const total = kind === 'desktop'
+        ? measured / PSU_EFFICIENCY + REST_W.desktop
+        : measured + REST_W.laptop;
+    return {name: 'Power', text: `≈ ${formatWatts(total)}`, parts: parts.join(' · ')};
+}
