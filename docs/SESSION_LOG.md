@@ -2,6 +2,13 @@
 
 Newest at the top.
 
+## 2026-12-11: Lights and fans built (M8), overnight backlog items
+- By: Claude Code · manly-nvme
+- Done: Spec 013 tickets 01-05 built and committed (beslintu-hardware: CoolerControl, DDR4 RAM lighting, OpenRGB profile, Quiet/Balanced/Performance fan modes, Fans menu, opt-in case-fan driver); container test passed before the last merges. Also: Steam's xterm hidden from the menu, kdump-tools purged once, USB-disk warning at login, scripts/drift, version and last-update line on the status card.
+- Next: Rerun the container test on HEAD, then release and promote (owner's passwords), update the desktop, live-check fans and lights there, close the 013 tickets and M8.
+- Blockers: Release needs the owner's gpg and sudo passwords.
+- Spec status: 013 in-progress (tickets 01-05 built, not yet closed).
+
 ## 2026-12-10: SSH card rename, one row per machine; NVIDIA temperature
 - By: Claude Code · manly-nvme
 - Done: SSH card: Rename… in the right-click menu renames the SSH alias itself (Host and Match lines, backup kept), and each host's address is asked again every minute, so a machine with a home and a Tailscale address is one row using whichever answers (spec 005 addition). Status card: NVIDIA GPUs now show their temperature, and the power meter no longer breaks on a Danish system language (the desktop PC's Power row was missing because of it). Desktop PC: keyring popup gone after the owner typed the password once; its 10 s blue GRUB menu (os-prober finding Windows) turned off for that PC only, so it boots straight in (Windows via the firmware's boot menu key).
