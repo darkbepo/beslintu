@@ -6,6 +6,7 @@ import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
+import Pango from 'gi://Pango';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Card from './card.js';
@@ -140,20 +141,26 @@ class TempLine {
     }
 }
 
-// Power use: the total on the right, the measured parts small underneath.
+// Power use on one line: the total right after the name, the measured parts
+// small on the right.
 class PowerRow {
     constructor() {
-        this._row = new Row(false);
-        this.actor = this._row.actor;
-        this._parts = new St.Label({style_class: 'bsc-parts'});
-        this.actor.add_child(this._parts);
+        this.actor = new St.BoxLayout({style_class: 'bsc-row bsc-power'});
+        this._name = new St.Label({style_class: 'bsc-name', y_align: Clutter.ActorAlign.CENTER});
+        this._watts = new St.Label({style_class: 'bsc-watts', y_align: Clutter.ActorAlign.CENTER});
+        this._parts = new St.Label({style_class: 'bsc-parts', x_expand: true,
+            x_align: Clutter.ActorAlign.END, y_align: Clutter.ActorAlign.CENTER});
+        this._parts.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+        for (const a of [this._name, this._watts, this._parts])
+            this.actor.add_child(a);
     }
 
     set(reading) {
         this.actor.visible = !!reading;
         if (!reading)
             return;
-        this._row.set({...reading, level: 'normal'});
+        this._name.text = reading.name;
+        this._watts.text = reading.text;
         this._parts.text = reading.parts;
     }
 }

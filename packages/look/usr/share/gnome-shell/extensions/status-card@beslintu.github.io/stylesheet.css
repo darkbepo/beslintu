@@ -14,6 +14,8 @@
 .beslintu-status-card .bsc-temp { spacing: 6px; }
 .beslintu-status-card .bsc-value { color: rgba(255, 255, 255, 0.85); }
 .beslintu-status-card .bsc-parts { color: rgba(255, 255, 255, 0.6); font-size: 9pt; }
+.beslintu-status-card .bsc-power { spacing: 8px; }
+.beslintu-status-card .bsc-watts { font-weight: bold; font-size: 11pt; color: #ff7b72; }
 .beslintu-status-card .bsc-bar {
   height: 6px;
   border-radius: 3px;
