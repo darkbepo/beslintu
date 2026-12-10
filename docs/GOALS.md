@@ -8,3 +8,4 @@
 | G4 | New machines are easy to set up | Steps after a plain Ubuntu 26.04 install | 1 command, ≤ 30 min |
 | G5 | Games run without setup | Setup steps between a fresh install and playing a Steam, Epic/GOG or DRM-free Windows game (signing in doesn't count) | 0 |
 | G6 | Everyday things work without setup | Setup steps to print, scan, open and save Office files, use a controller or link a phone (pairing doesn't count) | 0 |
+| G7 | You can see what your PC is doing | Beslintu PCs whose status card shows their power use (estimate allowed) | all |

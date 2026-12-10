@@ -29,3 +29,8 @@
 - Goals: G6, G4, G1, G2
 - Done when: printers and scanners, Office files, battery care, self-cleaning disks, game controllers and the phone link work on stable (spec 011), and the new installer ISO is on beslintu.polisi.dk.
 - Status: done
+
+## M7: Know your PC
+- Goals: G7
+- Done when: the status card shows each Beslintu PC's power use, idle and under load (spec 012), released and seen on the ThinkPad and the desktop PC.
+- Status: planned
