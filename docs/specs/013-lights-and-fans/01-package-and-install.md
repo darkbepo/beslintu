@@ -1,7 +1,8 @@
 # 01: beslintu-hardware package, CoolerControl repo, desktop-only install
 
-Status: ready-for-agent
+Status: in-progress
 Blocked by: None
+Claimed by: Claude Code · manly-nvme · 2026-12-11 00:14
 Milestone: M8
 Goals: G8, G2
 
