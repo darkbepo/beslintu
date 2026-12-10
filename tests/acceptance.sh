@@ -252,6 +252,10 @@ else fail "keyring script"; grep -E 'FAIL|Error' <<<"$OUT"; fi
 
 if [ -x /usr/lib/beslintu/battery-care ]; then
 section "Everyday (printers, Office files, battery, disk, phone)"
+OUT=$(bash /tests/usb-check.sh /usr/lib/beslintu/usb-check 2>&1); RC=$?
+if [ $RC -eq 0 ]; then pass "USB disk without beslintu-portable: $(grep -c '^PASS' <<<"$OUT") tests (told once at login with the fix)"
+else fail "USB disk check"; grep '^FAIL' <<<"$OUT"; fi
+check "USB disk check runs at login" grep -qx "Exec=/usr/lib/beslintu/usb-check" /etc/xdg/autostart/beslintu-usb-check.desktop
 # Packages added later reach older machines once, through the helper.
 check "the helper installed the printer driver, fonts and iPhone tools once" bash -c 'for p in printer-driver-escpr fonts-crosextra-carlito fonts-crosextra-caladea fonts-liberation2 libimobiledevice-utils ifuse; do dpkg -s $p | grep -q "Status: install ok installed" && test -e /var/lib/beslintu/vendor-apps/pkg-$p.done || exit 1; done'
 check "packages the user removed aren't installed (LibreOffice, GSConnect here)" bash -c '! dpkg -s libreoffice-writer gnome-shell-extension-gsconnect 2>/dev/null | grep -q "Status: install ok installed"'

@@ -54,6 +54,10 @@ receives them as ordinary system updates.
   before the program's built-in icons). Software Updater stays, but a schema
   override stops it opening by itself for normal updates; update-notifier
   keeps running for its "restart required" notice.
+  At login, `usb-check` (autostart) tells the user once per login when the
+  system runs from a USB disk without `beslintu-portable`, with the command
+  that installs it. `vendor-apps` purges kdump-tools once: its crash-dump
+  reservation (320 MB to 4 GB of RAM) is useless on a family PC.
 - `beslintu-apps` (recommended, removable): Brave's and AnyDesk's repos, a
   helper that installs Brave, AnyDesk, Discord and Parsec once and keeps
   Discord and Parsec current, Firefox removed and pinned away, Brave as

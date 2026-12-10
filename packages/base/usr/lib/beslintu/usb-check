@@ -1,0 +1,14 @@
+#!/bin/sh
+# usb-check: at login (autostart). When this system runs from a USB disk but
+# beslintu-portable isn't installed, it may not start on another PC (no
+# generic boot files, USB power saving on): one plain notification with the
+# command that fixes it. Silent otherwise.
+src=$(findmnt -nvo SOURCE / 2>/dev/null) || exit 0
+[ -n "$src" ] || exit 0
+# The disk under the root file system (through encryption or LVM).
+lsblk -nso TRAN "$src" 2>/dev/null | grep -qx 'usb' || exit 0
+[ "$(dpkg-query -W -f '${db:Status-Status}' beslintu-portable 2>/dev/null)" = installed ] && exit 0
+notify-send -a Beslintu -i drive-removable-media "Beslintu runs from a USB disk" \
+  "To be sure it starts on other PCs too, open Terminal and run:
+sudo apt install beslintu-portable" 2>/dev/null
+exit 0

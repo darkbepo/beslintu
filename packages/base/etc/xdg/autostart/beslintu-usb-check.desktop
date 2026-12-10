@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Beslintu USB disk check
+Exec=/usr/lib/beslintu/usb-check
+NoDisplay=true
+X-GNOME-Autostart-Delay=20
