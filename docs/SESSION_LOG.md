@@ -2,6 +2,13 @@
 
 Newest at the top.
 
+## 2026-12-10: Power use on the status card built (M7, spec 012)
+- By: Claude Code · manly-nvme
+- Done: The status card on every Beslintu PC gets a Power row: the whole PC's watts (an estimate from CPU and GPU sensors plus a fixed allowance, or the battery's measured figure on a laptop on battery) with the measured parts underneath. A small root service, beslintu-power, reads the sensors every 5 s (decision 0037). Container test ALL PASSED. Also: www redirects for beslintu and universell set up in Caddy, and the Mac mini's idle power tuned (Wi-Fi, Bluetooth and unused services off).
+- Next: Owner runs `scripts/release`, then `scripts/promote` if wanted; the owner checks the card on the ThinkPad and the desktop PC, idle and under load. DNS records for www.beslintu and www.universell are still missing. The dev disk still needs its update to 2026.12.10.3 and the 011 owner checks.
+- Blockers: None.
+- Spec status: 012 in-progress (built, waits for release and the owner); 011 done; 010 and 009 in-progress (owner checks).
+
 ## 2026-12-10: Everyday ready (M6, spec 011) on stable, new ISO on the site
 - By: Claude Code · manly-nvme
 - Done: Released 2026.12.10.1 (Proton fix) and 2026.12.10.3 (spec 011: printers and scanners, LibreOffice opening and saving Office files, free Office-compatible fonts, battery care, self-cleaning disks with NVMe health warnings, phone link with GSConnect and iPhone photo tools; controllers already worked) to testing and promoted .3 to stable, all ALL PASSED. Rebuilt the installer ISO (iso-check ALL PASSED) and put it on beslintu.polisi.dk; checksum checked live. Decisions 0033 to 0036. Deleted the old ISO and the VM test disk (16 GB freed).

@@ -2,7 +2,6 @@
 
 Status: in-progress
 Blocked by: None
-Claimed by: Claude Code · manly-nvme · 2026-12-10 20:49
 Milestone: M7
 Goals: G7, G2
 
@@ -70,10 +69,13 @@ Wall-plug meters, kWh history and per-app power.
   battery the laptop shows the measured total.
 
 ## Acceptance criteria
-- [ ] Power row on the status card with total and measured parts, every 5 s
-- [ ] `beslintu-power` service writes `/run/beslintu-power/power`; RAPL stays root-only
-- [ ] Integrated graphics never counted twice; a sleeping NVIDIA GPU is never woken
-- [ ] On battery: measured total, marked `· battery`
-- [ ] Row hidden when no sensor exists (e.g. the container, a VM)
-- [ ] Tests above pass; DESIGN.md and DECISIONS.md updated
+- [x] Power row on the status card with total and measured parts, every 5 s
+- [x] `beslintu-power` service writes `/run/beslintu-power/power`; RAPL stays root-only
+- [x] Integrated graphics never counted twice; a sleeping NVIDIA GPU is never woken
+- [x] On battery: measured total, marked `· battery`
+- [x] Row hidden when no sensor exists (e.g. the container, a VM)
+- [x] Tests above pass; DESIGN.md and DECISIONS.md updated
 - [ ] Released, and the owner sees it on the ThinkPad and the desktop PC
+
+## Comments
+- 2026-12-10: Built. Card logic 22 gjs checks, meter 9 fake-sensor checks (4 deliberate bugs all caught), container test ALL PASSED with a throwaway key. Seen drawn in the headless shell on this ThinkPad on battery ("Power 11 W", "CPU 9.8 W · battery"). As a user, without root, the meter read the APU at 3.5 W. Left: release, then the owner looks at the ThinkPad and the desktop PC, idle and under load.
