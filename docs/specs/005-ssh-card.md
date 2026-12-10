@@ -39,6 +39,34 @@ skips it. Hidden aliases live one per line in
 the card opens a menu that shows each hidden host again. A hidden alias that
 no longer exists in the config is not counted.
 
+## Rename, and one row per machine (added 2026-12-10)
+**One row per machine.** The owner's home and Tailscale addresses of a
+machine are now one `Host` in `~/.ssh/config`: a `Match originalhost <alias>
+exec "nc -z -w 1 <home address> <port>"` block before it sets the home
+address when that answers, and the `Host` block's own `HostName` is the
+Tailscale address (done by hand in the config; the -lan/-ts aliases are
+gone). The card already lists one row for it, since `Match` lines are no
+host. Change: the card runs `ssh -G` again before every minute's check,
+so the address under the name and the dot follow whichever one ssh would
+use now (at home, then away).
+
+**Rename.** The right-click menu gets "Rename…": a small dialog with the
+current name, OK only for a valid new name (letters, digits, `.`, `_`, `-`;
+not one that already exists). It renames the alias itself, so `ssh <new>`
+works in a terminal and that is the name to tell Claude:
+- the `Host` line's word and any `Match originalhost` word for it, in the
+  file that defines it (`~/.ssh/config` or an Include);
+- the file is written atomically, a copy kept as `<file>.bak-card`;
+- a hidden alias stays hidden under its new name.
+Nothing else in the config changes (comments, order, other hosts).
+
+Test seams: `renameHost(text, old, new)` and `validName(name, existing)`
+in the pure `hosts.js`, tested with gjs (Host lines with several names,
+`Host=x` form, quoted names, comments, Match lines, a name that is only a
+prefix of another, untouched other lines). The dialog and re-resolving
+are checked in the headless shell (`tests/headless-shell/run ssh`): rename
+a host there against a copy of the config, read the file back.
+
 ## Acceptance criteria
 - [ ] Extension `ssh-card@beslintu.github.io` in beslintu-portable; parsing in
       a pure module tested with gjs in the release test
@@ -48,6 +76,8 @@ no longer exists in the config is not counted.
 - [ ] Under the status card; clickable with DING running; windows cover it
 - [ ] Headless shell screenshot; release; checked by the owner on the dev disk
 - [x] Right-click menu: copy, hide, edit; "N hidden" brings hosts back; hidden list logic tested with gjs
+- [ ] Rename from the menu renames the alias (Host and Match lines); tested with gjs and in the headless shell
+- [ ] Address and dot re-resolved every minute (home vs Tailscale)
 
 ## Comments
 - 2026-12-07 (Claude Code): Design agreed with the owner: desktop card,
