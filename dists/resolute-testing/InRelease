@@ -5,35 +5,35 @@ Origin: Beslintu
 Label: Beslintu
 Suite: resolute-testing
 Codename: resolute-testing
-Date: Thu, 10 Dec 2026 08:45:24 UTC
+Date: Thu, 10 Dec 2026 21:46:49 UTC
 Architectures: amd64
 Components: main
 Description: Beslintu packages for Ubuntu 26.04, testing channel
 MD5Sum:
- 61835663279515a4886f316ac3c68b6a 6761 main/binary-amd64/Packages
- a2c0378e45b744f863845f650dc9daef 2723 main/binary-amd64/Packages.gz
+ 81ae2dbb702d56b827159492fef3f7c2 6761 main/binary-amd64/Packages
+ 3bd81dba66f177db7cd43e03550bf5ad 2721 main/binary-amd64/Packages.gz
  e75efb88bce2108844b8abbc755afec0 160 main/binary-amd64/Release
 SHA1:
- 527da0c06388ea89ad2b61551a6c22bcb730f056 6761 main/binary-amd64/Packages
- d01ec9e8f8e83fed340551145c8a3b0b00928cf9 2723 main/binary-amd64/Packages.gz
+ 9bbec20ea11aa0fe841fc08c96ae5c5c7e433556 6761 main/binary-amd64/Packages
+ 9f380b28a0efc380a2aaafbec37ecd6585742626 2721 main/binary-amd64/Packages.gz
  8a99f0e02931799f266964d81a6f6e3422d14338 160 main/binary-amd64/Release
 SHA256:
- 52033f9abd0ff449c93181f36e98fae8a3c2a0c7f807684ed1e29f59ac62b6cb 6761 main/binary-amd64/Packages
- 44e9f2062e0f5816f9656545573c89862d5bab5c54cfae07b131e6afba351a6e 2723 main/binary-amd64/Packages.gz
+ 617fd09543527e72290df11a30024b034e170565b32c2b6aab04ca9880edda81 6761 main/binary-amd64/Packages
+ 5e23953a77ef1ee661f37eb768176538ca367b907400e6a3243a3b8ba1dfe78e 2721 main/binary-amd64/Packages.gz
  0c971b1bef2846f5e8952325d9b9c33893662bbf071178bb25b43b17791ba479 160 main/binary-amd64/Release
 -----BEGIN PGP SIGNATURE-----
 
-iQIzBAEBCgAdFiEEUa/ftQyOHN8MWo/Ey2iSGgWeACwFAmsaZqUACgkQy2iSGgWe
-ACxl/Q/8DEG0LZP1IsLOV3PEI9cq+QOehQHSA0rjjr3UVOc2RG26xRryBpOqGdPE
-GCXFVJC5JjQjMqIjmkaXD/sXrnWrgzoY5UI9wSyVOK9j5QPf2jk0BTfZoQWGzhPk
-SNSgDyzX5248Bmb9A0puCXmb9g8lPfqaEKpacJu8A/Y+sxiX/QlEML9B5KvRzP3F
-H2XcqwQrja89EXshpE/CsoBxeiVN8+fp8lcVUDe9aVx0CCqJLzL0G46aijdFqF95
-1yE82V6kGfhoF8zhMntiJsoKXagYUrJpR3HViO5VwOUFUHadIPQzprYZ9igDYJyr
-msT11KpvV4+50zMTHf/aqZfixTa6fFj9f/rMfBsMFGjv/O96MGEgcDY9opsav5kI
-3/UbGR+A4IBkrxCzrQOpXpr1iMEviMs8IaGMPlgLn3W1PPj1g3zLvfhzy3dm9P9m
-xb4cNcCdmfxEx7bl51A1wYhlF1+ZwibhosfqPspRVWKyG9yeNqJf7l+no0r2sEM8
-3+T8NQDuzsYKb5nhaOammEmFNuxA1SRmi0lq020dvUxiUQJxHzsW9VPoOds8CWW5
-dMtXKc41uQ4QBtHhzRSRACYOt+RLSmBLqZc3vSu+rDTQ7RMbhPZ8q4PkJgLBT8/t
-DpygMv4hUoW+cGJnMsHxUydRkJRnb3Ehr4T00XpkZBV2mCjhMEo=
-=MKPG
+iQIzBAEBCgAdFiEEUa/ftQyOHN8MWo/Ey2iSGgWeACwFAmsbHckACgkQy2iSGgWe
+ACwW3xAApB3+/3ecSH02yrlfHZZFLAo+2RDMs2oCHGnYiAhzgg7cnWJx45sTpcbV
+VooP8baycM9cZ40jkEh/d/58tlApZmIYR1hzie6Nqy6J/lBYA1JmOwllAcHbM76E
+4CoRc8rv09uClXl6n+dG0XHb/UZ8GWUKdq9aoqxcU8CKOYoO22lL3w9yfkEnx0U6
+NAtDwczEhrjOFFBhq2DIuqDKXjtsvxSOuwxQXjzbusURMcDQkA/MYw+26r3AQ6ds
+mOrPzXUkX8Vorsfk5llit1N6mzCMGTOcPFXINHHFpgHT4XBH6bzaQaI8iEkRZZXd
+fT3Jqwf5ezJOMquMHI1Qs9NcXBHxpPJKOCZNRtxiaDK4tCUdwENv9441p8tJSI42
+DxdUC+/jv4niwohGSw0LMMOcg1Ank6PXK7v/EaWGtqvZ1v8PGgsAjh6Abbsp2ktt
+Z7icKZri3df7e6Eg8F9caIO3hqp6CyU7/Wv5M37cukyu/jl8oJBCrqaXSsoZUigG
+8TvddTznAjOxJbfysHKsecX0S9hh5NozYRrvTbU9gQOQ+uhRX4Gq2rFk5erp0bac
+Y+ZWFhFRJUklnR2NJfQQzXB6dptrZyeneACaLBm1DYaz+yjMu9M6cN9RoHLQXSPc
+qp5+8MBWclyOM/Yep+XvlYtiRqNLfNxxiMudYRJ8wupME0WvRIw=
+=Wjdt
 -----END PGP SIGNATURE-----
