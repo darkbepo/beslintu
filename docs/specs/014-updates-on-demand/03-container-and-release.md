@@ -1,7 +1,8 @@
 # 03: Container test, docs and release
 
-Status: ready-for-agent
-Blocked by: 01, 02
+Status: in-progress
+Blocked by: None
+Claimed by: Claude Code · manly-nvme · 2026-12-11 11:39
 Milestone: M9
 Goals: G1, G2
 
