@@ -5,8 +5,8 @@ Newest at the top.
 ## 2026-12-11: Lights and fans built (M8), overnight backlog items
 - By: Claude Code · manly-nvme
 - Done: Spec 013 tickets 01-05 built and committed (beslintu-hardware: CoolerControl, DDR4 RAM lighting, OpenRGB profile, Quiet/Balanced/Performance fan modes, Fans menu, opt-in case-fan driver); container test passed before the last merges. Also: Steam's xterm hidden from the menu, kdump-tools purged once, USB-disk warning at login, scripts/drift, version and last-update line on the status card.
-- Next: Rerun the container test on HEAD, then release and promote (owner's passwords), update the desktop, live-check fans and lights there, close the 013 tickets and M8.
-- Blockers: Release needs the owner's gpg and sudo passwords.
+- Next: Released as 2026.12.11.3 (testing and stable; this laptop updated). The owner updates the desktop at home; then live-check fans and lights there, tune the curves, and close tickets 013/02, 03, 05 and M8.
+- Blockers: The desktop live check needs the owner at home.
 - Spec status: 013 in-progress (tickets 01-05 built, not yet closed).
 
 ## 2026-12-10: SSH card rename, one row per machine; NVIDIA temperature
