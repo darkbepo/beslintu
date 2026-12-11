@@ -1,8 +1,7 @@
 # 01: The update command
 
-Status: in-progress
+Status: done
 Blocked by: None
-Claimed by: Claude Code · manly-nvme · 2026-12-11 11:20
 Milestone: M9
 Goals: G1, G2
 
@@ -27,10 +26,10 @@ Options: `--allow-removals` (full upgrade even with removals),
 failed, 3 removals need an answer.
 
 ## Acceptance criteria
-- [ ] Step order apt, helper, snap; a failed step doesn't stop the rest
-- [ ] Removals stop before installing, unless one of the two options is given
-- [ ] Waits (up to 10 minutes) with a status line while apt's lock is held
-- [ ] Missing snapd or `beslintu-apps` skips that step
-- [ ] Count, restart and end lines right; `tests/update-now.py` passes
+- [x] Step order apt, helper, snap; a failed step doesn't stop the rest
+- [x] Removals stop before installing, unless one of the two options is given
+- [x] Waits (up to 10 minutes) with a status line while apt's lock is held
+- [x] Missing snapd or `beslintu-apps` skips that step
+- [x] Count, restart and end lines right; `tests/update-now.py` passes
 
 ## Comments

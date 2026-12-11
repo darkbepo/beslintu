@@ -1,7 +1,8 @@
 # 02: The Beslintu Updater window
 
-Status: ready-for-agent
-Blocked by: 01
+Status: in-progress
+Blocked by: None
+Claimed by: Claude Code · manly-nvme · 2026-12-11 11:23
 Milestone: M9
 Goals: G1, G2
 
