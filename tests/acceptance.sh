@@ -72,6 +72,16 @@ if [ -z "$LIVE" ] && [ -f /prev/dists/resolute-$CHANNEL/InRelease ]; then
            echo "-- end of the dry-run log:"; tail -15 /tmp/uu.log; fi
       [ -n "${UU_TMP:-}" ] && rm -f $UU_CONF
     fi
+    # The Beslintu Updater's command (spec 014), from the new version, updates
+    # the published one in one run (the install helper is tested later).
+    if [ -x /tmp/cand/usr/lib/beslintu/update-now ]; then
+      apt-get install -y -qq python3 >/dev/null 2>&1
+      BESLINTU_UPDATE_HELPER=/bin/true /tmp/cand/usr/lib/beslintu/update-now </dev/null >/tmp/update-now.log 2>&1; RC=$?
+      if [ $RC -eq 0 ] && grep -q '^result apt ok [1-9]' /tmp/update-now.log && grep -q '^end ok ' /tmp/update-now.log \
+         && [ "$(dpkg-query -W -f '${Version}' beslintu-base)" = "$NEW" ]; then
+        pass "update on demand: $OLD -> $NEW in one run ($(sed -n 's/^end ok //p' /tmp/update-now.log) updates)"
+      else fail "update on demand from the published version (exit $RC)"; grep -v '^progress' /tmp/update-now.log | tail -15; fi
+    fi
     if apt-get install -y $(BESLINTU_PKGS) </dev/null >/tmp/upgrade.log 2>&1; then pass "upgrade ran non-interactively"
     else fail "upgrade failed"; tail -20 /tmp/upgrade.log; fi
     check "upgraded $OLD -> $NEW" test "$(dpkg-query -W -f '${Version}' beslintu-base)" = "$NEW" -a "$OLD" != "$NEW"
@@ -230,6 +240,19 @@ rm -f /var/lib/beslintu/vendor-apps/parsec.etag
 OUT=$(DISCORD_URL=http://127.0.0.1:9/ PARSEC_URL=http://127.0.0.1:9/ $HELPER 2>&1); RC=$?
 if [ $RC -eq 0 ] && grep -q 'no answer' <<<"$OUT"; then pass "updater: exits 0 when offline"
 else fail "updater: exits 0 when offline"; echo "$OUT"; fi
+# Updates on demand (spec 014): the real command on this machine.
+OUT=$(python3 /tests/update-now.py /usr/lib/beslintu/update-now 2>&1); RC=$?
+if [ $RC -eq 0 ]; then pass "update command: $(grep -c '^PASS' <<<"$OUT") checks with fake apt, snap and helper"
+else fail "update command"; grep FAIL -A2 <<<"$OUT"; fi
+/usr/lib/beslintu/update-now </dev/null >/tmp/un1.log 2>&1; RC=$?
+if [ $RC -eq 0 ] && grep -qx 'step helper' /tmp/un1.log && grep -q '^result helper ok' /tmp/un1.log && grep -qx 'result snap skipped 0' /tmp/un1.log \
+   && grep -q '^end ok' /tmp/un1.log; then pass "update on demand: apt, the install helper and snaps (none here) in one run"
+else fail "update on demand: full run (exit $RC)"; grep -v '^progress' /tmp/un1.log | tail -15; fi
+/usr/lib/beslintu/update-now </dev/null >/tmp/un2.log 2>&1; RC=$?
+if [ $RC -eq 0 ] && grep -qx 'end ok 0' /tmp/un2.log; then pass "update on demand: a second run finds nothing new"
+else fail "update on demand: second run (exit $RC)"; grep -E '^(result|end|log vendor-apps)' /tmp/un2.log; fi
+POL=/usr/share/polkit-1/actions/org.beslintu.update.policy
+check "update on demand: always the admin password (remembered briefly), only for update-now" bash -c "grep -q '<allow_active>auth_admin_keep</allow_active>' $POL && grep -q '<allow_any>auth_admin</allow_any>' $POL && ! grep -qE '<allow_[a-z]+>yes<' $POL && grep -q 'exec.path\">/usr/lib/beslintu/update-now<' $POL"
 # Login script, with gsettings/xdg-settings stubbed.
 mkdir -p /tmp/stub /tmp/u
 printf '#!/bin/sh\ncase $1 in get) cat /tmp/stub/fav;; set) printf %%s "$4" > /tmp/stub/fav;; esac\n' > /tmp/stub/gsettings
@@ -543,6 +566,11 @@ check "power meter starts at boot, writes for the card" bash -c "test -x /usr/li
 OUT=$(timeout 120 bash /tests/power-meter.sh /usr/lib/beslintu/power 2>&1); RC=$?
 if [ $RC -eq 0 ]; then pass "power meter: $(grep -c '^PASS' <<<"$OUT") fake-sensor tests"
 else fail "power meter"; grep -A2 '^FAIL' <<<"$OUT"; tail -3 <<<"$OUT"; fi
+check "Beslintu Updater in the app grid" bash -c 'grep -qx "Exec=/usr/lib/beslintu/updater/updater" /usr/share/applications/org.beslintu.Updater.desktop && grep -q "^Keywords=.*software updater" /usr/share/applications/org.beslintu.Updater.desktop && test -x /usr/lib/beslintu/updater/updater'
+OUT=$(python3 /tests/updater.py /usr/lib/beslintu/updater 2>&1); RC=$?
+if [ $RC -eq 0 ]; then pass "Beslintu Updater window logic: $(grep -c '^PASS' <<<"$OUT") checks"
+else fail "Beslintu Updater window logic"; grep FAIL -A2 <<<"$OUT"; fi
+check "Software Updater's entry put aside (one updater in the grid)" bash -c '[ "$(dpkg-divert --listpackage /usr/share/applications/update-manager.desktop)" = beslintu-look ] && ! test -e /usr/share/applications/update-manager.desktop'
 check "look login script starts at login" grep -qx 'Exec=/usr/lib/beslintu/look-setup' /etc/xdg/autostart/beslintu-look-setup.desktop
 # TV colour (spec 007): full range on TVs that can show it; logic tested with gjs.
 TVC=/usr/lib/beslintu/tv-colour
@@ -664,9 +692,9 @@ apt-get purge -y $(BESLINTU_PKGS) >/dev/null 2>&1
 check "all Beslintu packages gone" bash -c '! dpkg -l "beslintu-*" 2>/dev/null | grep -q "^[ir][ic]"'
 LEFT=$(find /etc -iname '*beslintu*' 2>/dev/null)
 if [ -z "$LEFT" ]; then pass "no Beslintu files left in /etc"; else fail "left in /etc: $LEFT"; fi
-check "system settings files gone" bash -c "! ls $APT_CONF $UU_CONF $ZRAM_CONF $SYSCTL_CONF $JOURNAL_CONF"
+check "system settings files gone" bash -c "! ls $APT_CONF $UU_CONF $ZRAM_CONF $SYSCTL_CONF $JOURNAL_CONF /usr/lib/beslintu/update-now /usr/share/polkit-1/actions/org.beslintu.update.policy"
 check "hardware files gone (Fans menu)" bash -c '! ls /usr/share/gnome-shell/extensions/fans@beslintu.github.io 2>/dev/null'
-check "look files gone" bash -c '! ls /usr/share/gnome-shell/extensions/dash-to-panel@jderose9.github.com /usr/share/gnome-shell/extensions/status-card@beslintu.github.io /usr/share/backgrounds/beslintu /usr/share/glib-2.0/schemas/91_beslintu-look.gschema.override /usr/share/gdm/dconf/95-beslintu-settings /usr/share/gnome-shell/extensions/login-eclipse@beslintu.github.io /usr/share/plymouth/themes/beslintu /usr/share/applications/beslintu-keyboard.desktop /usr/lib/beslintu/keyboard-toggle /usr/share/gnome-shell/extensions/gjsosk@vishram1123.com /usr/share/glib-2.0/schemas/org.gnome.shell.extensions.gjsosk.gschema.xml /usr/lib/beslintu/tv-colour /etc/xdg/autostart/beslintu-tv-colour.desktop /usr/lib/beslintu/power /usr/lib/systemd/system/beslintu-power.service /usr/share/applications/org.beslintu.TvColour.desktop'
+check "look files gone" bash -c '! ls /usr/share/gnome-shell/extensions/dash-to-panel@jderose9.github.com /usr/share/gnome-shell/extensions/status-card@beslintu.github.io /usr/share/backgrounds/beslintu /usr/share/glib-2.0/schemas/91_beslintu-look.gschema.override /usr/share/gdm/dconf/95-beslintu-settings /usr/share/gnome-shell/extensions/login-eclipse@beslintu.github.io /usr/share/plymouth/themes/beslintu /usr/share/applications/beslintu-keyboard.desktop /usr/lib/beslintu/keyboard-toggle /usr/share/gnome-shell/extensions/gjsosk@vishram1123.com /usr/share/glib-2.0/schemas/org.gnome.shell.extensions.gjsosk.gschema.xml /usr/lib/beslintu/tv-colour /etc/xdg/autostart/beslintu-tv-colour.desktop /usr/lib/beslintu/power /usr/lib/systemd/system/beslintu-power.service /usr/share/applications/org.beslintu.TvColour.desktop /usr/lib/beslintu/updater /usr/share/applications/org.beslintu.Updater.desktop'
 
 check "Ubuntu's name files back, unchanged" bash -c '[ "$(dpkg --verify base-files 2>&1)" = "$1" ] && ! ls /usr/lib/os-release.ubuntu /etc/issue.ubuntu /etc/issue.net.ubuntu /etc/lsb-release.ubuntu 2>/dev/null && [ "$(. /etc/os-release && echo "$NAME")" = Ubuntu ] && [ -z "$(dpkg-divert --list | grep beslintu)" ]' _ "$BF_VERIFY0"
 [ -n "${SPEC008:-}" ] && check "Ubuntu's help links, release offer and Pro advert back, unchanged" bash -c '! ls /etc/update-motd.d/*.ubuntu /etc/update-manager/*.ubuntu /etc/gnome-initial-setup/vendor.conf /usr/share/icons/hicolor/scalable/actions/ubuntu-mascot-light.svg /usr/share/glib-2.0/schemas/90_beslintu-base.gschema.override 2>/dev/null && test -x /etc/update-motd.d/10-help-text -a -x /etc/update-motd.d/91-contract-ua-esm-status && grep -qx Prompt=lts /etc/update-manager/release-upgrades && ! dpkg --verify ubuntu-release-upgrader-core ubuntu-pro-client 2>&1 | grep -q " /etc/"'
