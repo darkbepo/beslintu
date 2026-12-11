@@ -1,0 +1,235 @@
+#!/usr/bin/python3
+# update-now (spec 014): a full update on demand, run as root by the Beslintu
+# Updater (through pkexec) or by hand over SSH. Steps, in order:
+#   apt     every apt source, full upgrade (old config files kept)
+#   helper  Beslintu's install helper (vendor-apps): new Beslintu packages,
+#           Discord, Parsec, Heroic, Proton
+#   snap    snap refresh
+# A failed step never stops the later ones. Prints one event per line:
+#   step NAME | status TEXT | progress 0-100 | log TEXT
+#   removals PKG... (the upgrade would remove these; stops, exit 3)
+#   result NAME ok|failed|skipped COUNT | restart | end ok|failed COUNT
+# Options: --allow-removals (full upgrade even when it removes packages),
+#          --keep-installed (upgrade only what removes nothing).
+# Exit: 0 all ok, 1 a step failed, 3 removals need an answer.
+import fcntl, os, re, selectors, shutil, subprocess, sys, time
+
+HELPER = os.environ.get('BESLINTU_UPDATE_HELPER', '/usr/lib/beslintu/vendor-apps')
+REBOOT = os.environ.get('BESLINTU_UPDATE_REBOOT', '/run/reboot-required')
+LOCKS = os.environ.get('BESLINTU_UPDATE_LOCKS', '/var/lib/dpkg/lock-frontend:/var/lib/apt/lists/lock').split(':')
+LOCK_WAIT = float(os.environ.get('BESLINTU_UPDATE_LOCK_WAIT', '600'))
+APT_OPTS = ['-y', '-q', '-o', 'DPkg::Lock::Timeout=600',
+            '-o', 'Dpkg::Options::=--force-confdef', '-o', 'Dpkg::Options::=--force-confold']
+
+# Each step's share of the progress bar: (start, end).
+SPAN = {'check': (0, 10), 'download': (10, 40), 'install': (40, 80), 'helper': (80, 92), 'snap': (92, 100)}
+
+
+def emit(kind, text=''):
+    print(f'{kind} {text}'.rstrip(), flush=True)
+
+
+_last = [-1]
+
+
+def progress(part, fraction):
+    a, b = SPAN[part]
+    p = int(a + (b - a) * max(0.0, min(1.0, fraction)))
+    if p > _last[0]:
+        _last[0] = p
+        emit('progress', p)
+
+
+def lock_held(path):
+    try:
+        fd = os.open(path, os.O_RDWR)
+    except OSError:
+        return False
+    try:
+        fcntl.lockf(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        fcntl.lockf(fd, fcntl.LOCK_UN)
+        return False
+    except OSError:
+        return True
+    finally:
+        os.close(fd)
+
+
+def wait_for_locks():
+    """Waits while automatic updates (or anything else) hold apt's locks."""
+    told = False
+    end = time.monotonic() + LOCK_WAIT
+    while any(lock_held(p) for p in LOCKS) and time.monotonic() < end:
+        if not told:
+            emit('status', 'Waiting for the automatic updates to finish…')
+            told = True
+        time.sleep(min(2, LOCK_WAIT))
+    return told
+
+
+def run(cmd, on_line=None, on_status=None):
+    """Runs cmd, sends each output line to log (and on_line), each APT
+    Status-Fd line to on_status. Returns the exit code (127 if missing)."""
+    env = dict(os.environ, DEBIAN_FRONTEND='noninteractive', LC_ALL='C.UTF-8')
+    pass_fds, r = (), None
+    if on_status:
+        r, w = os.pipe()
+        cmd = cmd[:1] + ['-o', f'APT::Status-Fd={w}'] + cmd[1:]
+        pass_fds = (w,)
+    try:
+        p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                             stdin=subprocess.DEVNULL, env=env, pass_fds=pass_fds)
+    except OSError as e:
+        emit('log', f'{cmd[0]}: {e}')
+        if r is not None:
+            os.close(r); os.close(w)
+        return 127
+    sel = selectors.DefaultSelector()
+    bufs = {p.stdout.fileno(): b''}
+    sel.register(p.stdout.fileno(), selectors.EVENT_READ, 'out')
+    if r is not None:
+        os.close(w)
+        bufs[r] = b''
+        sel.register(r, selectors.EVENT_READ, 'status')
+    while sel.get_map():
+        for key, _ in sel.select():
+            data = os.read(key.fd, 65536)
+            if not data:
+                sel.unregister(key.fd)
+                lines, bufs[key.fd] = [bufs[key.fd]] if bufs[key.fd] else [], b''
+            else:
+                *lines, bufs[key.fd] = (bufs[key.fd] + data).split(b'\n')
+            for raw in lines:
+                line = raw.decode('utf-8', 'replace').rstrip('\r')
+                if key.data == 'out':
+                    if line.strip():
+                        emit('log', line)
+                        on_line and on_line(line)
+                else:
+                    on_status(line)
+    if r is not None:
+        os.close(r)
+    return p.wait()
+
+
+def apt_step(mode):
+    """mode: None (ask about removals), 'allow' or 'keep'. Returns
+    (result, count) or None when removals need an answer."""
+    emit('step', 'apt')
+    wait_for_locks()
+    emit('status', 'Checking for updates…')
+    progress('check', 0)
+    rc_update = run(['apt-get', '-q', '-o', 'DPkg::Lock::Timeout=600', 'update'])
+    if rc_update != 0:
+        emit('log', 'Some update sources could not be read; updating from the rest.')
+    progress('check', 1)
+
+    action = ['upgrade', '--with-new-pkgs'] if mode == 'keep' else ['full-upgrade']
+    sim = []
+    rc_sim = run(['apt-get', '-s', '-q', '-o', 'Debug::NoLocking=1'] + action, on_line=sim.append)
+    if rc_sim != 0:
+        return 'failed', 0
+    inst = [l.split()[1] for l in sim if l.startswith('Inst ')]
+    remv = [l.split()[1] for l in sim if l.startswith('Remv ')]
+    if remv and mode is None:
+        emit('removals', ' '.join(remv))
+        return None
+    if not inst and not remv:
+        return ('failed' if rc_update else 'ok'), 0
+
+    n = len(inst)
+    emit('status', 'Downloading updates…')
+    phase = ['download']
+
+    def on_status(line):
+        parts = line.split(':', 3)
+        if len(parts) < 3:
+            return
+        try:
+            pct = float(parts[2]) / 100
+        except ValueError:
+            return
+        if parts[0] == 'dlstatus':
+            progress('download', pct)
+        elif parts[0] == 'pmstatus':
+            if phase[0] != 'install':
+                phase[0] = 'install'
+                emit('status', f'Installing {n} update{"s" if n != 1 else ""}…')
+            progress('install', pct)
+
+    rc = run(['apt-get'] + APT_OPTS + action, on_status=on_status)
+    progress('install', 1)
+    if rc != 0:
+        return 'failed', 0
+    return ('failed' if rc_update else 'ok'), n
+
+
+def helper_step():
+    emit('step', 'helper')
+    if not os.access(HELPER, os.X_OK):
+        return 'skipped', 0
+    wait_for_locks()
+    emit('status', 'Adding new Beslintu apps…')
+    progress('helper', 0)
+    seen = {'installed': 0, 'failed': False, 'lines': 0}
+
+    def on_line(line):
+        seen['lines'] += 1
+        progress('helper', seen['lines'] / (seen['lines'] + 10))
+        if re.match(r'vendor-apps: installed ', line):
+            seen['installed'] += 1
+        if re.match(r'vendor-apps: could not ', line):
+            seen['failed'] = True
+
+    rc = run([HELPER], on_line=on_line)
+    progress('helper', 1)
+    return ('failed' if rc != 0 or seen['failed'] else 'ok'), seen['installed']
+
+
+def snap_step():
+    emit('step', 'snap')
+    if not shutil.which('snap'):
+        return 'skipped', 0
+    emit('status', 'Updating snaps…')
+    progress('snap', 0)
+    got = []
+    rc = run(['snap', 'refresh'], on_line=got.append)
+    progress('snap', 1)
+    return ('failed' if rc != 0 else 'ok'), sum(1 for l in got if l.rstrip().endswith(' refreshed'))
+
+
+def main(argv):
+    mode = None
+    for a in argv:
+        if a == '--allow-removals':
+            mode = 'allow'
+        elif a == '--keep-installed':
+            mode = 'keep'
+        else:
+            print(f'usage: update-now [--allow-removals | --keep-installed]', file=sys.stderr)
+            return 2
+    if os.geteuid() != 0 and not os.environ.get('BESLINTU_UPDATE_TEST'):
+        print('update-now: must run as root (sudo /usr/lib/beslintu/update-now)', file=sys.stderr)
+        return 2
+    total, failed = 0, False
+    for name, step in (('apt', lambda: apt_step(mode)), ('helper', helper_step), ('snap', snap_step)):
+        try:
+            res = step()
+        except Exception as e:      # a broken step never stops the others
+            emit('log', f'{name}: {e}')
+            res = ('failed', 0)
+        if res is None:
+            return 3
+        result, count = res
+        emit('result', f'{name} {result} {count}')
+        total += count
+        failed |= result == 'failed'
+    emit('progress', 100)
+    if os.path.exists(REBOOT):
+        emit('restart')
+    emit('end', f'{"failed" if failed else "ok"} {total}')
+    return 1 if failed else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

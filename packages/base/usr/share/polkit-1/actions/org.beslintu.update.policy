@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Beslintu: the Beslintu Updater runs a full update (spec 014). Always the
+     admin password, remembered for a few minutes so Try again doesn't ask. -->
+<policyconfig>
+  <action id="org.beslintu.update">
+    <description>Update this PC</description>
+    <message>Updating this PC needs your password</message>
+    <icon_name>system-software-update</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/beslintu/update-now</annotate>
+  </action>
+</policyconfig>
