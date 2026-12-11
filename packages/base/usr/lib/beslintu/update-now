@@ -26,7 +26,12 @@ SPAN = {'check': (0, 10), 'download': (10, 40), 'install': (40, 80), 'helper': (
 
 
 def emit(kind, text=''):
-    print(f'{kind} {text}'.rstrip(), flush=True)
+    # The window going away (pipe closed) must never stop an update halfway:
+    # from then on the events go nowhere and the steps run to the end.
+    try:
+        print(f'{kind} {text}'.rstrip(), flush=True)
+    except (BrokenPipeError, OSError):
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
 
 
 _last = [-1]
@@ -232,4 +237,6 @@ def main(argv):
 
 
 if __name__ == '__main__':
+    import signal
+    signal.signal(signal.SIGHUP, signal.SIG_IGN)     # a closed terminal or window doesn't stop it
     sys.exit(main(sys.argv[1:]))

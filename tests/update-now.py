@@ -196,6 +196,18 @@ rc, out = run(d, BESLINTU_UPDATE_LOCK_WAIT='1')
 holder.close()
 check('lock never freed: gives up waiting and goes on (apt then waits itself)', rc, 0)
 
+# --- The window goes away mid-update --------------------------------------
+d = setup()
+write(d, 'sim-full', SIM)
+write(d, 'helper-out', 'vendor-apps: installed beslintu-hardware\n' * 50)
+e = dict(os.environ, PATH=f'{d}/bin', FAKE=d, BESLINTU_UPDATE_TEST='1', BESLINTU_UPDATE_HELPER=f'{d}/vendor-apps',
+         BESLINTU_UPDATE_REBOOT=f'{d}/reboot-required', BESLINTU_UPDATE_LOCKS=f'{d}/lock')
+p = subprocess.Popen([sys.executable, SCRIPT], stdout=subprocess.PIPE, env=e)
+p.stdout.readline()
+p.stdout.close()                       # the reader is gone
+check('pipe closed after the first line: still runs every step to the end', (p.wait(timeout=60),
+      [c.split()[0] for c in calls(d) if ' -s ' not in c and ' update' not in c]), (0, ['apt-get', 'helper', 'snap']))
+
 # --- Usage -------------------------------------------------------------------
 d = setup()
 rc, _ = run(d, '--bogus')
