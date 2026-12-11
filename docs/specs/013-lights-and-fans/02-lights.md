@@ -1,7 +1,8 @@
 # 02: Lights: OpenRGB without root, DDR4 RAM, profile at login and resume
 
-Status: ready-for-agent
+Status: in-progress
 Blocked by: 01
+Claimed by: Claude Code · manly-nvme · 2026-12-11 08:57
 Milestone: M8
 Goals: G8
 
@@ -12,8 +13,8 @@ At login and after resume, OpenRGB's profile named "Beslintu" is applied if
 it exists (nothing otherwise, nothing changed on first install).
 
 ## Acceptance criteria
-- [ ] DDR4/DDR5 decision tested with fake sysfs trees
-- [ ] Profile applied at login and after resume, only when it exists (tested with a fake openrgb)
+- [x] DDR4/DDR5 decision tested with fake sysfs trees
+- [x] Profile applied at login and after resume, only when it exists (tested with a fake openrgb)
 - [ ] Live: OpenRGB finds RGB Fusion 2 and the Trident Z RAM on the owner's desktop
 
 ## Comments

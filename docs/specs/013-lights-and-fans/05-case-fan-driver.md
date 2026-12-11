@@ -1,7 +1,8 @@
 # 05: Opt-in case-fan driver (Gigabyte, MSI)
 
-Status: ready-for-agent
+Status: in-progress
 Blocked by: 03, 04
+Claimed by: Claude Code · manly-nvme · 2026-12-11 08:57
 Milestone: M8
 Goals: G8, G2
 
@@ -13,7 +14,7 @@ password `1234`, and shows the steps before restarting. Skipped or failed:
 nothing breaks, the item stays. Never prompted otherwise.
 
 ## Acceptance criteria
-- [ ] "Needs an extra driver" decision tested with fake DMI/hwmon trees
+- [x] "Needs an extra driver" decision tested with fake DMI/hwmon trees
 - [ ] Container: driver install path runs non-interactively (no MOK in a container)
 - [ ] Live on the owner's desktop: driver, blue screen, case fans controllable, modes drive them
 

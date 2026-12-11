@@ -1,8 +1,7 @@
 # 01: beslintu-hardware package, CoolerControl repo, desktop-only install
 
-Status: in-progress
+Status: done
 Blocked by: None
-Claimed by: Claude Code · manly-nvme · 2026-12-11 00:14
 Milestone: M8
 Goals: G8, G2
 
@@ -16,9 +15,9 @@ battery; a user's removal is respected. Purge removes Beslintu's files and
 CoolerControl's source.
 
 ## Acceptance criteria
-- [ ] Container: installs non-interactively; CoolerControl installed from its signed repo; apt update verifies it
-- [ ] Desktop (no battery) gets it once; fake laptop (battery) doesn't
-- [ ] User's removal stays removed; purge leaves no Beslintu files
-- [ ] Automatic updates take CoolerControl
+- [x] Container: installs non-interactively; CoolerControl installed from its signed repo; apt update verifies it
+- [x] Desktop (no battery) gets it once; fake laptop (battery) doesn't
+- [x] User's removal stays removed; purge leaves no Beslintu files
+- [x] Automatic updates take CoolerControl
 
 ## Comments

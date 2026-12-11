@@ -1,6 +1,6 @@
 # 04: Fans menu in Quick Settings
 
-Status: ready-for-agent
+Status: done
 Blocked by: 03
 Milestone: M8
 Goals: G8
@@ -13,8 +13,8 @@ too…" only when `needs_driver` and not `driver_installed`. Hidden when
 `ready` is false. On by default for every user (look login script pattern).
 
 ## Acceptance criteria
-- [ ] Menu state logic tested with gjs
-- [ ] Headless shell: menu shows three modes and switching calls the helper (fake helper)
-- [ ] On by default; turned off stays off
+- [x] Menu state logic tested with gjs
+- [x] Headless shell: menu shows three modes and switching calls the helper (fake helper)
+- [x] On by default; turned off stays off
 
 ## Comments
