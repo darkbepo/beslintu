@@ -39,3 +39,8 @@
 - Goals: G8
 - Done when: OpenRGB and CoolerControl come with Beslintu on desktops, Quiet / Balanced / Performance switch from the top-right menu, and the opt-in case-fan driver works on the owner's desktop (spec 013).
 - Status: active
+
+## M9: Updates on demand
+- Goals: G1, G2
+- Done when: a Beslintu Updater app in the app grid updates apt, Beslintu's install helper and snaps in one click, replacing Software Updater there (spec 014), released and used on the desktop PC.
+- Status: planned
