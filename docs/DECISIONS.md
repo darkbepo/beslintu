@@ -275,3 +275,11 @@ Both now run every 3 s: the card follows changes sooner, at the cost of a
 slightly jumpier number and a few more small file reads. A 3 s average
 rounded to 0.1 W is still far too coarse for the attacks that made RAPL
 root-only (0037).
+
+## 0040: One updater, Beslintu's own
+Software Updater only updates apt packages; new Beslintu packages, Discord,
+Parsec, Proton and snaps waited for the daily helper run or a reboot. The
+Beslintu Updater runs all of it in one click and takes Software Updater's
+place in the app grid (diverted, still installed for update-notifier). It
+always asks for the admin password, so nobody at the PC installs things
+without it, and asks before any update that removes packages.

@@ -76,7 +76,8 @@ per machine: `sudo ubuntu-drivers install`.
 1. Edit files under `packages/` (and `debian/` for new files or packages),
    with a check in `tests/acceptance.sh`. Commit.
 2. `scripts/release`: build, container test, publish to testing. The dev disk
-   (on testing) installs it by itself within a day (or now: Software Updater).
+   (on testing) installs it by itself within a day (or now: Beslintu Updater, or
+   `sudo /usr/lib/beslintu/update-now` over SSH).
 3. Once it has proved itself: `scripts/promote` to send it to every machine on
    stable.
 

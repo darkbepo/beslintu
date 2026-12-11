@@ -51,9 +51,24 @@ receives them as ordinary system updates.
   login welcome skips Ubuntu's Pro and Insights pages through the unowned
   `/etc/gnome-initial-setup/vendor.conf`, and its mascot is shadowed by
   Beslintu's logo under the same icon names in hicolor (GTK looks there
-  before the program's built-in icons). Software Updater stays, but a schema
-  override stops it opening by itself for normal updates; update-notifier
-  keeps running for its "restart required" notice.
+  before the program's built-in icons). Software Updater stays installed, but
+  a schema override stops it opening by itself for normal updates, and
+  `beslintu-look` diverts its menu entry aside; update-notifier keeps running
+  for its "restart required" notice.
+- Updates on demand (spec 014): `update-now` in `beslintu-base` (python3,
+  root) does in one run what the automatic updates spread over a day: apt
+  update and full upgrade (old config files kept), the install helper
+  (`vendor-apps`, if `beslintu-apps` is there) and `snap refresh`. A failed
+  step never stops the later ones; it waits up to 10 minutes while apt's lock
+  is held; an upgrade that would remove packages stops before installing
+  until asked again with `--allow-removals` or `--keep-installed`. It prints
+  one event per line (`step`, `status`, `progress`, `log`, `removals`,
+  `result`, `restart`, `end`) and keeps going if the reader goes away. The
+  **Beslintu Updater** (`beslintu-look`, GTK 4 and libadwaita, logic in
+  `updater/model.py`) runs it through pkexec (polkit `org.beslintu.update`,
+  admin password remembered for a few minutes, never passwordless) and only
+  draws those events; it can't be closed mid-update. Over SSH:
+  `sudo /usr/lib/beslintu/update-now`.
   At login, `usb-check` (autostart) tells the user once per login when the
   system runs from a USB disk without `beslintu-portable`, with the command
   that installs it. `vendor-apps` purges kdump-tools once: its crash-dump
