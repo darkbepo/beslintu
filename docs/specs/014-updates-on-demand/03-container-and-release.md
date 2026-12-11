@@ -13,8 +13,8 @@ published version and a second run reports nothing new; polkit action is
 DECISIONS.md. Release, then the owner updates the desktop with it.
 
 ## Acceptance criteria
-- [ ] Container checks pass in the release test
-- [ ] DESIGN.md and DECISIONS.md updated
+- [x] Container checks pass in the release test
+- [x] DESIGN.md and DECISIONS.md updated
 - [ ] Released; the owner updates the desktop with the Beslintu Updater
 
 ## Comments

@@ -121,13 +121,13 @@ and what the machine ends up with, not how the backend does it.
   (checked on this laptop, 2026-12-11).
 
 ## Acceptance criteria
-- [ ] "Beslintu Updater" in the app grid; Software Updater hidden, back when `beslintu-look` is removed
-- [ ] One password per run (`auth_admin_keep`), never passwordless
-- [ ] Update now: apt full upgrade, install helper, snaps, in that order; progress and a plain result line
-- [ ] Removals are asked about first; a failed step doesn't stop the rest; Details and Try again
-- [ ] Waits for running automatic updates instead of failing
-- [ ] Restart now shown only when `/run/reboot-required` exists
-- [ ] Tests above pass; DESIGN.md and DECISIONS.md updated
+- [x] "Beslintu Updater" in the app grid; Software Updater hidden, back when `beslintu-look` is removed
+- [x] One password per run (`auth_admin_keep`), never passwordless
+- [x] Update now: apt full upgrade, install helper, snaps, in that order; progress and a plain result line
+- [x] Removals are asked about first; a failed step doesn't stop the rest; Details and Try again
+- [x] Waits for running automatic updates instead of failing
+- [x] Restart now shown only when `/run/reboot-required` exists
+- [x] Tests above pass; DESIGN.md and DECISIONS.md updated
 - [ ] Released, and the owner updates the desktop with it
 
 ## Comments

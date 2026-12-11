@@ -2,6 +2,13 @@
 
 Newest at the top.
 
+## 2026-12-11: Beslintu Updater (M9) released, new installer ISO
+- By: Claude Code · manly-nvme
+- Done: Spec 014 built: `update-now` (apt, install helper, snaps in one run) and the Beslintu Updater window, which replaces Software Updater in the app grid. Released as 2026.12.11.4 to testing and stable (container test: the published version updated to the new one in one run). This laptop updated. Installer ISO rebuilt with 2026.12.11.4, copied to the enclosure and sent to beslintu.polisi.dk.
+- Next: At home, update the desktop with the Beslintu Updater (it also brings lights and fans), log out and in, then live-check fans and lights and close 013/02, 03, 05, 014/03, M8 and M9.
+- Blockers: The desktop checks need the owner at home.
+- Spec status: 014 in-progress (01, 02 done; 03 waits for the desktop update). 013 in-progress (02, 03, 05 wait for the desktop check).
+
 ## 2026-12-11: Lights and fans built (M8), overnight backlog items
 - By: Claude Code · manly-nvme
 - Done: Spec 013 tickets 01-05 built and committed (beslintu-hardware: CoolerControl, DDR4 RAM lighting, OpenRGB profile, Quiet/Balanced/Performance fan modes, Fans menu, opt-in case-fan driver); container test passed before the last merges. Also: Steam's xterm hidden from the menu, kdump-tools purged once, USB-disk warning at login, scripts/drift, version and last-update line on the status card.
