@@ -4,7 +4,7 @@
 # The window only draws what the command reports; the logic is model.py.
 # Tests: BESLINTU_UPDATER_CMD replaces "pkexec update-now"; --shot-dir DIR
 # saves a picture of the window at each state and --auto presses the main
-# button (and Continue) by itself, then quits.
+# button (and Continue) by itself, then quits; --details opens Details.
 import os, sys
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
@@ -25,27 +25,50 @@ class Window(Adw.ApplicationWindow):
         self.shot_dir, self.auto, self.shots = shot_dir, auto, 0
         self.proc = None
 
+        # Heading, progress and buttons on top; Details below it, outside the
+        # status page, so the open log gets the rest of the window (the
+        # heading shrinks while it is open) instead of being pushed off it.
         self.page = Adw.StatusPage(icon_name='system-software-update', vexpand=True)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
         self.bar = Gtk.ProgressBar(show_text=False, margin_start=24, margin_end=24)
         box.append(self.bar)
         self.buttons = Gtk.Box(spacing=12, halign=Gtk.Align.CENTER)
         box.append(self.buttons)
+        self.page.set_child(box)
         self.text = Gtk.TextView(editable=False, cursor_visible=False, monospace=True,
-                                 wrap_mode=Gtk.WrapMode.WORD_CHAR, top_margin=6, bottom_margin=6,
-                                 left_margin=6, right_margin=6)
-        scroll = Gtk.ScrolledWindow(child=self.text, min_content_height=160, vexpand=True)
+                                 wrap_mode=Gtk.WrapMode.WORD_CHAR, top_margin=8, bottom_margin=8,
+                                 left_margin=10, right_margin=10)
+        self.end_mark = self.text.get_buffer().create_mark('end', self.text.get_buffer().get_end_iter(), False)
+        scroll = Gtk.ScrolledWindow(child=self.text, min_content_height=140, vexpand=True,
+                                    hscrollbar_policy=Gtk.PolicyType.NEVER, margin_top=6)
         scroll.add_css_class('card')
         self.scroll = scroll
-        self.details = Gtk.Expander(label='Details', child=scroll, margin_start=12, margin_end=12)
-        box.append(self.details)
-        self.page.set_child(box)
+        self.details = Gtk.Expander(label='Details', child=scroll, margin_start=18, margin_end=18, margin_bottom=18)
+        self.details.connect('notify::expanded', self.on_details)
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        outer.append(self.page)
+        outer.append(self.details)
 
-        view = Adw.ToolbarView(content=self.page)
+        view = Adw.ToolbarView(content=outer)
         view.add_top_bar(Adw.HeaderBar())
         self.set_content(view)
         self.connect('close-request', self.on_close)
         self.draw()
+
+    def on_details(self, *_):
+        open_ = self.details.get_expanded()
+        if open_:
+            self.page.add_css_class('compact')
+        else:
+            self.page.remove_css_class('compact')
+        self.page.set_vexpand(not open_)
+        self.details.set_vexpand(open_)
+        if open_:
+            GLib.idle_add(self.follow)
+
+    def follow(self):
+        self.text.scroll_mark_onscreen(self.end_mark)
+        return False
 
     def on_close(self, _w):
         # Closing mid-update is refused (the update would go on unseen).
@@ -80,6 +103,8 @@ class Window(Adw.ApplicationWindow):
         if line.startswith('log '):
             buf = self.text.get_buffer()
             buf.insert(buf.get_end_iter(), line[4:] + '\n')
+            if self.details.get_expanded():
+                GLib.idle_add(self.follow)
         self.draw()
         stream.read_line_async(GLib.PRIORITY_DEFAULT, None, self.on_line)
 
@@ -170,7 +195,11 @@ class App(Adw.Application):
         self.auto = '--auto' in sys.argv
 
     def do_activate(self):
-        win = self.get_active_window() or Window(self, self.shot_dir, self.auto)
+        win = self.get_active_window()
+        if not win:
+            win = Window(self, self.shot_dir, self.auto)
+            if '--details' in sys.argv:          # tests: pictures with Details open
+                win.details.set_expanded(True)
         win.present()
 
 

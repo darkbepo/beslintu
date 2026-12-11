@@ -5,7 +5,8 @@
 # before dbus-run-session, so the real user's settings are never touched;
 # checked before and after).
 # Scenarios: ok (updates and a restart), failed (a step fails), removals
-# (asks, then Continue), nothing (already up to date), cancelled (no password).
+# (asks, then Continue), nothing (already up to date), cancelled (no password),
+# details (Details open during a long log: the log must stay in the window).
 set -euo pipefail
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 if [ "${BESLINTU_INNER:-}" != 1 ]; then
@@ -30,7 +31,7 @@ fake(){ # fake NAME: prints the lines of $T/NAME.events (a pause after each), th
 #!/bin/sh
 echo "\$*" >> "$T/args"
 case "\$1" in --allow-removals) f=$T/$1.after ;; *) f=$T/$1.events ;; esac
-while IFS= read -r l; do case "\$l" in exit*) exit \${l#exit } ;; *) echo "\$l"; sleep 0.5 ;; esac; done < "\$f"
+while IFS= read -r l; do case "\$l" in exit*) exit \${l#exit } ;; *) echo "\$l"; case "\$l" in log*) sleep 0.05 ;; *) sleep 0.5 ;; esac ;; esac; done < "\$f"
 SH
   chmod +x "$T/$1"
 }
@@ -59,10 +60,14 @@ printf '%s\n' 'step apt' 'status Checking for updates…' 'progress 10' 'removal
 printf '%s\nend ok 13\nexit 0\n' "$RUN" > "$T/removals.after"
 printf '%s\n' 'step apt' 'status Checking for updates…' 'result apt ok 0' 'step helper' 'result helper ok 0' 'step snap' 'result snap ok 0' 'end ok 0' 'exit 0' > "$T/nothing.events"
 printf '%s\n' 'exit 126' > "$T/cancelled.events"
+{ echo 'step apt'; echo 'status Checking for updates…'
+  for i in $(seq 40); do echo "log   libmutter-18-0 mutter-common mutter-common-bin ubuntu-session xdg-desktop-portal line $i"; done
+  echo 'log 0 upgraded, 0 newly installed, 0 to remove and 27 not upgraded.'; echo 'status Updating snaps…'; echo 'progress 92'
+  echo 'log vendor-apps: discord 1.0.174 is up to date'; echo 'result apt ok 0'; echo 'end ok 0'; echo 'exit 0'; } > "$T/details.events"
 FAIL=0
-for s in ok failed removals nothing cancelled; do
+for s in ok failed removals nothing cancelled details; do
   fake $s; mkdir -p "$OUT/$s"
-  AUTO=--auto
+  AUTO=--auto; [ $s = details ] && AUTO="--auto --details"
   env GDK_BACKEND=wayland WAYLAND_DISPLAY=beslintu-shots \
       BESLINTU_UPDATER_CMD="$T/$s" timeout 40 \
       "$REPO/packages/look/usr/lib/beslintu/updater/updater" --shot-dir "$OUT/$s" $AUTO >"$OUT/$s/log.txt" 2>&1 || true
@@ -77,5 +82,6 @@ want removals 'done: Up to date | 13 updates installed | '
 grep -qx -- '--allow-removals' "$T/args" && echo "PASS  removals: Continue reruns with --allow-removals" || { echo "FAIL  removals: Continue reruns with --allow-removals"; FAIL=1; }
 want nothing 'done: Up to date | Nothing new | '
 want cancelled 'idle: Update this PC | Not updated: the password was not given. | Update now'
+want details 'running: Updating… | Updating snaps…'
 ls "$OUT"/*/*.png >/dev/null 2>&1 || { echo "FAIL  no pictures"; FAIL=1; }
 [ $FAIL = 0 ] && echo "ALL PASSED: pictures in $OUT" || { echo "SOME FAILED (logs in $OUT/*/log.txt)"; exit 1; }
