@@ -26,5 +26,13 @@ if [ "$1" = configure ]; then
     fi
   fi
 fi
+# The Beslintu Updater (spec 014) replaces Software Updater in the app grid:
+# its menu entry is put aside (the program stays; update-notifier still uses
+# it). Undone when this package is removed.
+if [ "$1" = configure ]; then
+  dpkg-divert --package beslintu-look --rename --quiet \
+    --divert /usr/share/applications/update-manager.desktop.beslintu-hidden \
+    --add /usr/share/applications/update-manager.desktop
+fi
 #DEBHELPER#
 exit 0

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Beslintu Updater
+GenericName=Software Updater
+Comment=Install every update for this PC now
+Icon=system-software-update
+Exec=/usr/lib/beslintu/updater/updater
+Categories=System;PackageManager;GTK;
+Keywords=update;upgrade;software updater;updates;
+StartupNotify=true

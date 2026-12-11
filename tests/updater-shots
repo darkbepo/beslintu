@@ -1,0 +1,81 @@
+#!/bin/bash
+# tests/updater-shots [OUTDIR]: pictures of the Beslintu Updater (spec 014)
+# in every state, with a fake update command (no pkexec, nothing installed).
+# Runs the window in a throwaway headless GNOME Shell (temporary XDG dirs set
+# before dbus-run-session, so the real user's settings are never touched;
+# checked before and after).
+# Scenarios: ok (updates and a restart), failed (a step fails), removals
+# (asks, then Continue), nothing (already up to date), cancelled (no password).
+set -euo pipefail
+REPO=$(cd "$(dirname "$0")/.." && pwd)
+if [ "${BESLINTU_INNER:-}" != 1 ]; then
+  OUT=$(readlink -f "${1:-$(mktemp -d)}"); mkdir -p "$OUT"; rm -rf "${OUT:?}"/*
+  T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+  mkdir -p "$T"/{cfg,rt,cache,data,state}; chmod 700 "$T/rt"
+  dconf dump / > "$T/before.ini"
+  env XDG_CONFIG_HOME="$T/cfg" XDG_STATE_HOME="$T/state" XDG_CACHE_HOME="$T/cache" XDG_DATA_HOME="$T/data" \
+      XDG_RUNTIME_DIR="$T/rt" BESLINTU_INNER=1 timeout 300 dbus-run-session "$0" "$OUT" "$T" 2>"$OUT/session.log"; RC=$?
+  dconf dump / > "$T/after.ini"
+  cmp -s "$T/before.ini" "$T/after.ini" || { echo "FAIL: the real user's settings changed during the test"; exit 1; }
+  exit $RC
+fi
+# Inside the throwaway session.
+OUT=$1 T=$2
+gnome-shell --headless --wayland --no-x11 --virtual-monitor 1024x768 --wayland-display beslintu-shots > "$OUT/shell.log" 2>&1 & SP=$!
+trap 'kill $SP 2>/dev/null || true' EXIT
+for i in $(seq 30); do [ -S "$XDG_RUNTIME_DIR/beslintu-shots" ] && break; sleep 1; done
+sleep 3
+fake(){ # fake NAME: prints the lines of $T/NAME.events (a pause after each), then exits with its code
+  cat > "$T/$1" <<SH
+#!/bin/sh
+echo "\$*" >> "$T/args"
+case "\$1" in --allow-removals) f=$T/$1.after ;; *) f=$T/$1.events ;; esac
+while IFS= read -r l; do case "\$l" in exit*) exit \${l#exit } ;; *) echo "\$l"; sleep 0.5 ;; esac; done < "\$f"
+SH
+  chmod +x "$T/$1"
+}
+RUN='step apt
+status Checking for updates…
+progress 5
+log Hit:1 http://archive.ubuntu.com/ubuntu resolute InRelease
+progress 10
+status Installing 12 updates…
+progress 60
+log Setting up linux-image-7.0.0-49-generic ...
+result apt ok 12
+step helper
+status Adding new Beslintu apps…
+log vendor-apps: installed beslintu-hardware
+progress 90
+result helper ok 1
+step snap
+status Updating snaps…
+result snap ok 0
+progress 100'
+printf '%s\nrestart\nend ok 13\nexit 0\n' "$RUN" > "$T/ok.events"
+printf '%s\n' 'step apt' 'status Checking for updates…' 'log E: Failed to fetch https://example.invalid/dists/x/InRelease' \
+  'result apt failed 0' 'step helper' 'result helper ok 0' 'step snap' 'status Updating snaps…' 'result snap ok 2' 'end failed 2' 'exit 1' > "$T/failed.events"
+printf '%s\n' 'step apt' 'status Checking for updates…' 'progress 10' 'removals oldlib0 gnome-old-thing' 'exit 3' > "$T/removals.events"
+printf '%s\nend ok 13\nexit 0\n' "$RUN" > "$T/removals.after"
+printf '%s\n' 'step apt' 'status Checking for updates…' 'result apt ok 0' 'step helper' 'result helper ok 0' 'step snap' 'result snap ok 0' 'end ok 0' 'exit 0' > "$T/nothing.events"
+printf '%s\n' 'exit 126' > "$T/cancelled.events"
+FAIL=0
+for s in ok failed removals nothing cancelled; do
+  fake $s; mkdir -p "$OUT/$s"
+  AUTO=--auto
+  env GDK_BACKEND=wayland WAYLAND_DISPLAY=beslintu-shots \
+      BESLINTU_UPDATER_CMD="$T/$s" timeout 40 \
+      "$REPO/packages/look/usr/lib/beslintu/updater/updater" --shot-dir "$OUT/$s" $AUTO >"$OUT/$s/log.txt" 2>&1 || true
+done
+want(){ if grep -qF -- "$2" "$OUT/$1/states.txt" 2>/dev/null; then echo "PASS  $1: $2"; else echo "FAIL  $1: $2"; FAIL=1; fi; }
+want ok 'idle: Update this PC | Installs every update for Ubuntu, Beslintu, your apps and snaps. | Update now'
+want ok 'running: Updating… | Installing 12 updates…'
+want ok 'done: Up to date | 13 updates installed Restart to finish the updates. | Restart now'
+want failed 'done: Some updates failed | 2 updates installed. Failed: system and app updates. Details shows what went wrong. | Try again'
+want removals 'asking: Some programs would be removed | To finish the updates, these would be removed: oldlib0, gnome-old-thing. Cancel installs the other updates and keeps them. | Continue, Cancel'
+want removals 'done: Up to date | 13 updates installed | '
+grep -qx -- '--allow-removals' "$T/args" && echo "PASS  removals: Continue reruns with --allow-removals" || { echo "FAIL  removals: Continue reruns with --allow-removals"; FAIL=1; }
+want nothing 'done: Up to date | Nothing new | '
+want cancelled 'idle: Update this PC | Not updated: the password was not given. | Update now'
+ls "$OUT"/*/*.png >/dev/null 2>&1 || { echo "FAIL  no pictures"; FAIL=1; }
+[ $FAIL = 0 ] && echo "ALL PASSED: pictures in $OUT" || { echo "SOME FAILED (logs in $OUT/*/log.txt)"; exit 1; }

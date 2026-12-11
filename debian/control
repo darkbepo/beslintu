@@ -77,7 +77,7 @@ Description: Beslintu hardware: RGB lights and fan modes on desktops
 Package: beslintu-look
 Architecture: all
 Depends: ${misc:Depends}, beslintu-base (= ${binary:Version})
-Recommends: gnome-shell, yaru-theme-gtk, yaru-theme-icon, plymouth, gjs, gir1.2-gtk-4.0
+Recommends: gnome-shell, yaru-theme-gtk, yaru-theme-icon, plymouth, gjs, gir1.2-gtk-4.0, gir1.2-adw-1, python3-gi, pkexec
 Description: Beslintu desktop look
  The Beslintu desktop: a panel at the bottom (Dash to Panel) instead of
  Ubuntu's side dock, the dark red theme, and the Beslintu eclipse wallpaper and

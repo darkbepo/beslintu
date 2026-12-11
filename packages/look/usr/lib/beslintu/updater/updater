@@ -1,0 +1,178 @@
+#!/usr/bin/python3
+# Beslintu Updater (spec 014): one button that runs a full update
+# (/usr/lib/beslintu/update-now through pkexec) and shows its progress.
+# The window only draws what the command reports; the logic is model.py.
+# Tests: BESLINTU_UPDATER_CMD replaces "pkexec update-now"; --shot-dir DIR
+# saves a picture of the window at each state and --auto presses the main
+# button (and Continue) by itself, then quits.
+import os, sys
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
+import gi
+gi.require_version('Gtk', '4.0')
+gi.require_version('Adw', '1')
+gi.require_version('Gsk', '4.0')
+from gi.repository import Adw, Gio, GLib, Gsk, Gtk, Pango
+import model
+
+CMD = os.environ.get('BESLINTU_UPDATER_CMD', 'pkexec /usr/lib/beslintu/update-now').split()
+
+
+class Window(Adw.ApplicationWindow):
+    def __init__(self, app, shot_dir=None, auto=False):
+        super().__init__(application=app, title='Beslintu Updater', default_width=480, default_height=520)
+        self.run = model.Run()
+        self.shot_dir, self.auto, self.shots = shot_dir, auto, 0
+        self.proc = None
+
+        self.page = Adw.StatusPage(icon_name='system-software-update', vexpand=True)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
+        self.bar = Gtk.ProgressBar(show_text=False, margin_start=24, margin_end=24)
+        box.append(self.bar)
+        self.buttons = Gtk.Box(spacing=12, halign=Gtk.Align.CENTER)
+        box.append(self.buttons)
+        self.text = Gtk.TextView(editable=False, cursor_visible=False, monospace=True,
+                                 wrap_mode=Gtk.WrapMode.WORD_CHAR, top_margin=6, bottom_margin=6,
+                                 left_margin=6, right_margin=6)
+        scroll = Gtk.ScrolledWindow(child=self.text, min_content_height=160, vexpand=True)
+        scroll.add_css_class('card')
+        self.scroll = scroll
+        self.details = Gtk.Expander(label='Details', child=scroll, margin_start=12, margin_end=12)
+        box.append(self.details)
+        self.page.set_child(box)
+
+        view = Adw.ToolbarView(content=self.page)
+        view.add_top_bar(Adw.HeaderBar())
+        self.set_content(view)
+        self.connect('close-request', self.on_close)
+        self.draw()
+
+    def on_close(self, _w):
+        # Closing mid-update is refused (the update would go on unseen).
+        return self.run.phase == model.RUNNING
+
+    # --- Running the command ---------------------------------------------
+    def start(self, option=None):
+        if option is None:
+            self.run.start()
+        self.text.get_buffer().set_text('')
+        argv = CMD + ([option] if option else [])
+        try:
+            self.proc = Gio.Subprocess.new(argv, Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_MERGE)
+        except GLib.Error as e:
+            self.run.feed(f'log {e.message}')
+            self.run.finish(1)
+            self.draw()
+            return
+        self.stream = Gio.DataInputStream.new(self.proc.get_stdout_pipe())
+        self.stream.read_line_async(GLib.PRIORITY_DEFAULT, None, self.on_line)
+        self.draw()
+
+    def on_line(self, stream, res):
+        try:
+            line, _ = stream.read_line_finish_utf8(res)
+        except GLib.Error:
+            line = None
+        if line is None:
+            self.proc.wait_async(None, self.on_exit)
+            return
+        self.run.feed(line)
+        if line.startswith('log '):
+            buf = self.text.get_buffer()
+            buf.insert(buf.get_end_iter(), line[4:] + '\n')
+        self.draw()
+        stream.read_line_async(GLib.PRIORITY_DEFAULT, None, self.on_line)
+
+    def on_exit(self, proc, res):
+        proc.wait_finish(res)
+        self.run.finish(proc.get_exit_status())
+        if self.run.phase == model.DONE and self.run.ended == 'failed':
+            self.details.set_expanded(True)
+        self.draw()
+
+    # --- Drawing -----------------------------------------------------------
+    def draw(self):
+        v = self.run.view()
+        self.page.set_title(v['heading'])
+        self.page.set_description(GLib.markup_escape_text(v['text']))
+        self.bar.set_visible(v['progress'] is not None)
+        if v['progress'] is not None:
+            self.bar.set_fraction(v['progress'])
+        self.details.set_visible(v['details'])
+        while (c := self.buttons.get_first_child()):
+            self.buttons.remove(c)
+        for i, label in enumerate(v['buttons']):
+            b = Gtk.Button(label=label)
+            b.add_css_class('pill')
+            if i == 0:
+                b.add_css_class('suggested-action')
+            b.connect('clicked', self.on_button, label)
+            self.buttons.append(b)
+        self.queue_shot(v['buttons'])
+
+    def on_button(self, _b, label):
+        if label in ('Update now', 'Try again'):
+            self.start()
+        elif label in ('Continue', 'Cancel'):
+            self.start(self.run.answer(label == 'Continue'))
+        elif label == 'Restart now':
+            # GNOME's own restart dialog, so open work can still be saved.
+            try:
+                Gio.Subprocess.new(['gnome-session-quit', '--reboot'], Gio.SubprocessFlags.NONE)
+            except GLib.Error:
+                pass
+
+    # --- Test pictures -----------------------------------------------------
+    def queue_shot(self, buttons):
+        if not self.shot_dir:
+            return
+        key = (self.run.phase, self.run.status if self.run.phase == model.RUNNING else '')
+        if getattr(self, '_last_key', None) == key:
+            return
+        self._last_key = key
+        name = self.run.phase if self.run.phase != model.RUNNING else 'running'
+        self.shots += 1
+        n = self.shots
+        GLib.timeout_add(1500 if n == 1 else 400, self.shot, f'{n:02d}-{name}', buttons)
+
+    def shot(self, name, buttons):
+        w, h = self.get_width(), self.get_height()
+        image = Gtk.WidgetPaintable.new(self).get_current_image()
+        snap = Gtk.Snapshot()
+        image.snapshot(snap, w, h)
+        node = snap.to_node()
+        if node is None:
+            print(f'shot {name}: nothing drawn yet', file=sys.stderr)
+        else:
+            renderer = Gsk.CairoRenderer()
+            renderer.realize_for_display(self.get_display())
+            renderer.render_texture(node, None).save_to_png(os.path.join(self.shot_dir, name + '.png'))
+            renderer.unrealize()
+        with open(os.path.join(self.shot_dir, 'states.txt'), 'a') as f:
+            v = self.run.view()
+            text = v['text'].replace('\n', ' ')
+            f.write(f"{name}: {v['heading']} | {text} | {', '.join(v['buttons'])}\n")
+        if self.auto:
+            if self.run.phase == model.IDLE and 'Update now' in buttons and self.shots == 1:
+                self.start()
+            elif self.run.phase == model.ASKING:
+                self.start(self.run.answer(True))
+            elif self.run.phase == model.DONE:
+                GLib.timeout_add(300, self.get_application().quit)
+        return False
+
+
+class App(Adw.Application):
+    def __init__(self):
+        super().__init__(application_id='org.beslintu.Updater', flags=Gio.ApplicationFlags.NON_UNIQUE
+                         if '--shot-dir' in sys.argv else Gio.ApplicationFlags.DEFAULT_FLAGS)
+        self.shot_dir = sys.argv[sys.argv.index('--shot-dir') + 1] if '--shot-dir' in sys.argv else None
+        self.auto = '--auto' in sys.argv
+
+    def do_activate(self):
+        win = self.get_active_window() or Window(self, self.shot_dir, self.auto)
+        win.present()
+
+
+if __name__ == '__main__':
+    sys.exit(App().run([sys.argv[0]]))

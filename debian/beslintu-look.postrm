@@ -15,5 +15,9 @@ fi
 if [ "$1" = purge ]; then
   rm -f /var/lib/beslintu/look-splash.sum
 fi
+if [ "$1" = remove ] || [ "$1" = purge ]; then
+  dpkg-divert --package beslintu-look --rename --quiet \
+    --remove /usr/share/applications/update-manager.desktop
+fi
 #DEBHELPER#
 exit 0
