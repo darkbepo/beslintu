@@ -43,4 +43,4 @@
 ## M9: Updates on demand
 - Goals: G1, G2
 - Done when: a Beslintu Updater app in the app grid updates apt, Beslintu's install helper and snaps in one click, replacing Software Updater there (spec 014), released and used on the desktop PC.
-- Status: planned
+- Status: active

@@ -1,6 +1,6 @@
 # 014: Updates on demand
 
-Status: ready-for-agent
+Status: in-progress
 Blocked by: None
 Milestone: M9
 Goals: G1, G2
