@@ -266,3 +266,12 @@ curves and a Quick Settings menu. RAM lighting is DDR4-only and never uses
 `acpi_enforce_resources=lax`, because that lets two drivers fight over the
 SMBus. The extra case-fan driver needs a Secure Boot key, so it is opt-in
 from the Fans menu and never prompted; skipping it changes nothing.
+
+## 0039: Power and temperatures every 3 s instead of 5 s
+On battery, a laptop's own reading only changes every few seconds (about 8 s
+on the ThinkPad), and the meter's 5 s average plus the card's 5 s redraw added
+up to 10 s more, so a change like screen brightness took up to 20 s to show.
+Both now run every 3 s: the card follows changes sooner, at the cost of a
+slightly jumpier number and a few more small file reads. A 3 s average
+rounded to 0.1 W is still far too coarse for the attacks that made RAPL
+root-only (0037).

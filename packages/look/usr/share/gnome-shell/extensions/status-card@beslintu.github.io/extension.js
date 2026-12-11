@@ -19,8 +19,8 @@ Gio._promisify(Gio.FileEnumerator.prototype, 'next_files_async');
 
 const MARGIN = 24;          // px from the work area's corner
 const BAR_WIDTH = 260;      // matches the card's width in stylesheet.css
-const TICK = 5;             // s between temperature readings and mount checks
-const DISK_EVERY = 6;       // ticks between free-space refreshes (30 s)
+const TICK = 3;             // s between temperature readings and mount checks
+const DISK_EVERY = 10;      // ticks between free-space refreshes (30 s)
 const HWMON = '/sys/class/hwmon';
 // From beslintu-power (spec 012); the variable is for tests only.
 const POWER_FILE = GLib.getenv('BESLINTU_POWER_FILE') ?? '/run/beslintu-power/power';
@@ -29,7 +29,7 @@ const POWER_FILE = GLib.getenv('BESLINTU_POWER_FILE') ?? '/run/beslintu-power/po
 const ROOT = GLib.getenv('BESLINTU_ROOT') ?? '';
 const VERSION_FILE = `${ROOT}/usr/lib/beslintu/version`;
 const UPDATE_STAMPS = [`${ROOT}/var/lib/apt/periodic/upgrade-stamp`, VERSION_FILE];
-const UPDATE_EVERY = 60;    // ticks between update-line refreshes (5 min)
+const UPDATE_EVERY = 100;   // ticks between update-line refreshes (5 min)
 
 const isCancel = e => e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED);
 

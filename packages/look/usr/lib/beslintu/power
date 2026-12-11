@@ -1,20 +1,20 @@
 #!/bin/sh
-# Beslintu power meter (spec 012): every 5 s, writes what this PC's sensors
+# Beslintu power meter (spec 012): every 3 s, writes what this PC's sensors
 # say about its power use to /run/beslintu-power/power for the status card:
 #   time=<epoch>  kind=desktop|laptop  cpu_w=  gpu_w=  gpu_c=  battery_w=
 # gpu_c: the hottest awake NVIDIA GPU (its driver has no hwmon sensor).
 # A key is left out when there is no sensor for it. Runs as root because the
-# CPU's RAPL energy counter is root-only; only a 5 s average leaves here.
+# CPU's RAPL energy counter is root-only; only a 3 s average leaves here.
 #   BESLINTU_POWER_SYS       root of /sys (tests use a fake tree)
 #   BESLINTU_POWER_OUT       output file
-#   BESLINTU_POWER_INTERVAL  seconds per sample (default 5)
+#   BESLINTU_POWER_INTERVAL  seconds per sample (default 3)
 #   --once                   one sample, then exit (tests)
 set -u
 export LC_ALL=C   # "3.5", not the "3,5" a Danish locale prints and the card cannot read
 
 SYS=${BESLINTU_POWER_SYS:-}/sys
 OUT=${BESLINTU_POWER_OUT:-/run/beslintu-power/power}
-IV=${BESLINTU_POWER_INTERVAL:-5}
+IV=${BESLINTU_POWER_INTERVAL:-3}
 RAPL=$SYS/class/powercap/intel-rapl:0
 GIB2=2147483648
 

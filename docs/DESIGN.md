@@ -133,7 +133,7 @@ receives them as ordinary system updates.
   GPU sensors plus a fixed allowance, or measured by the battery while a
   laptop runs on it. A root service, `beslintu-power`, samples the
   root-only RAPL counter, amdgpu and `nvidia-smi` (never waking a sleeping
-  NVIDIA GPU) every 5 s into `/run/beslintu-power/power`; the card only
+  NVIDIA GPU) every 3 s into `/run/beslintu-power/power`; the card only
   reads that file. The same `nvidia-smi` call gives the NVIDIA GPU's
   temperature (its driver has no hwmon sensor), which the card shows as the
   GPU temperature when no other GPU sensor exists. The meter runs in the C
