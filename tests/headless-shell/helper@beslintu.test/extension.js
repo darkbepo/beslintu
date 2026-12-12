@@ -6,6 +6,7 @@ import Shell from 'gi://Shell';
 import Clutter from 'gi://Clutter';
 import Meta from 'gi://Meta';
 import St from 'gi://St';
+import {getMixerControl} from 'resource:///org/gnome/shell/ui/status/volume.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 const OUT = GLib.getenv('SHOTDIR');
@@ -34,6 +35,11 @@ export default class X {
 
         if (GLib.getenv('SCENARIO') === 'fans' || GLib.getenv('SCENARIO') === 'fans-bios') {
             at(2000, () => this._fans(at, click, shot, GLib.getenv('SCENARIO') === 'fans'));
+            return;
+        }
+
+        if (GLib.getenv('SCENARIO') === 'volume') {
+            at(3000, () => this._volume(at, click, shot));
             return;
         }
 
@@ -210,6 +216,46 @@ export default class X {
     // Fans menu: open the system menu, click the Fans toggle's body (it opens
     // its menu), list the items (active one marked *), then for `drive`:
     // pick Balanced, check the subtitle, and click "Control case fans too…".
+    // Volume boost: the real button, clicked with the mouse.
+    _volume(at, click, shot) {
+        const qs = Main.panel.statusArea.quickSettings;
+        const settings = new Gio.Settings({schema_id: 'org.gnome.desktop.sound'});
+        const KEY = 'allow-volume-above-100-percent';
+        const find = (a, test) => {
+            if (test(a))
+                return a;
+            for (const c of a.get_children()) {
+                const r = find(c, test);
+                if (r)
+                    return r;
+            }
+            return null;
+        };
+        const button = () => find(qs.menu.actor, a => a.has_style_class_name?.('beslintu-volume-boost'));
+        const slider = () => qs._volumeOutput.quickSettingsItems[0].slider;
+        const control = getMixerControl();
+        const describe = step => {
+            const b = button();
+            const vol = control.get_default_sink()?.volume / control.get_vol_max_norm();
+            note(`${step}: shown=${!!b?.is_mapped()} checked=${b?.checked} setting=${settings.get_boolean(KEY)} ` +
+                `slider max=${slider().maximum_value.toFixed(2)} volume=${vol.toFixed(2)}`);
+        };
+        const press = () => {
+            const b = button(), [x, y] = b.get_transformed_position(), [w, h] = b.get_transformed_size();
+            click(0, Math.round(x + w / 2), Math.round(y + h / 2), Clutter.BUTTON_PRIMARY);
+        };
+        at(0, () => qs.menu.open());
+        at(1200, () => { describe('start'); shot('before'); });
+        at(1500, press);
+        at(2500, () => describe('on'));
+        at(2600, () => { slider().value = 1.4; });
+        at(3600, () => { describe('dragged'); shot('after'); });
+        at(4200, press);
+        at(5400, () => { describe('off'); shot('off'); });
+        at(5800, () => settings.set_boolean(KEY, true));
+        at(6600, () => { describe('from Settings'); shot('done'); });
+    }
+
     _fans(at, click, shot, drive) {
         const qs = Main.panel.statusArea.quickSettings;
         const walk = (a, test) => {

@@ -1,5 +1,5 @@
 #!/bin/bash
-# tests/headless-shell/run [keyboard|ssh|rename|fans|fans-bios] [OUTDIR]: starts a throwaway
+# tests/headless-shell/run [keyboard|ssh|rename|fans|fans-bios|volume] [OUTDIR]: starts a throwaway
 # headless GNOME Shell (1280x800) with Beslintu's extensions and settings
 # straight from packages/, drives it with a helper extension and saves
 # before.png / after.png (and helper.txt) in OUTDIR. Needs gnome-shell on
@@ -14,6 +14,9 @@
 #   rename:   SSH card with a throwaway home and a made-up ~/.ssh/config
 #             (one host with a home/Tailscale Match block): renames it from
 #             the right-click menu, tries a taken name, reads the file back.
+#   volume:   the Volume boost button, with a private sound server that has
+#             one fake speaker (no real sound device is opened): on, up to
+#             140 %, off again (back to 100 %).
 #
 # Isolation: every XDG dir and the runtime dir are temporary, and they are set
 # BEFORE dbus-run-session, so the test's own dconf service writes to the temp
@@ -63,7 +66,7 @@ if [ "${BESLINTU_INNER:-}" != 1 ]; then
   [ "$SCENARIO" = rename ] && cp "$T/home/.ssh/config" "$OUT/config.after" && ls "$T/home/.ssh" > "$OUT/ssh-dir.txt"
   cp "$T/fans/status.json" "$OUT/fans-status.after"
   cat "$OUT"/result.txt "$OUT"/helper.txt "$OUT"/terminal.txt "$OUT"/fans-calls.txt 2>/dev/null || true
-  grep -h "JS ERROR" -A2 "$OUT/shell.log" | grep -i "beslintu\|ssh-card\|status-card\|gjsosk\|fans@" || true
+  grep -h "JS ERROR" -A2 "$OUT/shell.log" | grep -i "beslintu\|ssh-card\|status-card\|gjsosk\|fans@\|volume-boost" || true
   case $SCENARIO in
     keyboard) grep -q "keyboard-visible=true" "$OUT/result.txt" ;;
     ssh) grep -q "card above desktop window: true" "$OUT/helper.txt" && grep -q "^ssh " "$OUT/terminal.txt" &&
@@ -81,6 +84,11 @@ if [ "${BESLINTU_INNER:-}" != 1 ]; then
           grep -qx "case-fans " "$OUT/fans-calls.txt" ;;
     fans-bios) grep -qx "fans toggle: visible=true subtitle=BIOS control checked=false" "$OUT/helper.txt" &&
                grep -qx "menu items: Control case fans too…" "$OUT/helper.txt" ;;
+    volume) grep -qx "start: shown=true checked=false setting=false slider max=1.00 volume=0.50" "$OUT/helper.txt" &&
+            grep -qx "on: shown=true checked=true setting=true slider max=1.5[0-9] volume=0.50" "$OUT/helper.txt" &&
+            grep -qx "dragged: shown=true checked=true setting=true slider max=1.5[0-9] volume=1.40" "$OUT/helper.txt" &&
+            grep -qx "off: shown=true checked=false setting=false slider max=1.00 volume=1.00" "$OUT/helper.txt" &&
+            grep -qx "from Settings: shown=true checked=true setting=true slider max=1.5[0-9] volume=1.00" "$OUT/helper.txt" ;;
   esac && test -s "$OUT/after.png" && echo "PASS: screenshots in $OUT"
   exit
 fi
@@ -90,6 +98,21 @@ case $SCENARIO in
   keyboard) EXT="'gjsosk@vishram1123.com'" ;;
   ssh|rename) EXT="'status-card@beslintu.github.io','ssh-card@beslintu.github.io','ding@rastersoft.com'" ;;
   fans|fans-bios) EXT="'fans@beslintu.github.io'" ;;
+  volume) EXT="'volume-boost@beslintu.github.io'"
+    # A private sound server: no real devices, one fake speaker at 50 %.
+    mkdir -p "$XDG_CONFIG_HOME/wireplumber/wireplumber.conf.d" "$XDG_CONFIG_HOME/pipewire/pipewire.conf.d"
+    printf 'wireplumber.profiles = { main = { hardware.audio = disabled, hardware.bluetooth = disabled, hardware.video-capture = disabled } }\n' \
+      > "$XDG_CONFIG_HOME/wireplumber/wireplumber.conf.d/no-devices.conf"
+    printf '%s\n' 'context.objects = [ { factory = adapter args = { factory.name = support.null-audio-sink' \
+      'node.name = fake-speaker node.description = "Fake speaker" media.class = Audio/Sink object.linger = true audio.position = [ FL FR ] } } ]' \
+      > "$XDG_CONFIG_HOME/pipewire/pipewire.conf.d/fake.conf"
+    unset PIPEWIRE_REMOTE PIPEWIRE_RUNTIME_DIR PULSE_SERVER PULSE_RUNTIME_PATH
+    pipewire > "$OUT/sound.log" 2>&1 & SND=$!; sleep 1
+    wireplumber >> "$OUT/sound.log" 2>&1 & SND="$SND $!"
+    pipewire-pulse >> "$OUT/sound.log" 2>&1 & SND="$SND $!"; sleep 2
+    wpctl status > "$OUT/sound-devices.txt" 2>&1
+    wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.5 >> "$OUT/sound.log" 2>&1
+    ;;
 esac
 gsettings set org.gnome.shell enabled-extensions "[$EXT,'helper@beslintu.test']"
 gnome-shell --headless --wayland --no-x11 --virtual-monitor 1280x800 > "$OUT/shell.log" 2>&1 &
@@ -104,3 +127,4 @@ else
   for i in $(seq 60); do [ -s "$OUT/after.png" ] && { [ "$SCENARIO" = keyboard ] || [ -s "$OUT/done.png" ]; } && break; sleep 1; done; sleep 1
 fi
 kill $P; wait $P || true
+[ -z "${SND:-}" ] || kill $SND 2>/dev/null || true

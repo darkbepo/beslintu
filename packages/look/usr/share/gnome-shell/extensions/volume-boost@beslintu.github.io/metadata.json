@@ -1,0 +1,7 @@
+{
+  "uuid": "volume-boost@beslintu.github.io",
+  "name": "Beslintu Volume Boost",
+  "description": "Volume up to 150 % in one click from the system menu, next to Wi-Fi and the volume slider.",
+  "shell-version": ["50"],
+  "url": "https://github.com/darkbepo/beslintu"
+}

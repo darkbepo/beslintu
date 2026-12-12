@@ -42,4 +42,6 @@ enable_once look-setup-3 gjsosk@vishram1123.com
 # 6: the Fans menu, only where beslintu-hardware installed it (desktops).
 [ -d /usr/share/gnome-shell/extensions/fans@beslintu.github.io ] &&
   enable_once look-setup-6 fans@beslintu.github.io
+# 7: the Volume boost button in the system menu.
+enable_once look-setup-7 volume-boost@beslintu.github.io
 exit 0
