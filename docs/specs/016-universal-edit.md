@@ -1,7 +1,8 @@
 # 016: Universal Edit opens your files
 
-Status: ready-for-agent
+Status: in-progress
 Blocked by: None
+Claimed by: Claude Code · manly-nvme · 2026-12-12 23:33
 Milestone: M11
 Goals: G6, G1, G2
 
@@ -74,4 +75,4 @@ Seams: the `vendor-apps` script run against a fake release server in
       slow or broken listed as tickets in Universal Edit.
 
 ## Comments
-- 2026-12-12: Waiting for the owner's approval. Do not start before that.
+- 2026-12-12: Approved by the owner.

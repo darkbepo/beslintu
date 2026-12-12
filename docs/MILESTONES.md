@@ -53,4 +53,4 @@
 ## M11: One app for your files
 - Goals: G6, G1, G2
 - Done when: pictures, video, music, PDFs, text and 3D models open in Universal Edit on every Beslintu PC, with its own editors behind Edit (spec 016).
-- Status: planned
+- Status: active
