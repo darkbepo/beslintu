@@ -1,6 +1,6 @@
 # 016: Universal Edit opens your files
 
-Status: in-progress
+Status: done
 Blocked by: None
 Milestone: M11
 Goals: G6, G1, G2
@@ -67,7 +67,7 @@ Seams: the `vendor-apps` script run against a fake release server in
 
 ## Acceptance
 - [x] Installed and kept current on testing; nothing on stable PCs.
-- [ ] Files open as in the table; a user's own choice is kept.
+- [x] Files open as in the table; a user's own choice is kept.
 - [x] No question on first start.
 - [x] Removing it brings the old apps back.
 - [x] Opening a photo, a PDF and a text file timed on this laptop, and what is
@@ -83,3 +83,6 @@ Seams: the `vendor-apps` script run against a fake release server in
 - 2026-12-13: Open: 3D files show no model, because the app's bundled
   `libstdc++` keeps Ubuntu 26.04's graphics driver from loading. Universal Edit
   spec 016, ticket 01. This spec closes when that is released.
+- 2026-12-13: Fixed in Universal Edit 1.2.3 (its own C++ library left out, so the
+  system's graphics driver loads). Installed here by the update timer; a 3D file
+  shows in the viewer and editor, self-test OK. Family PCs: not yet, owner decides.
