@@ -214,6 +214,12 @@ receives them as ordinary system updates.
   group just above DING's window (found by its `customJS_ding` marker) and is
   put back there on every restack; normal windows still cover it. The look
   login script turns it on once where it is installed.
+- Volume boost (`volume-boost@beslintu.github.io`, `beslintu-look`): a button
+  in the system menu that flips GNOME's own overamplification setting, so
+  Settings > Sound always agrees and GNOME's slider stretches to 150 % by
+  itself. Off by default. Switching it off brings a volume above 100 % back to
+  100 % (GNOME would leave it that loud). `tests/headless-shell/run volume`
+  tests it with a private sound server and a fake speaker.
 - `beslintu-hardware` (desktops, spec 013) carries the **Fans menu**
   (`fans@beslintu.github.io`): a "Fans" toggle in the system menu (Quick
   Settings, top right) with the active mode as subtitle; its menu switches

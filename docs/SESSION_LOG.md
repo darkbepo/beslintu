@@ -2,6 +2,13 @@
 
 Newest at the top.
 
+## 2026-12-12: Volume boost button, Updater and website fixes
+- By: Claude Code · manly-nvme
+- Done: A "Volume boost" button in the system menu (volume up to 150 %). The Updater's Details log stays inside its window (2026.12.11.5). beslintu.polisi.dk has the same back button as the other polisi.dk pages.
+- Next: At home, update the desktop with the Beslintu Updater, log out and in, then live-check fans and lights and close 013/02, 03, 05, 014/03, M8 and M9.
+- Blockers: The desktop checks need the owner at home.
+- Spec status: 013 and 014 in-progress (waiting for the desktop check).
+
 ## 2026-12-11: Beslintu Updater (M9) released, new installer ISO
 - By: Claude Code · manly-nvme
 - Done: Spec 014 built: `update-now` (apt, install helper, snaps in one run) and the Beslintu Updater window, which replaces Software Updater in the app grid. Released as 2026.12.11.4 to testing and stable (container test: the published version updated to the new one in one run). This laptop updated. Installer ISO rebuilt with 2026.12.11.4, copied to the enclosure and sent to beslintu.polisi.dk.
