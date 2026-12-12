@@ -2,6 +2,13 @@
 
 Newest at the top.
 
+## 2026-12-12: New Document in Files
+- By: Claude Code · manly-nvme
+- Done: Right-click > New Document in Files offers an empty text, Word, Excel and PowerPoint file, for new and existing users (Danish names on a Danish system). Released as 2026.12.12.2 to testing and stable; this laptop updated, without a disk drop-out.
+- Next: Other PCs get it with their next update, then one log out and in. Decide how to stop the dev disk dropping out. Repair Minimap's checkout. Desktop live check at home.
+- Blockers: The desktop checks need the owner at home.
+- Spec status: 013 and 014 in-progress (waiting for the desktop check).
+
 ## 2026-12-12: Dev disk dropped out during a release
 - By: Claude Code · manly-nvme
 - Done: Volume boost released as 2026.12.12.1 (testing and stable). The dev disk stopped saving at 20:18 and the laptop hung; afterwards the Beslintu repo had 18 empty git objects (refetched from GitHub, now clean). Minimap's checkout lost several files; good copies are in its agent worktree.
