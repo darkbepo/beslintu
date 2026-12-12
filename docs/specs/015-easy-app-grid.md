@@ -51,3 +51,7 @@ result back through GIO (names, Danish, search, default app, hidden).
 - [x] Old names still find the app; file types open as before.
 - [x] Follows package and snap updates; gone after removal.
 - [x] Released to testing and stable, installed on this laptop.
+
+## Comments
+- 2026-12-12: GNOME cut the longer names off ("AnyDesk (…"). Owner asked for
+  full names: the `full-names` extension wraps them.

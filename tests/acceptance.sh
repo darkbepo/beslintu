@@ -527,7 +527,7 @@ printf "%s" "['ubuntu-desktop-bootstrap_ubuntu-desktop-bootstrap.desktop', 'brav
 printf "%s" "['dash-to-panel@jderose9.github.com', 'my-ext@example.org']" > /tmp/ks/enabled-extensions
 look
 check "look login script: stock apps out, own pins kept, BESTV added" grep -qx "\['brave-browser.desktop', 'org.gnome.Nautilus.desktop', 'my-own.desktop', 'bestv.desktop'\]" /tmp/ks/favorite-apps
-check "look login script: status card and keyboard added to the user's extensions" grep -qx "\['dash-to-panel@jderose9.github.com', 'my-ext@example.org', 'status-card@beslintu.github.io', 'gjsosk@vishram1123.com', 'volume-boost@beslintu.github.io'\]" /tmp/ks/enabled-extensions
+check "look login script: status card and keyboard added to the user's extensions" grep -qx "\['dash-to-panel@jderose9.github.com', 'my-ext@example.org', 'status-card@beslintu.github.io', 'gjsosk@vishram1123.com', 'volume-boost@beslintu.github.io', 'full-names@beslintu.github.io'\]" /tmp/ks/enabled-extensions
 printf "%s" "['org.gnome.Yelp.desktop']" > /tmp/ks/favorite-apps
 printf "%s" "['dash-to-panel@jderose9.github.com']" > /tmp/ks/enabled-extensions
 look
@@ -535,7 +535,7 @@ check "look login script: runs only once per user (a card turned off stays off)"
 rm -rf /tmp/u; mkdir -p /tmp/u
 printf "%s" "['status-card@beslintu.github.io', 'x@y']" > /tmp/ks/enabled-extensions; printf "%s" "@as []" > /tmp/ks/favorite-apps
 look
-check "look login script: the card isn't added twice, the keyboard is; empty dock gets BESTV" bash -c "grep -qx \"\['status-card@beslintu.github.io', 'x@y', 'gjsosk@vishram1123.com', 'volume-boost@beslintu.github.io'\]\" /tmp/ks/enabled-extensions && grep -qx \"\['bestv.desktop'\]\" /tmp/ks/favorite-apps"
+check "look login script: the card isn't added twice, the keyboard is; empty dock gets BESTV" bash -c "grep -qx \"\['status-card@beslintu.github.io', 'x@y', 'gjsosk@vishram1123.com', 'volume-boost@beslintu.github.io', 'full-names@beslintu.github.io'\]\" /tmp/ks/enabled-extensions && grep -qx \"\['bestv.desktop'\]\" /tmp/ks/favorite-apps"
 GSC=/usr/share/gnome-shell/extensions/gsconnect@andyholmes.github.io
 if [ ! -e $GSC ]; then
   mkdir -p $GSC; printf "%s" "['x@y']" > /tmp/ks/enabled-extensions; look
@@ -579,7 +579,7 @@ rm -f /tmp/ks/lowriter /tmp/ks/localc /tmp/ks/loimpress
 CARD=/usr/share/gnome-shell/extensions/status-card@beslintu.github.io
 check "status card installed system-wide" bash -c "test -s $CARD/extension.js && test -s $CARD/card.js && test -s $CARD/stylesheet.css"
 check "status card supports GNOME Shell 50" python3 -c "import json,sys; m=json.load(open('$CARD/metadata.json')); sys.exit(not (m['uuid']=='status-card@beslintu.github.io' and '50' in m['shell-version']))"
-check "status card, keyboard and Volume boost on by default" bash -c "grep -qx \"enabled-extensions = \[ 'dash-to-panel@jderose9.github.com', 'status-card@beslintu.github.io', 'gjsosk@vishram1123.com', 'volume-boost@beslintu.github.io' \]\" $LOOK_OVR"
+check "status card, keyboard and Volume boost on by default" bash -c "grep -qx \"enabled-extensions = \[ 'dash-to-panel@jderose9.github.com', 'status-card@beslintu.github.io', 'gjsosk@vishram1123.com', 'volume-boost@beslintu.github.io', 'full-names@beslintu.github.io' \]\" $LOOK_OVR"
 apt-get install -y -qq gjs >/dev/null 2>&1
 OUT=$(gjs -m /tests/status-card.js $CARD 2>&1); RC=$?
 if [ $RC -eq 0 ]; then pass "status card logic: $(grep -c '^PASS' <<<"$OUT") gjs tests"
@@ -650,7 +650,9 @@ w,h=struct.unpack('>II',d[16:24]); sys.exit(not (d[:8]==b'\\x89PNG\\r\\n\\x1a\\n
 # Floating on-screen keyboard (GJS OSK), opened from Show Apps or its panel button.
 KBD=/usr/share/applications/beslintu-keyboard.desktop
 VB=/usr/share/gnome-shell/extensions/volume-boost@beslintu.github.io
-check "Volume boost button installed, supports GNOME Shell 50" python3 -c "import json,os,sys; m=json.load(open('$VB/metadata.json')); sys.exit(not (m['uuid']=='volume-boost@beslintu.github.io' and '50' in m['shell-version'] and os.path.getsize('$VB/extension.js')))"
+check "Volume boost button installed, supports GNOME Shell 50" python3 -c "import json,os,sys; m=json.load(open('$VB/metadata.json')); sys.exit(not (m['uuid']=='volume-boost@beslintu.github.io', 'full-names@beslintu.github.io' and '50' in m['shell-version'] and os.path.getsize('$VB/extension.js')))"
+FN=/usr/share/gnome-shell/extensions/full-names@beslintu.github.io
+check "full app names extension installed, supports GNOME Shell 50" python3 -c "import json,os,sys; m=json.load(open('$FN/metadata.json')); sys.exit(not (m['uuid']=='full-names@beslintu.github.io' and '50' in m['shell-version'] and os.path.getsize('$FN/extension.js') and os.path.getsize('$FN/stylesheet.css')))"
 OSK=/usr/share/gnome-shell/extensions/gjsosk@vishram1123.com
 if [ -e $OSK ]; then
 check "floating keyboard installed system-wide, supports GNOME Shell 50" python3 -c "import json,sys; m=json.load(open('$OSK/metadata.json')); sys.exit(not (m['uuid']=='gjsosk@vishram1123.com' and '50' in m['shell-version']))"
@@ -738,7 +740,7 @@ LEFT=$(find /etc -iname '*beslintu*' 2>/dev/null)
 if [ -z "$LEFT" ]; then pass "no Beslintu files left in /etc"; else fail "left in /etc: $LEFT"; fi
 check "system settings files gone" bash -c "! ls $APT_CONF $UU_CONF $ZRAM_CONF $SYSCTL_CONF $JOURNAL_CONF /usr/lib/beslintu/update-now /usr/share/polkit-1/actions/org.beslintu.update.policy"
 check "hardware files gone (Fans menu)" bash -c '! ls /usr/share/gnome-shell/extensions/fans@beslintu.github.io 2>/dev/null'
-check "look files gone" bash -c '! ls /usr/share/gnome-shell/extensions/volume-boost@beslintu.github.io /usr/share/gnome-shell/extensions/dash-to-panel@jderose9.github.com /usr/share/gnome-shell/extensions/status-card@beslintu.github.io /usr/share/backgrounds/beslintu /usr/share/glib-2.0/schemas/91_beslintu-look.gschema.override /usr/share/gdm/dconf/95-beslintu-settings /usr/share/gnome-shell/extensions/login-eclipse@beslintu.github.io /usr/share/plymouth/themes/beslintu /usr/share/applications/beslintu-keyboard.desktop /usr/lib/beslintu/keyboard-toggle /usr/share/gnome-shell/extensions/gjsosk@vishram1123.com /usr/share/glib-2.0/schemas/org.gnome.shell.extensions.gjsosk.gschema.xml /usr/lib/beslintu/tv-colour /etc/xdg/autostart/beslintu-tv-colour.desktop /usr/lib/beslintu/power /usr/lib/systemd/system/beslintu-power.service /usr/share/applications/org.beslintu.TvColour.desktop /usr/lib/beslintu/updater /usr/share/applications/org.beslintu.Updater.desktop /usr/share/beslintu /usr/lib/beslintu/app-names /usr/lib/systemd/system/beslintu-app-names.path /usr/lib/systemd/system/beslintu-app-names.service /usr/share/desktop-directories/Beslintu-System-Tools.directory /usr/share/ubuntu/applications/mimeinfo.cache' && check "no changed menu entries left" bash -c '! grep -rqs X-Beslintu-AppNames /usr/share/ubuntu'
+check "look files gone" bash -c '! ls /usr/share/gnome-shell/extensions/volume-boost@beslintu.github.io /usr/share/gnome-shell/extensions/full-names@beslintu.github.io /usr/share/gnome-shell/extensions/dash-to-panel@jderose9.github.com /usr/share/gnome-shell/extensions/status-card@beslintu.github.io /usr/share/backgrounds/beslintu /usr/share/glib-2.0/schemas/91_beslintu-look.gschema.override /usr/share/gdm/dconf/95-beslintu-settings /usr/share/gnome-shell/extensions/login-eclipse@beslintu.github.io /usr/share/plymouth/themes/beslintu /usr/share/applications/beslintu-keyboard.desktop /usr/lib/beslintu/keyboard-toggle /usr/share/gnome-shell/extensions/gjsosk@vishram1123.com /usr/share/glib-2.0/schemas/org.gnome.shell.extensions.gjsosk.gschema.xml /usr/lib/beslintu/tv-colour /etc/xdg/autostart/beslintu-tv-colour.desktop /usr/lib/beslintu/power /usr/lib/systemd/system/beslintu-power.service /usr/share/applications/org.beslintu.TvColour.desktop /usr/lib/beslintu/updater /usr/share/applications/org.beslintu.Updater.desktop /usr/share/beslintu /usr/lib/beslintu/app-names /usr/lib/systemd/system/beslintu-app-names.path /usr/lib/systemd/system/beslintu-app-names.service /usr/share/desktop-directories/Beslintu-System-Tools.directory /usr/share/ubuntu/applications/mimeinfo.cache' && check "no changed menu entries left" bash -c '! grep -rqs X-Beslintu-AppNames /usr/share/ubuntu'
 
 check "Ubuntu's name files back, unchanged" bash -c '[ "$(dpkg --verify base-files 2>&1)" = "$1" ] && ! ls /usr/lib/os-release.ubuntu /etc/issue.ubuntu /etc/issue.net.ubuntu /etc/lsb-release.ubuntu 2>/dev/null && [ "$(. /etc/os-release && echo "$NAME")" = Ubuntu ] && [ -z "$(dpkg-divert --list | grep beslintu)" ]' _ "$BF_VERIFY0"
 [ -n "${SPEC008:-}" ] && check "Ubuntu's help links, release offer and Pro advert back, unchanged" bash -c '! ls /etc/update-motd.d/*.ubuntu /etc/update-manager/*.ubuntu /etc/gnome-initial-setup/vendor.conf /usr/share/icons/hicolor/scalable/actions/ubuntu-mascot-light.svg /usr/share/glib-2.0/schemas/90_beslintu-base.gschema.override 2>/dev/null && test -x /etc/update-motd.d/10-help-text -a -x /etc/update-motd.d/91-contract-ua-esm-status && grep -qx Prompt=lts /etc/update-manager/release-upgrades && ! dpkg --verify ubuntu-release-upgrader-core ubuntu-pro-client 2>&1 | grep -q " /etc/"'

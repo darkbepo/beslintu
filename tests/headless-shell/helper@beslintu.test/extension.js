@@ -38,6 +38,11 @@ export default class X {
             return;
         }
 
+        if (GLib.getenv('SCENARIO') === 'names') {
+            at(2000, () => this._names(at, shot));
+            return;
+        }
+
         if (GLib.getenv('SCENARIO') === 'volume') {
             at(3000, () => this._volume(at, click, shot));
             return;
@@ -254,6 +259,55 @@ export default class X {
         at(5400, () => { describe('off'); shot('off'); });
         at(5800, () => settings.set_boolean(KEY, true));
         at(6600, () => { describe('from Settings'); shot('done'); });
+    }
+
+    _names(at, shot) {
+        const display = Main.overview._overview.controls.appDisplay;
+        const box = a => {
+            const [x, y] = a.get_transformed_position(), [w, h] = a.get_transformed_size();
+            return {x, y, x2: x + w, y2: y + h};
+        };
+        const report = (step, items) => {
+            items = items.filter(i => i.is_mapped() && i.icon?.label);
+            const text = i => i.icon.label.clutter_text;
+            const cut = items.filter(i => text(i).get_layout().is_ellipsized()).map(i => text(i).text);
+            const hits = [];
+            for (const i of items) {
+                const l = box(i.icon.label);
+                for (const o of items) {
+                    const b = box(o.icon.icon);
+                    if (o !== i && l.x < b.x2 && b.x < l.x2 && l.y < b.y2 && b.y < l.y2)
+                        hits.push(text(i).text);
+                }
+            }
+            const most = Math.max(...items.map(i => text(i).get_layout().get_line_count()));
+            // A line that starts in the middle of a word.
+            const split = items.filter(i => text(i).get_layout().get_lines_readonly().some(l =>
+                l.start_index > 0 && !/[ -]/.test(new TextDecoder().decode(new TextEncoder().encode(text(i).text).slice(l.start_index - 1, l.start_index)))));
+            note(`${step} split words: ${split.map(i => text(i).text).join(', ') || 'none'}`);
+            note(`${step} most lines: ${most}, icon ${items[0]?.icon.iconSize}`);
+            note(`${step}: ${items.length} names, cut: ${cut.join(', ') || 'none'}, overlapping: ${hits.join(', ') || 'none'}`);
+        };
+        const folder = () => display.getAllItems().find(i => i.view);
+        at(0, () => Main.overview.showApps());
+        at(2000, () => { report('grid', display.getAllItems()); shot('before'); });
+        at(2600, () => folder().open());
+        at(4000, () => { report('folder', folder().view.getAllItems()); shot('after'); });
+        at(4600, () => folder()._dialog.popdown());
+        at(5400, () => { Main.overview.searchEntry.text = 'office'; });
+        at(8000, () => {
+            const found = [], walk = a => { if (a.app && a.icon) found.push(a); a.get_children().forEach(walk); };
+            walk(Main.overview._overview.controls._searchController._searchResults);
+            report('search', found); shot('search');
+        });
+        at(8600, () => {
+            Main.overview.searchEntry.text = '';
+            Main.extensionManager.disableExtension('full-names@beslintu.github.io');
+        });
+        at(10000, () => {
+            note(`off: GNOME's one-line names back: ${display.getAllItems().every(i => !i.icon.label.clutter_text.line_wrap)}`);
+            shot('done');
+        });
     }
 
     _fans(at, click, shot, drive) {

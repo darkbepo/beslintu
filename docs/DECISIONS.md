@@ -296,3 +296,8 @@ Updater) breaks default apps and Settings' own links, and can't reach snaps.
 Copies with the same file name in `/usr/share/ubuntu/applications` shadow the
 originals for both, survive updates, and are gone when the package is.
 Technical apps go in a folder rather than hidden, so search still finds them.
+
+## 0043: Wrap app names instead of shortening them
+GNOME cuts names after about 11 characters, which hides the part that explains
+the app. A small extension wraps them, so it also helps apps we don't rename
+and the longer Danish names; shorter names would have lost the explanation.

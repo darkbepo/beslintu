@@ -1,0 +1,7 @@
+{
+  "uuid": "full-names@beslintu.github.io",
+  "name": "Beslintu Full App Names",
+  "description": "App names in Show Apps and search wrap onto more lines instead of being cut off.",
+  "shell-version": ["50"],
+  "url": "https://github.com/darkbepo/beslintu"
+}

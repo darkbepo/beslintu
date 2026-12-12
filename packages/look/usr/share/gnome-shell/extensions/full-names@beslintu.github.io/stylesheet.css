@@ -1,0 +1,4 @@
+/* Names get almost the whole tile, so words like "(PowerPoint)" fit a line.
+   The tile itself keeps its 112 px, also in search results. The class is set
+   by extension.js only on icons with a name, so the panel is left alone. */
+.overview-tile.beslintu-full-name { padding-left: 2px; padding-right: 2px; min-width: 108px; }

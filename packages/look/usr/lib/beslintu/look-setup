@@ -44,6 +44,8 @@ enable_once look-setup-3 gjsosk@vishram1123.com
   enable_once look-setup-6 fans@beslintu.github.io
 # 7: the Volume boost button in the system menu.
 enable_once look-setup-7 volume-boost@beslintu.github.io
+# 9: full app names in Show Apps.
+enable_once look-setup-9 full-names@beslintu.github.io
 
 # 8: the System Tools folder in Show Apps, instead of GNOME's System and
 # Utilities. Other folders stay; the folder list is set last, so it never

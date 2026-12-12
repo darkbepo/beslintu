@@ -229,6 +229,11 @@ receives them as ordinary system updates.
   Danish names on a Danish system and English ones otherwise. Deleted ones stay
   gone and a user's own files are never overwritten. The empty documents are
   made by `scripts/make-templates` (A4, no language or author inside).
+- Full app names (`full-names@beslintu.github.io`, `beslintu-look`): names in
+  Show Apps, its folders and search wrap onto more lines instead of ending in
+  "…" (GNOME does that only under the mouse), and use nearly the whole tile.
+  Icon sizes and the grid stay GNOME's. `tests/headless-shell/run names`
+  checks that no name is cut or overlaps, on any screen size and language.
 - Volume boost (`volume-boost@beslintu.github.io`, `beslintu-look`): a button
   in the system menu that flips GNOME's own overamplification setting, so
   Settings > Sound always agrees and GNOME's slider stretches to 150 % by

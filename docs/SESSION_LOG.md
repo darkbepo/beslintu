@@ -2,6 +2,13 @@
 
 Newest at the top.
 
+## 2026-12-12: Full app names in Show Apps
+- By: Claude Code · manly-nvme
+- Done: App names in Show Apps, its folders and search wrap onto more lines instead of ending in "…" (new `full-names` extension, on for everyone). Checked in a headless shell in English and Danish and on three screen sizes.
+- Next: Every PC needs one log out and in after the update. Decide how to stop the dev disk dropping out. Repair Minimap's checkout. Desktop live check at home.
+- Blockers: The desktop checks need the owner at home.
+- Spec status: 015 done. 013 and 014 in-progress (waiting for the desktop check).
+
 ## 2026-12-12: Clearer names in Show Apps (M10)
 - By: Claude Code · manly-nvme
 - Done: Show Apps has names that say what apps do (English and Danish), a System Tools folder, and six apps hidden (spec 015). Old names still find them in search and file types open as before. Released as 2026.12.12.4 to testing and stable; this laptop updated. Qsynth hidden on this laptop only.
