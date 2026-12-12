@@ -138,12 +138,10 @@ gh_assets(){  # repo-url tag regex
 }
 
 # --- Universal Edit: the viewer and editors files open in, from GitHub -------
-# The default apps are in /etc/xdg/ubuntu-mimeapps.list. Testing channel only
-# until the owner opens it to every PC: drop the CHANNEL line then. Where it
-# is installed it stays current on any channel.
+# The default apps are in /etc/xdg/ubuntu-mimeapps.list. Every PC, both
+# channels; one the user removed stays removed (wanted).
 universal_edit(){
   local name=universal-edit tag ver cur url sum f free
-  installed $name || grep -qx 'CHANNEL=testing' /etc/beslintu/beslintu.conf 2>/dev/null || return 0
   wanted $name || return 0
   tag=$(gh_latest_tag "$UNIVERSAL_EDIT_REPO") || { log "$name: no answer from GitHub, will retry"; return 0; }
   ver=${tag#v}

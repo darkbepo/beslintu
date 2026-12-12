@@ -310,3 +310,8 @@ stay in LibreOffice, which keeps what Universal Edit's document editor can't.
 System-wide defaults instead of the app's own switch, so removing it or
 choosing another app needs no clean-up. It comes from GitHub releases because
 its apt repository was never published (no signing key).
+
+## 0045: Universal Edit on every PC
+After a night on the testing laptop (2026-12-13), and with 1.2.3 fixing the 3D
+view on Ubuntu 26.04, the owner opened it to the stable channel too. Same rules
+as on testing: 4 GB free first, checksum checked, never back once removed.

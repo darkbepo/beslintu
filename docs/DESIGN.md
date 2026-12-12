@@ -87,8 +87,8 @@ receives them as ordinary system updates.
   default browser and dock entry (schema override plus a once-per-user login
   script for existing users).
   The helper also installs Universal Edit (spec 016) from its newest GitHub
-  release, checked against the SHA-256 on the release page, on the testing
-  channel only for now. `/etc/xdg/ubuntu-mimeapps.list` makes it the default
+  release, checked against the SHA-256 on the release page, on every PC
+  (both channels). `/etc/xdg/ubuntu-mimeapps.list` makes it the default
   for pictures, video, music, PDF, text and 3D; a user's own choice wins, and
   where it isn't installed the usual apps open them. Office files, web pages
   and archives are left out. A system-wide setting skips its first-start

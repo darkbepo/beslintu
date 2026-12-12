@@ -251,7 +251,7 @@ rm -f /var/lib/beslintu/vendor-apps/parsec.etag
 OUT=$(DISCORD_URL=http://127.0.0.1:9/ PARSEC_URL=http://127.0.0.1:9/ $HELPER 2>&1); RC=$?
 if [ $RC -eq 0 ] && grep -q 'no answer' <<<"$OUT"; then pass "updater: exits 0 when offline"
 else fail "updater: exits 0 when offline"; echo "$OUT"; fi
-# Universal Edit (spec 016), from a fake GitHub: testing channel only for now.
+# Universal Edit (spec 016), from a fake GitHub, on both channels.
 if [ -e /etc/xdg/ubuntu-mimeapps.list ]; then
 uev(){ dpkg-query -W -f '${db:Status-Status} ${Version}' universal-edit 2>/dev/null; }
 ue(){ OUT=$("$@" $HELPER 2>&1 | grep universal-edit); }
@@ -260,28 +260,18 @@ ue_is(){  # what, expected state, expected words in the log
   else fail "Universal Edit: $1"; echo "  has '$(uev)', log: $OUT"; fi
 }
 UEM=/var/lib/beslintu/vendor-apps/universal-edit.done
-if [ "$CHANNEL" = testing ]; then
-  check "Universal Edit: installed by the bootstrap on testing" test "$(uev)" = "installed 1.0.0"
-else
-  check "Universal Edit: not installed on stable" bash -c '! dpkg -s universal-edit && ! test -e /var/lib/beslintu/vendor-apps/universal-edit.done'
-fi
-cp /etc/beslintu/beslintu.conf /tmp/ue.conf
-sed -i 's/^CHANNEL=.*/CHANNEL=testing/' /etc/beslintu/beslintu.conf
-ue env; [ "$CHANNEL" = testing ] || ue env
+check "Universal Edit: installed by the bootstrap on $CHANNEL" test "$(uev)" = "installed 1.0.0"
+ue env
 ue_is "nothing to do when current" "installed 1.0.0" "1.0.0 is up to date"
 fake_uedit 1.1.0 bad
 ue env; ue_is "a download that doesn't match its checksum is refused" "installed 1.0.0" "doesn't match its checksum"
 fake_uedit 1.2.0
 ue env UNIVERSAL_EDIT_FREE_MB=999999999; ue_is "too little disk space: waits" "installed 1.0.0" "MB free"
 ue env UNIVERSAL_EDIT_REPO=http://127.0.0.1:9/x; ue_is "offline: waits" "installed 1.0.0" "no answer from GitHub"
-sed -i 's/^CHANNEL=.*/CHANNEL=stable/' /etc/beslintu/beslintu.conf
-ue env; ue_is "a newer release is installed, also after moving to stable" "installed 1.2.0" "installed universal-edit 1.2.0"
+ue env; ue_is "a newer release is installed" "installed 1.2.0" "installed universal-edit 1.2.0"
 check "Universal Edit: no downloads left behind" bash -c '! ls -d /var/tmp/beslintu-universal-edit.*'
-apt-get purge -y universal-edit >/dev/null 2>&1; rm -f $UEM
-ue env; ue_is "never installed on stable" "" ""
-sed -i 's/^CHANNEL=.*/CHANNEL=testing/' /etc/beslintu/beslintu.conf; : > $UEM
+apt-get purge -y universal-edit >/dev/null 2>&1
 ue env; ue_is "removed by the user, it stays removed" "" ""
-cp /tmp/ue.conf /etc/beslintu/beslintu.conf
 apt-get install -y -qq python3-gi >/dev/null 2>&1
 OUT=$(python3 /tests/default-apps.py /etc/xdg 2>&1); RC=$?
 if [ $RC -eq 0 ]; then pass "default apps: $(grep -c '^PASS' <<<"$OUT") checks (Universal Edit, others kept, user's choice, gone)"

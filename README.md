@@ -15,8 +15,8 @@ updates. See `docs/DESIGN.md` and `docs/MILESTONES.md`; taking over the work:
   itself and warns in plain words when it's full or failing.
 - `beslintu-apps`: Brave and AnyDesk from their repos, Discord and Parsec kept
   current by a daily helper, Firefox removed, Brave as default browser;
-  Universal Edit as the app that opens pictures, video, music, PDFs and text
-  (testing channel for now);
+  Universal Edit as the app that opens pictures, video, music, PDFs, text and
+  3D models;
   LibreOffice saving Word, Excel and PowerPoint files, with fonts the size of
   Microsoft's; GSConnect to link Android phones and iPhones (KDE Connect app);
   on machines that log in automatically, apps stop asking for the keyring
