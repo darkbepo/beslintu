@@ -289,3 +289,10 @@ The right-click "New Document" menu in Files offers the same formats
 LibreOffice saves by default on Beslintu (spec 011), not OpenDocument, so a new
 file opens for anyone it is sent to. They are copied into each user's own
 templates folder once, because GNOME reads no system-wide one.
+
+## 0042: App names change through copies Ubuntu's session reads first
+Renaming or hiding an app by diverting its menu entry (as done for Software
+Updater) breaks default apps and Settings' own links, and can't reach snaps.
+Copies with the same file name in `/usr/share/ubuntu/applications` shadow the
+originals for both, survive updates, and are gone when the package is.
+Technical apps go in a folder rather than hidden, so search still finds them.

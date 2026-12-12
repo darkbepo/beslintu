@@ -34,5 +34,10 @@ if [ "$1" = configure ]; then
     --divert /usr/share/applications/update-manager.desktop.beslintu-hidden \
     --add /usr/share/applications/update-manager.desktop
 fi
+# Clearer names in Show Apps (spec 015): at install, and by trigger whenever a
+# package changes /usr/share/applications.
+if [ "$1" = configure ] || [ "$1" = triggered ]; then
+  /usr/lib/beslintu/app-names || true
+fi
 #DEBHELPER#
 exit 0

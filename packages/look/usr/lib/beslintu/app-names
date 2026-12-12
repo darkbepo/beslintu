@@ -1,0 +1,126 @@
+#!/usr/bin/python3
+"""app-names: clearer names in Show Apps, and some apps hidden (spec 015).
+
+Writes changed copies of menu entries into /usr/share/ubuntu/applications,
+which Ubuntu's session reads before the folders of packages and snaps. The
+originals stay untouched. Run again (dpkg trigger, path unit) it follows
+changed and removed originals. `app-names --remove` takes every copy away.
+"""
+import os
+import sys
+
+ROOT = os.environ.get("BESLINTU_APPS_ROOT", "")  # tests only
+OUT = ROOT + "/usr/share/ubuntu/applications"
+SOURCES = [ROOT + d for d in ("/usr/local/share/applications", "/usr/share/applications",
+                              "/var/lib/snapd/desktop/applications")]
+MARK = "X-Beslintu-AppNames=true"
+
+# id: (name, Danish name, extra Danish search words). The old name is always
+# added to the search words.
+RENAME = {
+    "libreoffice-writer": ("Writer (Word)", "Writer (Word)", "tekst;brev;dokument;"),
+    "libreoffice-calc": ("Calc (Excel)", "Calc (Excel)", "regneark;tabel;"),
+    "libreoffice-impress": ("Impress (PowerPoint)", "Impress (PowerPoint)", "præsentation;dias;"),
+    "libreoffice-draw": ("Draw (Diagrams)", "Draw (Diagrammer)", "tegning;diagram;"),
+    "org.gnome.Papers": ("PDF Viewer", "PDF-læser", "dokumentfremviser;dokument;"),
+    "simple-scan": ("Scanner", "Scanner", "dokumentskanner;skanner;skan;"),
+    "org.gnome.Characters": ("Emoji & Symbols", "Emojier og symboler", "tegn;"),
+    "net.nokyan.Resources": ("Task Manager", "Jobliste", "ressourcer;processer;hukommelse;"),
+    "anydesk": ("AnyDesk (Remote Help)", "AnyDesk (Fjernhjælp)", "fjernskrivebord;"),
+    "parsecd": ("Parsec (Remote Gaming)", "Parsec (Fjernspil)", "fjernskrivebord;"),
+    "heroic": ("Heroic (Epic & GOG)", "Heroic (Epic og GOG)", "spil;"),
+    "org.openrgb.OpenRGB": ("Lights (OpenRGB)", "Lys (OpenRGB)", "farver;"),
+    "org.coolercontrol.CoolerControl": ("Fans (CoolerControl)", "Blæsere (CoolerControl)", "ventilator;køling;"),
+    "org.gnome.baobab": ("What's Using Disk Space", "Hvad fylder på disken", "diskforbrug;plads;"),
+    "org.gnome.DiskUtility": ("Disks & USB Drives", "Diske og USB-drev", "formater;"),
+    "firmware-updater_firmware-updater": ("BIOS & Firmware Updates", "BIOS- og firmwareopdatering", "opdatering;"),
+    "nvidia-settings": ("NVIDIA Graphics", "NVIDIA-grafik", "grafikkort;skærmkort;"),
+    "org.gnome.Logs": ("System Logs", "Systemlogge", "logge;fejl;"),
+}
+HIDE = {
+    "libreoffice-startcenter", "libreoffice-math", "nm-connection-editor",
+    "gnome-language-selector", "org.gnome.Sysprof", "org.gnome.Yelp",
+}
+
+
+def change(text, app):
+    """The entry with its new name, or hidden. Only the main group changes;
+    actions such as New Window keep their own names."""
+    lines = text.splitlines()
+    start = lines.index("[Desktop Entry]") + 1
+    end = next((i for i in range(start, len(lines)) if lines[i].startswith("[")), len(lines))
+    main = lines[start:end]
+    get = lambda key: next((l.split("=", 1)[1].strip() for l in main if l.split("=", 1)[0].strip() == key), "")
+    if app in HIDE:
+        drop, add = ("NoDisplay",), ["NoDisplay=true"]
+    else:
+        name, danish, words = RENAME[app]
+        semi = lambda s: s if not s or s.endswith(";") else s + ";"
+        english = semi(get("Keywords")) + get("Name") + ";"
+        was = get("Name[da]")
+        words = semi(get("Keywords[da]")) + (was + ";" if was else "") + words
+        drop = ("Name", "Keywords")
+        add = [f"Name={name}", f"Name[da]={danish}", f"Keywords={english}", f"Keywords[da]={english}{words}"]
+    main = [l for l in main if l.split("=", 1)[0].split("[")[0].strip() not in drop]
+    return "\n".join(lines[:start] + add + [MARK] + main + lines[end:]) + "\n"
+
+
+def read(path):
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+def write(path, text):
+    if os.path.exists(path) and read(path) == text:
+        return
+    with open(path + ".new", "w", encoding="utf-8") as f:
+        f.write(text)
+    os.chmod(path + ".new", 0o644)
+    os.replace(path + ".new", path)
+
+
+def ours(path):
+    return MARK in read(path).splitlines()
+
+
+def mime_cache():
+    """File types of the copies: without this, GIO drops a shadowed app from
+    "Open With"."""
+    types = {}
+    for name in sorted(os.listdir(OUT)):
+        if name.endswith(".desktop"):
+            for line in read(f"{OUT}/{name}").splitlines():
+                if line.startswith("MimeType="):
+                    for t in filter(None, line[9:].strip().split(";")):
+                        types.setdefault(t, []).append(name)
+    return "[MIME Cache]\n" + "".join(f"{t}={';'.join(a)};\n" for t, a in sorted(types.items()))
+
+
+def main():
+    keep = set()
+    if "--remove" not in sys.argv:
+        os.makedirs(OUT, exist_ok=True)
+        for app in sorted([*RENAME, *HIDE]):
+            name = app + ".desktop"
+            source = next((f"{d}/{name}" for d in SOURCES if os.path.isfile(f"{d}/{name}")), None)
+            if not source or (os.path.exists(f"{OUT}/{name}") and not ours(f"{OUT}/{name}")):
+                continue
+            try:
+                write(f"{OUT}/{name}", change(read(source), app))
+                keep.add(name)
+            except (ValueError, OSError) as e:  # one odd entry: the original shows
+                print(f"app-names: {name}: {e}", file=sys.stderr)
+    if not os.path.isdir(OUT):
+        return
+    for name in os.listdir(OUT):
+        if name.endswith(".desktop") and name not in keep and ours(f"{OUT}/{name}"):
+            os.remove(f"{OUT}/{name}")
+    if keep:
+        write(f"{OUT}/mimeinfo.cache", mime_cache())
+    elif os.path.exists(f"{OUT}/mimeinfo.cache"):
+        os.remove(f"{OUT}/mimeinfo.cache")
+    if "--remove" in sys.argv and not os.listdir(OUT):
+        os.removedirs(OUT)
+
+
+main()

@@ -73,6 +73,14 @@ receives them as ordinary system updates.
   system runs from a USB disk without `beslintu-portable`, with the command
   that installs it. `vendor-apps` purges kdump-tools once: its crash-dump
   reservation (320 MB to 4 GB of RAM) is useless on a family PC.
+- App names (spec 015): `app-names` in `beslintu-look` writes renamed or
+  hidden copies of menu entries into `/usr/share/ubuntu/applications`, which
+  Ubuntu's session reads before the packages' and snaps' own folders, with a
+  `mimeinfo.cache` so file types keep their apps. The originals stay
+  untouched. It runs at install, by a dpkg trigger on
+  `/usr/share/applications` and by a path unit on the snaps' entries; the
+  lists are at the top of the script. Old names stay as search words, Danish
+  names come with it. `look-setup` makes the System Tools folder once per user.
 - `beslintu-apps` (recommended, removable): Brave's and AnyDesk's repos, a
   helper that installs Brave, AnyDesk, Discord and Parsec once and keeps
   Discord and Parsec current, Firefox removed and pinned away, Brave as

@@ -1,0 +1,6 @@
+[Unit]
+Description=Beslintu app names follow changed snap menu entries
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/beslintu/app-names

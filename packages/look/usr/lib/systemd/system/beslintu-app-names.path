@@ -1,0 +1,8 @@
+[Unit]
+Description=Beslintu app names: watch the snaps' menu entries
+
+[Path]
+PathChanged=/var/lib/snapd/desktop/applications
+
+[Install]
+WantedBy=paths.target

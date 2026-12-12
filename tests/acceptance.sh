@@ -594,6 +594,25 @@ OUT=$(python3 /tests/updater.py /usr/lib/beslintu/updater 2>&1); RC=$?
 if [ $RC -eq 0 ]; then pass "Beslintu Updater window logic: $(grep -c '^PASS' <<<"$OUT") checks"
 else fail "Beslintu Updater window logic"; grep FAIL -A2 <<<"$OUT"; fi
 check "Software Updater's entry put aside (one updater in the grid)" bash -c '[ "$(dpkg-divert --listpackage /usr/share/applications/update-manager.desktop)" = beslintu-look ] && ! test -e /usr/share/applications/update-manager.desktop'
+# Clearer names in Show Apps (spec 015): logic through GIO, then the real install.
+apt-get install -y -qq python3-gi desktop-file-utils >/dev/null 2>&1
+OUT=$(python3 /tests/app-names.py /usr/lib/beslintu/app-names 2>&1); RC=$?
+if [ $RC -eq 0 ]; then pass "app names: $(grep -c '^PASS' <<<"$OUT") checks"
+else fail "app names"; grep -A2 FAIL <<<"$OUT"; tail -3 <<<"$OUT"; fi
+NAMES=/usr/share/ubuntu/applications
+apt-get install -y -qq baobab >/dev/null 2>&1
+check "an app installed later gets its clearer name (dpkg trigger)" grep -qx "Name=What's Using Disk Space" $NAMES/org.gnome.baobab.desktop
+check "its menu copy is a valid entry, the original unchanged" bash -c "desktop-file-validate $NAMES/org.gnome.baobab.desktop && [ -z \"\$(dpkg --verify baobab | grep applications)\" ]"
+apt-get purge -y -qq baobab >/dev/null 2>&1
+check "the copy goes when its app is removed" test ! -e $NAMES/org.gnome.baobab.desktop
+check "app names follow snaps too" bash -c 'test -L /etc/systemd/system/paths.target.wants/beslintu-app-names.path && grep -qx PathChanged=/var/lib/snapd/desktop/applications /usr/lib/systemd/system/beslintu-app-names.path'
+if [ -d /usr/share/doc/coolercontrol ] && [ -d /usr/share/doc/openrgb ]; then
+check "lights and fans apps renamed" bash -c "grep -qx 'Name=Lights (OpenRGB)' $NAMES/org.openrgb.OpenRGB.desktop && grep -qx 'Name=Fans (CoolerControl)' $NAMES/org.coolercontrol.CoolerControl.desktop"
+fi
+rm -f /tmp/u/.local/state/beslintu/look-setup-8; printf "%s" "['System', 'Utilities', 'MyOwn']" > /tmp/ks/folder-children; look
+check "look login script: System Tools folder instead of System and Utilities, own folders kept" bash -c "grep -qx \"\['MyOwn', 'Beslintu-System-Tools'\]\" /tmp/ks/folder-children && grep -q org.gnome.Logs.desktop /tmp/ks/apps && test -s /usr/share/desktop-directories/Beslintu-System-Tools.directory"
+printf "%s" "['MyOwn']" > /tmp/ks/folder-children; look
+check "look login script: a removed System Tools folder stays gone" grep -qx "\['MyOwn'\]" /tmp/ks/folder-children
 check "look login script starts at login" grep -qx 'Exec=/usr/lib/beslintu/look-setup' /etc/xdg/autostart/beslintu-look-setup.desktop
 # TV colour (spec 007): full range on TVs that can show it; logic tested with gjs.
 TVC=/usr/lib/beslintu/tv-colour
@@ -719,7 +738,7 @@ LEFT=$(find /etc -iname '*beslintu*' 2>/dev/null)
 if [ -z "$LEFT" ]; then pass "no Beslintu files left in /etc"; else fail "left in /etc: $LEFT"; fi
 check "system settings files gone" bash -c "! ls $APT_CONF $UU_CONF $ZRAM_CONF $SYSCTL_CONF $JOURNAL_CONF /usr/lib/beslintu/update-now /usr/share/polkit-1/actions/org.beslintu.update.policy"
 check "hardware files gone (Fans menu)" bash -c '! ls /usr/share/gnome-shell/extensions/fans@beslintu.github.io 2>/dev/null'
-check "look files gone" bash -c '! ls /usr/share/gnome-shell/extensions/volume-boost@beslintu.github.io /usr/share/gnome-shell/extensions/dash-to-panel@jderose9.github.com /usr/share/gnome-shell/extensions/status-card@beslintu.github.io /usr/share/backgrounds/beslintu /usr/share/glib-2.0/schemas/91_beslintu-look.gschema.override /usr/share/gdm/dconf/95-beslintu-settings /usr/share/gnome-shell/extensions/login-eclipse@beslintu.github.io /usr/share/plymouth/themes/beslintu /usr/share/applications/beslintu-keyboard.desktop /usr/lib/beslintu/keyboard-toggle /usr/share/gnome-shell/extensions/gjsosk@vishram1123.com /usr/share/glib-2.0/schemas/org.gnome.shell.extensions.gjsosk.gschema.xml /usr/lib/beslintu/tv-colour /etc/xdg/autostart/beslintu-tv-colour.desktop /usr/lib/beslintu/power /usr/lib/systemd/system/beslintu-power.service /usr/share/applications/org.beslintu.TvColour.desktop /usr/lib/beslintu/updater /usr/share/applications/org.beslintu.Updater.desktop /usr/share/beslintu'
+check "look files gone" bash -c '! ls /usr/share/gnome-shell/extensions/volume-boost@beslintu.github.io /usr/share/gnome-shell/extensions/dash-to-panel@jderose9.github.com /usr/share/gnome-shell/extensions/status-card@beslintu.github.io /usr/share/backgrounds/beslintu /usr/share/glib-2.0/schemas/91_beslintu-look.gschema.override /usr/share/gdm/dconf/95-beslintu-settings /usr/share/gnome-shell/extensions/login-eclipse@beslintu.github.io /usr/share/plymouth/themes/beslintu /usr/share/applications/beslintu-keyboard.desktop /usr/lib/beslintu/keyboard-toggle /usr/share/gnome-shell/extensions/gjsosk@vishram1123.com /usr/share/glib-2.0/schemas/org.gnome.shell.extensions.gjsosk.gschema.xml /usr/lib/beslintu/tv-colour /etc/xdg/autostart/beslintu-tv-colour.desktop /usr/lib/beslintu/power /usr/lib/systemd/system/beslintu-power.service /usr/share/applications/org.beslintu.TvColour.desktop /usr/lib/beslintu/updater /usr/share/applications/org.beslintu.Updater.desktop /usr/share/beslintu /usr/lib/beslintu/app-names /usr/lib/systemd/system/beslintu-app-names.path /usr/lib/systemd/system/beslintu-app-names.service /usr/share/desktop-directories/Beslintu-System-Tools.directory /usr/share/ubuntu/applications/mimeinfo.cache' && check "no changed menu entries left" bash -c '! grep -rqs X-Beslintu-AppNames /usr/share/ubuntu'
 
 check "Ubuntu's name files back, unchanged" bash -c '[ "$(dpkg --verify base-files 2>&1)" = "$1" ] && ! ls /usr/lib/os-release.ubuntu /etc/issue.ubuntu /etc/issue.net.ubuntu /etc/lsb-release.ubuntu 2>/dev/null && [ "$(. /etc/os-release && echo "$NAME")" = Ubuntu ] && [ -z "$(dpkg-divert --list | grep beslintu)" ]' _ "$BF_VERIFY0"
 [ -n "${SPEC008:-}" ] && check "Ubuntu's help links, release offer and Pro advert back, unchanged" bash -c '! ls /etc/update-motd.d/*.ubuntu /etc/update-manager/*.ubuntu /etc/gnome-initial-setup/vendor.conf /usr/share/icons/hicolor/scalable/actions/ubuntu-mascot-light.svg /usr/share/glib-2.0/schemas/90_beslintu-base.gschema.override 2>/dev/null && test -x /etc/update-motd.d/10-help-text -a -x /etc/update-motd.d/91-contract-ua-esm-status && grep -qx Prompt=lts /etc/update-manager/release-upgrades && ! dpkg --verify ubuntu-release-upgrader-core ubuntu-pro-client 2>&1 | grep -q " /etc/"'

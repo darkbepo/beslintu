@@ -45,6 +45,20 @@ enable_once look-setup-3 gjsosk@vishram1123.com
 # 7: the Volume boost button in the system menu.
 enable_once look-setup-7 volume-boost@beslintu.github.io
 
+# 8: the System Tools folder in Show Apps, instead of GNOME's System and
+# Utilities. Other folders stay; the folder list is set last, so it never
+# names a folder without apps.
+if [ ! -e "$STATE/look-setup-8" ] && dirs=$(gsettings get org.gnome.desktop.app-folders folder-children 2>/dev/null); then
+  F=Beslintu-System-Tools
+  P=org.gnome.desktop.app-folders.folder:/org/gnome/desktop/app-folders/folders/$F/
+  for d in System Utilities $F; do dirs=$(printf '%s' "$dirs" | sed -E "s/'$d'(, )?//g; s/, \]/]/"); done
+  case "$dirs" in "[]"|"@as []") dirs="['$F']" ;; *) dirs=$(printf '%s' "$dirs" | sed "s/]\$/, '$F']/") ;; esac
+  gsettings set "$P" name "$F.directory" &&
+    gsettings set "$P" translate true &&
+    gsettings set "$P" apps "['org.gnome.baobab.desktop', 'org.gnome.DiskUtility.desktop', 'firmware-updater_firmware-updater.desktop', 'nvidia-settings.desktop', 'org.gnome.Logs.desktop', 'desktop-security-center_desktop-security-center.desktop', 'org.gnome.seahorse.Application.desktop', 'org.gnome.font-viewer.desktop']" &&
+    gsettings set org.gnome.desktop.app-folders folder-children "$dirs" && : > "$STATE/look-setup-8"
+fi
+
 # New Document in Files: GNOME shows the right-click menu only when the
 # templates folder holds files. Puts template $1 there as "$2" once per user, so
 # a deleted one stays gone; never over a user's own file.
