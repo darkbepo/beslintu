@@ -45,10 +45,18 @@
   .btn svg { width: 20px; height: 20px; }
   .meta { margin-top: 16px; font-size: 14px; color: #b3a5a7; }
   .meta a { color: #b3a5a7; }
+  /* Same back button as the other polisi.dk pages; a dark tint because it sits on the picture. */
+  .back {
+    position: fixed; top: 18px; left: 18px; z-index: 2; padding: 9px 14px; border-radius: 12px;
+    color: #cbbfc0; background: rgba(11,5,7,.45); border: 1px solid rgba(255,255,255,.14);
+    font-size: 13px; letter-spacing: .08em; line-height: 1.5; text-decoration: none; transition: color .2s, border-color .2s;
+  }
+  .back:hover, .back:focus-visible { color: #ff6b5e; border-color: rgba(224,27,36,.6); outline: none; }
   footer { padding: 24px; text-align: center; font-size: 13px; color: #8f8183; }
 </style>
 </head>
 <body>
+<a class="back" href="https://polisi.dk/">&larr; polisi.dk</a>
 <main>
   <h1>Beslintu</h1>
   <p>Get better. Get Beslintu.</p>
