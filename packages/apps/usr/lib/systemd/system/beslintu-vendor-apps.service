@@ -1,5 +1,5 @@
 [Unit]
-Description=Install Beslintu's apps once; keep Discord and Parsec up to date
+Description=Install Beslintu's apps once; keep the ones without an apt repo up to date
 Wants=network-online.target
 After=network-online.target
 

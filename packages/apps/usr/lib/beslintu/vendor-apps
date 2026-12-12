@@ -7,6 +7,8 @@
 #    kernel crash dumps (kdump-tools, they hold back RAM) once.
 #  - Keeps Discord and Parsec current from their vendors' download URLs
 #    (Brave and AnyDesk update through apt).
+#  - Installs Universal Edit and keeps it current from its GitHub releases
+#    (PCs on the testing channel only, for now).
 #  - Installs packages Beslintu added later once (install-once.d lists:
 #    printer drivers, LibreOffice, GSConnect, ...) and LibreOffice's
 #    translation for the machine's language.
@@ -20,6 +22,8 @@ set -u
 STATE=/var/lib/beslintu/vendor-apps
 DISCORD_URL=${DISCORD_URL:-https://discord.com/api/download?platform=linux&format=deb}
 PARSEC_URL=${PARSEC_URL:-https://builds.parsec.app/package/parsec-linux.deb}
+UNIVERSAL_EDIT_REPO=${UNIVERSAL_EDIT_REPO:-https://github.com/darkbepo/Universal-Edit}
+UNIVERSAL_EDIT_FREE_MB=${UNIVERSAL_EDIT_FREE_MB:-4096}   # 244 MB download, 1.2 GB installed
 POWER_SUPPLY=${BESLINTU_POWER_SUPPLY:-/sys/class/power_supply}   # tests: a fake tree
 export DEBIAN_FRONTEND=noninteractive
 APT=(apt-get -y -q -o DPkg::Lock::Timeout=600 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold)
@@ -119,6 +123,51 @@ if wanted parsec; then
     log "parsec: no answer from the download server, will retry"
   fi
 fi
+
+# Newest release of a GitHub project: its tag, from the releases page
+# redirect (GitHub's API refuses unauthenticated calls from some networks).
+gh_latest_tag(){  # repo-url
+  local u; u=$("${CURL[@]}" -I -o /dev/null -w '%{url_effective}' "$1/releases/latest" 2>/dev/null) || return 1
+  case $u in */releases/tag/?*) printf '%s' "${u##*/releases/tag/}" ;; *) return 1 ;; esac
+}
+# Download URLs of a release's assets whose names match an extended regex.
+gh_assets(){  # repo-url tag regex
+  "${CURL[@]}" "$1/releases/expanded_assets/$2" 2>/dev/null \
+    | grep -oE 'href="[^"]*/releases/download/[^"]+"' | sed -E 's/^href="//; s/"$//' \
+    | grep -E "/$3\$" | sed -E "s#^/#$(printf '%s' "$1" | sed -E 's#^(https?://[^/]+).*#\1#')/#"
+}
+
+# --- Universal Edit: the viewer and editors files open in, from GitHub -------
+# The default apps are in /etc/xdg/ubuntu-mimeapps.list. Testing channel only
+# until the owner opens it to every PC: drop the CHANNEL line then. Where it
+# is installed it stays current on any channel.
+universal_edit(){
+  local name=universal-edit tag ver cur url sum f free
+  installed $name || grep -qx 'CHANNEL=testing' /etc/beslintu/beslintu.conf 2>/dev/null || return 0
+  wanted $name || return 0
+  tag=$(gh_latest_tag "$UNIVERSAL_EDIT_REPO") || { log "$name: no answer from GitHub, will retry"; return 0; }
+  ver=${tag#v}
+  cur=$(dpkg-query -W -f '${Version}' $name 2>/dev/null)
+  if installed $name && dpkg --compare-versions "$cur" ge "$ver"; then log "$name $cur is up to date"; return 0; fi
+  free=$(df -Pm /opt /var/tmp 2>/dev/null | awk 'NR>1 && (min=="" || $4<min) {min=$4} END {print min+0}')
+  if [ "$free" -lt "$UNIVERSAL_EDIT_FREE_MB" ]; then
+    log "$name: needs $UNIVERSAL_EDIT_FREE_MB MB free, has $free MB, will retry"; return 0
+  fi
+  url=$(gh_assets "$UNIVERSAL_EDIT_REPO" "$tag" 'universal-edit_[0-9.]+_amd64\.deb' | head -1)
+  [ -n "$url" ] || { log "$name: release $tag has no package, will retry"; return 0; }
+  # GitHub lists each file's SHA-256 right after its link.
+  sum=$("${CURL[@]}" "$UNIVERSAL_EDIT_REPO/releases/expanded_assets/$tag" 2>/dev/null \
+    | grep -oE 'href="[^"]*"|sha256:[0-9a-f]{64}' \
+    | awk -v f="/${url##*/}\"" '/^href=/ {on=(substr($0, length($0)-length(f)+1)==f); next} on {sub(/^sha256:/, ""); print; exit}')
+  [ -n "$sum" ] || { log "$name: release $tag lists no checksum, will retry"; return 0; }
+  f=$(mktemp -d /var/tmp/beslintu-universal-edit.XXXXXX) || return 0   # too big for /tmp in RAM
+  chmod 755 "$f"
+  if ! "${CURL[@]}" --max-time 3600 -o "$f/$name.deb" "$url"; then log "$name: download failed, will retry"
+  elif [ "$(sha256sum "$f/$name.deb" | awk '{print $1}')" != "$sum" ]; then log "$name: $tag doesn't match its checksum, will retry"
+  else install_deb $name "$f/$name.deb"; fi
+  rm -rf "$f"
+}
+universal_edit
 
 # --- Packages Beslintu added later, once (install-once.d lists) -------------
 # Machines installed before a package became a Recommends get it once; one the

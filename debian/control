@@ -38,6 +38,8 @@ Description: Beslintu apps: Brave, AnyDesk, Discord and Parsec
  and Parsec up to date from their vendors with a daily timer. LibreOffice
  saves Word, Excel and PowerPoint files by default, with fonts the size of
  Microsoft's, and GSConnect links Android phones and iPhones (KDE Connect).
+ Pictures, video, music, PDFs and text open in Universal Edit where it is
+ installed (the testing channel, for now).
  .
  Removing this package leaves the apps installed and working.
 

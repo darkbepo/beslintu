@@ -42,9 +42,9 @@ viewer. Its Edit button opens its own editors. No outside editors are added
   current, like Discord. It checks the SHA-256 GitHub lists and the package
   name, and never reinstalls it after the user removes it.
 - It needs 4 GB free before the first install; otherwise it logs and retries.
-- Testing PCs only until the owner says otherwise: the step runs only where
-  the `resolute-testing` channel is set. Opening it to all is one line.
-- `libarchive-tools` goes in the install-once list.
+- Testing PCs only until the owner says otherwise: the first install happens
+  only where the testing channel is set; once installed it stays current anywhere. Opening it to all is one line.
+- `libarchive-tools` comes along by itself: the package recommends it.
 - Defaults are system-wide, in `/etc/xdg/ubuntu-mimeapps.list`, listing only
   the types above. A user's own choice still wins, and with the app gone the
   old apps take over again by themselves.

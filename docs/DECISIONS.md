@@ -301,3 +301,12 @@ Technical apps go in a folder rather than hidden, so search still finds them.
 GNOME cuts names after about 11 characters, which hides the part that explains
 the app. A small extension wraps them, so it also helps apps we don't rename
 and the longer Danish names; shorter names would have lost the explanation.
+
+## 0044: Universal Edit opens files, with its own editors
+One app shows and edits nearly every file. ArtCraft's apps were left out (by
+their own roadmaps alpha, with open bugs that damage files), and GIMP, Kdenlive
+and the like too: the owner wants Universal Edit's own editors. Office files
+stay in LibreOffice, which keeps what Universal Edit's document editor can't.
+System-wide defaults instead of the app's own switch, so removing it or
+choosing another app needs no clean-up. It comes from GitHub releases because
+its apt repository was never published (no signing key).

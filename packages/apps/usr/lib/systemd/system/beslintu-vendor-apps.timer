@@ -1,5 +1,5 @@
 [Unit]
-Description=Check for Discord and Parsec updates daily and after boot
+Description=Check for updates of apps without an apt repo daily and after boot
 
 [Timer]
 OnBootSec=10min

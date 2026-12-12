@@ -1,7 +1,7 @@
 # Beslintu games: the vendor-apps steps for Steam, Heroic, umu-launcher and
 # the 32-bit NVIDIA libraries. Sourced by vendor-apps (through
 # vendor-apps.d/50-games), which provides log, installed, done_once, mark,
-# wanted, APT, CURL and TMP. Defines functions only.
+# wanted, gh_latest_tag, gh_assets, APT, CURL and TMP. Defines functions only.
 GAMES=/usr/lib/beslintu/games
 HEROIC_REPO=${HEROIC_REPO:-https://github.com/Heroic-Games-Launcher/HeroicGamesLauncher}
 UMU_REPO=${UMU_REPO:-https://github.com/Open-Wine-Components/umu-launcher}
@@ -28,19 +28,6 @@ games_steam(){
   if "${APT[@]}" "${o[@]}" install steam-launcher steam-libs-amd64 steam-libs-i386 >"$TMP/steam.log" 2>&1; then
     mark steam-launcher; log "installed steam-launcher $(dpkg-query -W -f '${Version}' steam-launcher)"
   else log "could not install steam-launcher, will retry"; tail -3 "$TMP/steam.log"; fi
-}
-
-# Newest release of a GitHub project: its tag, from the releases page
-# redirect (GitHub's API refuses unauthenticated calls from some networks).
-gh_latest_tag(){  # repo-url
-  local u; u=$("${CURL[@]}" -I -o /dev/null -w '%{url_effective}' "$1/releases/latest" 2>/dev/null) || return 1
-  case $u in */releases/tag/?*) printf '%s' "${u##*/releases/tag/}" ;; *) return 1 ;; esac
-}
-# Download URLs of a release's assets whose names match an extended regex.
-gh_assets(){  # repo-url tag regex
-  "${CURL[@]}" "$1/releases/expanded_assets/$2" 2>/dev/null \
-    | grep -oE 'href="[^"]*/releases/download/[^"]+"' | sed -E 's/^href="//; s/"$//' \
-    | grep -E "/$3\$" | sed -E "s#^/#$(printf '%s' "$1" | sed -E 's#^(https?://[^/]+).*#\1#')/#"
 }
 
 # Install or update a set of release .debs from GitHub. Package names come

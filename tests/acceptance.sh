@@ -32,7 +32,7 @@ BESLINTU_PKGS(){ dpkg-query -W -f '${Package} ' 'beslintu-*' 2>/dev/null; }
 purge_all(){ apt-get purge -y $(BESLINTU_PKGS) >/dev/null 2>&1; rm -rf /var/lib/beslintu /var/lib/apt/lists/*_repo_* /var/lib/apt/lists/*_prev_*; }
 # base-files as the image ships it, to compare with after purge.
 BF_VERIFY0=$(dpkg --verify base-files 2>&1)
-APPS="brave-browser anydesk discord parsec"
+APPS="brave-browser anydesk discord parsec universal-edit"
 HELPER=/usr/lib/beslintu/vendor-apps
 # A rootless container sees the host's /sys; the helper reads this fake
 # power-supply tree instead, so the container is a desktop (no battery).
@@ -109,8 +109,19 @@ fake_proton(){  # tag [bad]: publish a fake Proton release as the newest
   echo $1 > $FAKE_GH/ge/proton/latest
 }
 fake_proton GE-Proton11-1
+# The same for Universal Edit (244 MB): a stand-in package with its menu entry.
+fake_uedit(){  # version [bad]: publish a stand-in release as the newest
+  local d=$FAKE_GH/ue/edit/v$1; rm -rf /tmp/ue; mkdir -p $d /tmp/ue/DEBIAN /tmp/ue/usr/share/applications
+  printf 'Package: universal-edit\nVersion: %s\nArchitecture: amd64\nMaintainer: test <t@t>\nDescription: stand-in\n' $1 > /tmp/ue/DEBIAN/control
+  printf '[Desktop Entry]\nType=Application\nName=Universal Edit\nExec=true %%f\n' > /tmp/ue/usr/share/applications/universal-edit.desktop
+  echo other > $d/UniversalEdit-setup.exe
+  dpkg-deb -b /tmp/ue $d/universal-edit_$1_amd64.deb >/dev/null; echo v$1 > $FAKE_GH/ue/edit/latest
+  if [ -n "${2:-}" ]; then : > $d/.bad; fi
+}
+fake_uedit 1.0.0
 python3 /tests/fake-releases.py $FAKE_GH $FAKE_PORT >/dev/null 2>&1 &
 export PROTON_REPO=http://127.0.0.1:$FAKE_PORT/ge/proton
+export UNIVERSAL_EDIT_REPO=http://127.0.0.1:$FAKE_PORT/ue/edit UNIVERSAL_EDIT_FREE_MB=1
 mkdir -p /etc/apt/keyrings
 curl -fsSLo /usr/share/keyrings/brave-browser-archive-keyring.gpg https://brave-browser-apt-release.s3.brave.com/brave-browser-archive-keyring.gpg
 curl -fsSLo /etc/apt/keyrings/keys.anydesk.com.asc https://keys.anydesk.com/repos/DEB-GPG-KEY
@@ -240,6 +251,43 @@ rm -f /var/lib/beslintu/vendor-apps/parsec.etag
 OUT=$(DISCORD_URL=http://127.0.0.1:9/ PARSEC_URL=http://127.0.0.1:9/ $HELPER 2>&1); RC=$?
 if [ $RC -eq 0 ] && grep -q 'no answer' <<<"$OUT"; then pass "updater: exits 0 when offline"
 else fail "updater: exits 0 when offline"; echo "$OUT"; fi
+# Universal Edit (spec 016), from a fake GitHub: testing channel only for now.
+if [ -e /etc/xdg/ubuntu-mimeapps.list ]; then
+uev(){ dpkg-query -W -f '${db:Status-Status} ${Version}' universal-edit 2>/dev/null; }
+ue(){ OUT=$("$@" $HELPER 2>&1 | grep universal-edit); }
+ue_is(){  # what, expected state, expected words in the log
+  if [ "$(uev)" = "$2" ] && grep -q "$3" <<<"$OUT"; then pass "Universal Edit: $1"
+  else fail "Universal Edit: $1"; echo "  has '$(uev)', log: $OUT"; fi
+}
+UEM=/var/lib/beslintu/vendor-apps/universal-edit.done
+if [ "$CHANNEL" = testing ]; then
+  check "Universal Edit: installed by the bootstrap on testing" test "$(uev)" = "installed 1.0.0"
+else
+  check "Universal Edit: not installed on stable" bash -c '! dpkg -s universal-edit && ! test -e /var/lib/beslintu/vendor-apps/universal-edit.done'
+fi
+cp /etc/beslintu/beslintu.conf /tmp/ue.conf
+sed -i 's/^CHANNEL=.*/CHANNEL=testing/' /etc/beslintu/beslintu.conf
+ue env; [ "$CHANNEL" = testing ] || ue env
+ue_is "nothing to do when current" "installed 1.0.0" "1.0.0 is up to date"
+fake_uedit 1.1.0 bad
+ue env; ue_is "a download that doesn't match its checksum is refused" "installed 1.0.0" "doesn't match its checksum"
+fake_uedit 1.2.0
+ue env UNIVERSAL_EDIT_FREE_MB=999999999; ue_is "too little disk space: waits" "installed 1.0.0" "MB free"
+ue env UNIVERSAL_EDIT_REPO=http://127.0.0.1:9/x; ue_is "offline: waits" "installed 1.0.0" "no answer from GitHub"
+sed -i 's/^CHANNEL=.*/CHANNEL=stable/' /etc/beslintu/beslintu.conf
+ue env; ue_is "a newer release is installed, also after moving to stable" "installed 1.2.0" "installed universal-edit 1.2.0"
+check "Universal Edit: no downloads left behind" bash -c '! ls -d /var/tmp/beslintu-universal-edit.*'
+apt-get purge -y universal-edit >/dev/null 2>&1; rm -f $UEM
+ue env; ue_is "never installed on stable" "" ""
+sed -i 's/^CHANNEL=.*/CHANNEL=testing/' /etc/beslintu/beslintu.conf; : > $UEM
+ue env; ue_is "removed by the user, it stays removed" "" ""
+cp /tmp/ue.conf /etc/beslintu/beslintu.conf
+apt-get install -y -qq python3-gi >/dev/null 2>&1
+OUT=$(python3 /tests/default-apps.py /etc/xdg 2>&1); RC=$?
+if [ $RC -eq 0 ]; then pass "default apps: $(grep -c '^PASS' <<<"$OUT") checks (Universal Edit, others kept, user's choice, gone)"
+else fail "default apps"; grep -A1 -E 'FAIL|Error' <<<"$OUT"; fi
+check "Universal Edit doesn't ask to take Office and web files" grep -qx 'asked_default_viewer=true' "/etc/xdg/UniversalEdit/Universal Edit.conf"
+fi
 # Updates on demand (spec 014): the real command on this machine.
 OUT=$(python3 /tests/update-now.py /usr/lib/beslintu/update-now 2>&1); RC=$?
 if [ $RC -eq 0 ]; then pass "update command: $(grep -c '^PASS' <<<"$OUT") checks with fake apt, snap and helper"
