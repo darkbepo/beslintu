@@ -2,6 +2,13 @@
 
 Newest at the top.
 
+## 2026-12-12: Dev disk dropped out during a release
+- By: Claude Code · manly-nvme
+- Done: Volume boost released as 2026.12.12.1 (testing and stable). The dev disk stopped saving at 20:18 and the laptop hung; afterwards the Beslintu repo had 18 empty git objects (refetched from GitHub, now clean). Minimap's checkout lost several files; good copies are in its agent worktree.
+- Next: Decide how to stop the disk dropping out (UAS off for the JMicron bridge, or cable/port/heat). Repair Minimap's checkout. Update this laptop to 2026.12.12.1. Desktop live check at home.
+- Blockers: The desktop checks need the owner at home.
+- Spec status: 013 and 014 in-progress (waiting for the desktop check).
+
 ## 2026-12-12: Volume boost button, Updater and website fixes
 - By: Claude Code · manly-nvme
 - Done: A "Volume boost" button in the system menu (volume up to 150 %). The Updater's Details log stays inside its window (2026.12.11.5). beslintu.polisi.dk has the same back button as the other polisi.dk pages.
