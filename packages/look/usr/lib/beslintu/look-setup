@@ -44,4 +44,35 @@ enable_once look-setup-3 gjsosk@vishram1123.com
   enable_once look-setup-6 fans@beslintu.github.io
 # 7: the Volume boost button in the system menu.
 enable_once look-setup-7 volume-boost@beslintu.github.io
+
+# New Document in Files: GNOME shows the right-click menu only when the
+# templates folder holds files. Puts template $1 there as "$2" once per user, so
+# a deleted one stays gone; never over a user's own file.
+add_template() {
+  [ -e "$STATE/template-$1" ] && return 0
+  dir=$(xdg-user-dir TEMPLATES 2>/dev/null) || return 0
+  case "$dir" in
+    /*) ;;
+    *) return 0 ;;
+  esac
+  # The home folder itself means "no such folder" (deleted earlier): a new one.
+  if [ "${dir%/}" = "${HOME%/}" ]; then
+    dir=${HOME%/}/$FOLDER
+    xdg-user-dirs-update --set TEMPLATES "$dir" || return 0
+  fi
+  mkdir -p "$dir" || return 0
+  if [ ! -e "$dir/$2" ]; then
+    cp "/usr/share/beslintu/templates/$1" "$dir/$2" || return 0
+  fi
+  : > "$STATE/template-$1"
+}
+case "${LC_ALL:-${LC_MESSAGES:-$LANG}}" in
+  da*) FOLDER=Skabeloner TEXT=Tekstdokument WORD=Word-dokument EXCEL=Excel-regneark POWERPOINT=PowerPoint-præsentation ;;
+  *) FOLDER=Templates TEXT="Text document" WORD="Word document" EXCEL="Excel spreadsheet" POWERPOINT="PowerPoint presentation" ;;
+esac
+add_template text.txt "$TEXT.txt"
+# The Office ones once LibreOffice is there (the helper installs it later).
+command -v lowriter >/dev/null && add_template word.docx "$WORD.docx"
+command -v localc >/dev/null && add_template excel.xlsx "$EXCEL.xlsx"
+command -v loimpress >/dev/null && add_template powerpoint.pptx "$POWERPOINT.pptx"
 exit 0

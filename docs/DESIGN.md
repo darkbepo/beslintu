@@ -214,6 +214,13 @@ receives them as ordinary system updates.
   group just above DING's window (found by its `customJS_ding` marker) and is
   put back there on every restack; normal windows still cover it. The look
   login script turns it on once where it is installed.
+- New Document in Files (`beslintu-look`): GNOME shows that right-click menu
+  only when the user's templates folder has files, and Ubuntu's is empty. The
+  look login script puts an empty text file there, and once LibreOffice is
+  installed an empty Word, Excel and PowerPoint file, each once per user, with
+  Danish names on a Danish system and English ones otherwise. Deleted ones stay
+  gone and a user's own files are never overwritten. The empty documents are
+  made by `scripts/make-templates` (A4, no language or author inside).
 - Volume boost (`volume-boost@beslintu.github.io`, `beslintu-look`): a button
   in the system menu that flips GNOME's own overamplification setting, so
   Settings > Sound always agrees and GNOME's slider stretches to 150 % by

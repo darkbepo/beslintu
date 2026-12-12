@@ -23,7 +23,8 @@ updates. See `docs/DESIGN.md` and `docs/MILESTONES.md`; taking over the work:
   red theme, eclipse wallpaper and lock screen, and the status card (free disk
   space, CPU and GPU temperature and power use on the desktop), as defaults users can change;
   also the login screen, boot splash and a floating On-Screen Keyboard (Show Apps
-  or the panel button); full-range colour on TVs that can show it (asked once per TV).
+  or the panel button); full-range colour on TVs that can show it (asked once per TV);
+  right-click > New Document in Files (text, Word, Excel, PowerPoint).
 - `beslintu-games`: Steam (Valve's repo), Heroic for Epic, GOG and Amazon games,
   and Windows games and installers that open with Proton by double-click (their
   games then appear in the app menu); GameMode, and the 32-bit NVIDIA libraries

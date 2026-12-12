@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
 Name=Beslintu look setup
-Comment=Once per user: Beslintu dock apps
+Comment=Once per user: Beslintu dock apps, extensions and document templates
 Exec=/usr/lib/beslintu/look-setup
 NoDisplay=true

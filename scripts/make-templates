@@ -1,0 +1,67 @@
+#!/usr/bin/python3
+# make-templates: writes the empty documents behind "New Document" in Files.
+# The outputs are committed. Needs LibreOffice and python3-uno.
+#
+#   scripts/make-templates
+#
+# A4, and no language written in, so a new document takes the user's own
+# language for spell checking. No author and no dates either.
+import os, re, shutil, subprocess, sys, tempfile, time, uno, zipfile
+from com.sun.star.beans import PropertyValue
+
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../packages/look/usr/share/beslintu/templates")
+KINDS = {"word.docx": ("swriter", "MS Word 2007 XML"),
+         "excel.xlsx": ("scalc", "Calc MS Excel 2007 XML"),
+         "powerpoint.pptx": ("simpress", "Impress MS PowerPoint 2007 XML")}
+
+def prop(name, value):
+    p = PropertyValue(); p.Name = name; p.Value = value
+    return p
+
+def clean(path):
+    with zipfile.ZipFile(path) as z:
+        parts = [(i.filename, z.read(i)) for i in z.infolist()]
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, data in parts:
+            if name.endswith(".xml"):
+                s = data.decode()
+                s = re.sub(r"<w:lang [^>]*/>", "", s)
+                s = re.sub(r' (?:altLang|lang)="[^"]*"', "", s)
+                if name == "docProps/core.xml":
+                    s = re.sub(r"<(dcterms:\w+|dc:\w+|cp:(?!coreProperties)\w+)(?: [^>]*)?(?:/>|>[^<]*</\1>)", "", s)
+                data = s.encode()
+            z.writestr(zipfile.ZipInfo(name, (2026, 1, 1, 0, 0, 0)), data, zipfile.ZIP_DEFLATED)
+
+with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+    pipe = f"beslintu-templates-{os.getpid()}"
+    office = subprocess.Popen(["soffice", "--headless", "--norestore", f"-env:UserInstallation=file://{tmp}/profile",
+                               f"--accept=pipe,name={pipe};urp;"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    local = uno.getComponentContext()
+    resolver = local.ServiceManager.createInstanceWithContext("com.sun.star.bridge.UnoUrlResolver", local)
+    for _ in range(120):
+        try:
+            ctx = resolver.resolve(f"uno:pipe,name={pipe};urp;StarOffice.ComponentContext"); break
+        except Exception:
+            time.sleep(0.5)
+    else:
+        office.kill(); sys.exit("LibreOffice did not start")
+    desktop = ctx.ServiceManager.createInstanceWithContext("com.sun.star.frame.Desktop", ctx)
+    os.makedirs(OUT, exist_ok=True)
+    for name, (app, filt) in KINDS.items():
+        doc = desktop.loadComponentFromURL(f"private:factory/{app}", "_blank", 0, (prop("Hidden", True),))
+        if app != "simpress":
+            pages = doc.StyleFamilies.getByName("PageStyles")
+            for i in range(pages.Count):
+                page = pages.getByIndex(i)
+                if not page.IsLandscape and page.Width > 20000:  # not the envelope style
+                    page.Width, page.Height = 21000, 29700
+        doc.storeToURL(f"file://{tmp}/{name}", (prop("FilterName", filt),))
+        doc.close(True)
+        clean(f"{tmp}/{name}")
+        shutil.copyfile(f"{tmp}/{name}", f"{OUT}/{name}")
+    open(f"{OUT}/text.txt", "w").close()
+    try:
+        desktop.terminate()
+    except Exception:
+        pass
+    office.wait(timeout=30)

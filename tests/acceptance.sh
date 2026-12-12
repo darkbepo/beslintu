@@ -552,6 +552,29 @@ check "look login script turns the Fans menu on where beslintu-hardware is insta
 printf "%s" "['x@y']" > /tmp/ks/enabled-extensions; look
 check "look login script: the Fans menu turned off stays off" grep -qx "\['x@y'\]" /tmp/ks/enabled-extensions
 [ -n "$FANS_FAKE" ] && rmdir $FANSX
+# New Document in Files: templates put in the user's templates folder once each.
+# lowriter & co. are stand-ins: LibreOffice's documents come once it is there.
+TPL=/usr/share/beslintu/templates
+check "templates are real Word, Excel and PowerPoint files, the text one is empty" python3 -c "
+import os, zipfile
+for f, part in (('word.docx', 'word/document.xml'), ('excel.xlsx', 'xl/workbook.xml'), ('powerpoint.pptx', 'ppt/presentation.xml')):
+    assert zipfile.ZipFile('$TPL/' + f).read(part)
+assert os.path.getsize('$TPL/text.txt') == 0"
+newuser(){ rm -rf /tmp/u; mkdir -p /tmp/u/.config; [ -z "$1" ] || echo "XDG_TEMPLATES_DIR=\"$1\"" > /tmp/u/.config/user-dirs.dirs; }
+files(){ [ "$(ls -1 "$1" 2>/dev/null | LC_ALL=C sort | paste -sd'|')" = "$2" ]; }
+newuser '$HOME/Templates'; look
+check "look login script: text template for a user without a templates folder yet" files /tmp/u/Templates "Text document.txt"
+for a in lowriter localc loimpress; do printf '#!/bin/sh\n' > /tmp/ks/$a; chmod +x /tmp/ks/$a; done
+rm -f "/tmp/u/Templates/Text document.txt"; echo mine > "/tmp/u/Templates/Word document.docx"; look
+check "look login script: Office templates once LibreOffice is there, a deleted one stays gone" files /tmp/u/Templates "Excel spreadsheet.xlsx|PowerPoint presentation.pptx|Word document.docx"
+check "look login script: a user's own template isn't overwritten" grep -qx mine "/tmp/u/Templates/Word document.docx"
+rm -rf /tmp/u/Templates; look
+check "look login script: a templates folder deleted later stays gone" test ! -e /tmp/u/Templates
+newuser '$HOME/Skabeloner'; LANG=da_DK.UTF-8 look
+check "look login script: Danish names in the user's own templates folder" files /tmp/u/Skabeloner "Excel-regneark.xlsx|PowerPoint-præsentation.pptx|Tekstdokument.txt|Word-dokument.docx"
+newuser '$HOME/'; LANG=da_DK.UTF-8 look
+check "look login script: templates folder made again where there is none, never the home folder" bash -c 'test -f /tmp/u/Skabeloner/Tekstdokument.txt && ! ls /tmp/u/*.* 2>/dev/null && grep -qx "XDG_TEMPLATES_DIR=\"\$HOME/Skabeloner\"" /tmp/u/.config/user-dirs.dirs'
+rm -f /tmp/ks/lowriter /tmp/ks/localc /tmp/ks/loimpress
 # The status card: our own extension, on by default; its logic tested with gjs.
 CARD=/usr/share/gnome-shell/extensions/status-card@beslintu.github.io
 check "status card installed system-wide" bash -c "test -s $CARD/extension.js && test -s $CARD/card.js && test -s $CARD/stylesheet.css"
@@ -696,7 +719,7 @@ LEFT=$(find /etc -iname '*beslintu*' 2>/dev/null)
 if [ -z "$LEFT" ]; then pass "no Beslintu files left in /etc"; else fail "left in /etc: $LEFT"; fi
 check "system settings files gone" bash -c "! ls $APT_CONF $UU_CONF $ZRAM_CONF $SYSCTL_CONF $JOURNAL_CONF /usr/lib/beslintu/update-now /usr/share/polkit-1/actions/org.beslintu.update.policy"
 check "hardware files gone (Fans menu)" bash -c '! ls /usr/share/gnome-shell/extensions/fans@beslintu.github.io 2>/dev/null'
-check "look files gone" bash -c '! ls /usr/share/gnome-shell/extensions/volume-boost@beslintu.github.io /usr/share/gnome-shell/extensions/dash-to-panel@jderose9.github.com /usr/share/gnome-shell/extensions/status-card@beslintu.github.io /usr/share/backgrounds/beslintu /usr/share/glib-2.0/schemas/91_beslintu-look.gschema.override /usr/share/gdm/dconf/95-beslintu-settings /usr/share/gnome-shell/extensions/login-eclipse@beslintu.github.io /usr/share/plymouth/themes/beslintu /usr/share/applications/beslintu-keyboard.desktop /usr/lib/beslintu/keyboard-toggle /usr/share/gnome-shell/extensions/gjsosk@vishram1123.com /usr/share/glib-2.0/schemas/org.gnome.shell.extensions.gjsosk.gschema.xml /usr/lib/beslintu/tv-colour /etc/xdg/autostart/beslintu-tv-colour.desktop /usr/lib/beslintu/power /usr/lib/systemd/system/beslintu-power.service /usr/share/applications/org.beslintu.TvColour.desktop /usr/lib/beslintu/updater /usr/share/applications/org.beslintu.Updater.desktop'
+check "look files gone" bash -c '! ls /usr/share/gnome-shell/extensions/volume-boost@beslintu.github.io /usr/share/gnome-shell/extensions/dash-to-panel@jderose9.github.com /usr/share/gnome-shell/extensions/status-card@beslintu.github.io /usr/share/backgrounds/beslintu /usr/share/glib-2.0/schemas/91_beslintu-look.gschema.override /usr/share/gdm/dconf/95-beslintu-settings /usr/share/gnome-shell/extensions/login-eclipse@beslintu.github.io /usr/share/plymouth/themes/beslintu /usr/share/applications/beslintu-keyboard.desktop /usr/lib/beslintu/keyboard-toggle /usr/share/gnome-shell/extensions/gjsosk@vishram1123.com /usr/share/glib-2.0/schemas/org.gnome.shell.extensions.gjsosk.gschema.xml /usr/lib/beslintu/tv-colour /etc/xdg/autostart/beslintu-tv-colour.desktop /usr/lib/beslintu/power /usr/lib/systemd/system/beslintu-power.service /usr/share/applications/org.beslintu.TvColour.desktop /usr/lib/beslintu/updater /usr/share/applications/org.beslintu.Updater.desktop /usr/share/beslintu'
 
 check "Ubuntu's name files back, unchanged" bash -c '[ "$(dpkg --verify base-files 2>&1)" = "$1" ] && ! ls /usr/lib/os-release.ubuntu /etc/issue.ubuntu /etc/issue.net.ubuntu /etc/lsb-release.ubuntu 2>/dev/null && [ "$(. /etc/os-release && echo "$NAME")" = Ubuntu ] && [ -z "$(dpkg-divert --list | grep beslintu)" ]' _ "$BF_VERIFY0"
 [ -n "${SPEC008:-}" ] && check "Ubuntu's help links, release offer and Pro advert back, unchanged" bash -c '! ls /etc/update-motd.d/*.ubuntu /etc/update-manager/*.ubuntu /etc/gnome-initial-setup/vendor.conf /usr/share/icons/hicolor/scalable/actions/ubuntu-mascot-light.svg /usr/share/glib-2.0/schemas/90_beslintu-base.gschema.override 2>/dev/null && test -x /etc/update-motd.d/10-help-text -a -x /etc/update-motd.d/91-contract-ua-esm-status && grep -qx Prompt=lts /etc/update-manager/release-upgrades && ! dpkg --verify ubuntu-release-upgrader-core ubuntu-pro-client 2>&1 | grep -q " /etc/"'

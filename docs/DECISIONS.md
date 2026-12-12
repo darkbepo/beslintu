@@ -283,3 +283,9 @@ Beslintu Updater runs all of it in one click and takes Software Updater's
 place in the app grid (diverted, still installed for update-notifier). It
 always asks for the admin password, so nobody at the PC installs things
 without it, and asks before any update that removes packages.
+
+## 0041: New Document templates are Word, Excel and PowerPoint files
+The right-click "New Document" menu in Files offers the same formats
+LibreOffice saves by default on Beslintu (0034), not OpenDocument, so a new
+file opens for anyone it is sent to. They are copied into each user's own
+templates folder once, because GNOME reads no system-wide one.
