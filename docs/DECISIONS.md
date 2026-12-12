@@ -286,6 +286,6 @@ without it, and asks before any update that removes packages.
 
 ## 0041: New Document templates are Word, Excel and PowerPoint files
 The right-click "New Document" menu in Files offers the same formats
-LibreOffice saves by default on Beslintu (0034), not OpenDocument, so a new
+LibreOffice saves by default on Beslintu (spec 011), not OpenDocument, so a new
 file opens for anyone it is sent to. They are copied into each user's own
 templates folder once, because GNOME reads no system-wide one.
