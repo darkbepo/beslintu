@@ -1,8 +1,7 @@
 # 015: Easy to find apps
 
-Status: in-progress
+Status: done
 Blocked by: None
-Claimed by: Claude Code · manly-nvme · 2026-12-12 21:47
 Milestone: M10
 Goals: G6, G1, G2
 
@@ -48,7 +47,7 @@ result back through GIO (names, Danish, search, default app, hidden).
 `tests/acceptance.sh` checks install, trigger, folder and purge.
 
 ## Acceptance
-- [ ] Names, folder and hidden apps as listed, in English and Danish.
-- [ ] Old names still find the app; file types open as before.
-- [ ] Follows package and snap updates; gone after removal.
-- [ ] Released to testing and stable, installed on this laptop.
+- [x] Names, folder and hidden apps as listed, in English and Danish.
+- [x] Old names still find the app; file types open as before.
+- [x] Follows package and snap updates; gone after removal.
+- [x] Released to testing and stable, installed on this laptop.

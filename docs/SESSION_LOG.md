@@ -2,6 +2,13 @@
 
 Newest at the top.
 
+## 2026-12-12: Clearer names in Show Apps (M10)
+- By: Claude Code · manly-nvme
+- Done: Show Apps has names that say what apps do (English and Danish), a System Tools folder, and six apps hidden (spec 015). Old names still find them in search and file types open as before. Released as 2026.12.12.4 to testing and stable; this laptop updated. Qsynth hidden on this laptop only.
+- Next: Other PCs get the names with their next update and the folder at the next login. Decide how to stop the dev disk dropping out. Repair Minimap's checkout. Desktop live check at home.
+- Blockers: The desktop checks need the owner at home.
+- Spec status: 015 done. 013 and 014 in-progress (waiting for the desktop check).
+
 ## 2026-12-12: New Document in Files
 - By: Claude Code · manly-nvme
 - Done: Right-click > New Document in Files offers an empty text, Word, Excel and PowerPoint file, for new and existing users (Danish names on a Danish system). Released as 2026.12.12.2 to testing and stable; this laptop updated, without a disk drop-out.

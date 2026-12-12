@@ -48,4 +48,4 @@
 ## M10: Easy to find apps
 - Goals: G6, G1, G2
 - Done when: Show Apps has names that say what each app does, a System Tools folder for the technical ones and no apps nobody opens (spec 015), on stable and on this laptop.
-- Status: active
+- Status: done
