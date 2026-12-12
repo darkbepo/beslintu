@@ -44,3 +44,8 @@
 - Goals: G1, G2
 - Done when: a Beslintu Updater app in the app grid updates apt, Beslintu's install helper and snaps in one click, replacing Software Updater there (spec 014), released and used on the desktop PC.
 - Status: active
+
+## M10: Easy to find apps
+- Goals: G6, G1, G2
+- Done when: Show Apps has names that say what each app does, a System Tools folder for the technical ones and no apps nobody opens (spec 015), on stable and on this laptop.
+- Status: active
