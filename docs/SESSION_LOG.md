@@ -2,6 +2,13 @@
 
 Newest at the top.
 
+## 2026-12-13: Universal Edit opens your files, on testing (M11)
+- By: Claude Code · manly-nvme
+- Done: Universal Edit 1.2.2 is installed and kept current on testing PCs, and pictures, video, music, PDFs, text and 3D files open in it (2026.12.12.7). Tried one file of each kind and its Edit button; all worked except 3D.
+- Next: Fix the 3D view in Universal Edit (its spec 016, ticket 01) and release it. Then decide whether family PCs get it. After that clipboard history, shortcuts, Files actions and Toolbench, each with its own spec.
+- Blockers: 3D files show no model on Ubuntu 26.04 until Universal Edit is fixed. The desktop checks need the owner at home.
+- Spec status: 016 in-progress (3D view left). 013 and 014 in-progress (waiting for the desktop check).
+
 ## 2026-12-12: Full app names in Show Apps
 - By: Claude Code · manly-nvme
 - Done: App names in Show Apps, its folders and search wrap onto more lines instead of ending in "…" (new `full-names` extension, on for everyone). Checked in a headless shell in English and Danish and on three screen sizes.

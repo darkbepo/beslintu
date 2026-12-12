@@ -2,7 +2,6 @@
 
 Status: in-progress
 Blocked by: None
-Claimed by: Claude Code · manly-nvme · 2026-12-12 23:33
 Milestone: M11
 Goals: G6, G1, G2
 
@@ -67,12 +66,20 @@ Seams: the `vendor-apps` script run against a fake release server in
 - By hand on this laptop: open one file of each kind and press Edit.
 
 ## Acceptance
-- [ ] Installed and kept current on testing; nothing on stable PCs.
+- [x] Installed and kept current on testing; nothing on stable PCs.
 - [ ] Files open as in the table; a user's own choice is kept.
-- [ ] No question on first start.
-- [ ] Removing it brings the old apps back.
-- [ ] Opening a photo, a PDF and a text file timed on this laptop, and what is
+- [x] No question on first start.
+- [x] Removing it brings the old apps back.
+- [x] Opening a photo, a PDF and a text file timed on this laptop, and what is
       slow or broken listed as tickets in Universal Edit.
 
 ## Comments
 - 2026-12-12: Approved by the owner.
+- 2026-12-13: Released to testing as 2026.12.12.7. One file of each kind opened
+  in a hidden GNOME session on this laptop, no question asked, and Edit opened
+  the right editor. Window after 0.6 to 1.1 s; 0.3 to 0.5 s when the app is
+  already open. Removing the app was tested with stand-in apps, not by
+  uninstalling it here.
+- 2026-12-13: Open: 3D files show no model, because the app's bundled
+  `libstdc++` keeps Ubuntu 26.04's graphics driver from loading. Universal Edit
+  spec 016, ticket 01. This spec closes when that is released.
