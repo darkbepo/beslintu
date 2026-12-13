@@ -172,5 +172,5 @@ with the owner in a throwaway prototype (variant B, "swirling corona"):
   the owner's approval of this spec and its test seams.
 - 2026-12-13: Approved by the owner, with the 0.3 W limit. Split into
   tickets 01-07.
-- 2026-12-13: The owner wants his own version (the same picture with their name)
+- 2026-12-13: The owner wants their own version (the same picture with their name)
   animated too: recognised by a fingerprint of the sun's area, not by name.
