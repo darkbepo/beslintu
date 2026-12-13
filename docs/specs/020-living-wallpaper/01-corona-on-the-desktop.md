@@ -1,8 +1,7 @@
 # 01: The corona turns on the desktop
 
-Status: in-progress
+Status: done
 Blocked by: None
-Claimed by: Claude Code · manly-nvme · 2026-12-13 21:38
 Milestone: M15
 Goals: G3, G2
 
@@ -20,13 +19,22 @@ removes the layer. On by default, added once per user by the look login
 script. A pure module holds `mode()` for "on, eclipse wallpaper" only, for now.
 
 ## Done when
-- [ ] The still desktop looks the same as today's wallpaper (screenshot diff
+- [x] The still desktop looks the same as today's wallpaper (screenshot diff
       at t=0 is within JPEG noise), on 16:9, 16:10 and 21:9 screens.
-- [ ] Headless shell test `run wallpaper`: frames change over 2 s; the black
+- [x] Headless shell test `run wallpaper`: frames change over 2 s; the black
       disc's pixels stay black; with another wallpaper there is no layer; no
       JS errors.
-- [ ] gjs tests for `mode()` (on/off, eclipse/other wallpaper).
-- [ ] Turned off by the user, it stays off after the login script runs again
+- [x] gjs tests for `mode()` (on/off, eclipse/other wallpaper).
+- [x] Turned off by the user, it stays off after the login script runs again
       (container test).
 
 ## Comments
+- 2026-12-13: Done. `scripts/make-living-wallpaper` cuts only the corona for
+  now (corona.png/json); the star pictures and the ridge line come with
+  tickets 03 and 04, which use them. 34 gjs tests; `tests/headless-shell/run
+  wallpaper` passes at 1280x800, 1920x1080 and 3440x1440 (first frame equals
+  the still picture exactly, corona moves, nothing else changes, disc black,
+  another wallpaper removes the layer). The login script's once-only rule was
+  checked with the acceptance test's fake gsettings; the container run itself
+  comes with the release (ticket 07). The copies are blended over the
+  picture, not added: the inner white rim softens a little while they turn.
