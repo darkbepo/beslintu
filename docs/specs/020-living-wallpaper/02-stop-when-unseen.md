@@ -1,7 +1,8 @@
 # 02: It stops when nobody can see it, and slows down on battery
 
-Status: ready-for-agent
-Blocked by: 01
+Status: in-progress
+Blocked by: None
+Claimed by: Claude Code · manly-nvme · 2026-12-13 21:48
 Milestone: M15
 Goals: G2, G3
 
