@@ -267,16 +267,17 @@ receives them as ordinary system updates.
   tests it in a real Shell.
 - Living wallpaper (spec 020, `living-wallpaper@beslintu.github.io`,
   `beslintu-look`): on Beslintu's eclipse wallpaper (shown as "zoom"), two
-  faint copies of the corona, cut from the lock image by
+  copies of the corona, cut from the lock image by
   `scripts/make-living-wallpaper`, turn opposite ways over the picture's own
-  corona and breathe, 10 times a second. The picture's 300 brightest stars
+  corona (150°/min and 90°/min) and breathe (±55 % over 5 s), 10 times a
+  second (round 2 of the prototype, "Middle"). The picture's 300 brightest stars
   (above the hills, clear of the glare) twinkle in place, each with its own
   rhythm: over each lies a "bright" picture (the star with its own light
   added) and a "dark" one (the sky behind it, from a median filter); fading
   one of them in makes the star brighter or fainter, by at most 0.45 of its
   light. At opacity 0 nothing changes, so the still picture is untouched.
-  Rare events play one at a time on one running screen, on average every
-  60 s (30-90 s, weights ship 3, shooting star 3, nova 2, black hole 1, only
+  Events play one at a time on one running screen, on average every
+  25 s (12.5-37.5 s, weights ship 3, shooting star 3, nova 2, black hole 1, only
   those that exist; half as often on battery, never while stopped), placed
   in open sky: on the screen, clear of the sun's glare (1.3 x its radius) and
   above the hills' ridge line from `stars.json`. While a ship or shooting star

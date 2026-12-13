@@ -146,12 +146,12 @@ export function coronaBox(screen, info) {
 }
 
 // The two turning copies of the corona at time t (ms): angle in degrees,
-// opacity 0..255. From the prototype's variant B: the rays turn 60°/min, a
-// second copy the other way at 0.6 x the speed and 0.7 x the strength, both
-// at 0.7 x 0.6 strength, breathing ±35 % over 7 s.
+// opacity 0..255. From the prototype's round 2 ("Middle"): the rays turn
+// 150°/min, a second copy the other way at 0.6 x the speed and 0.7 x the
+// strength, both at full (x 0.6) strength, breathing ±55 % over 5 s.
 // The copies fade in over the first 3 s, so the start looks exactly like the
 // still picture.
-const RAYS = 60, STRENGTH = 0.7, BREATH = 0.35, BREATH_MS = 7000, FADE_IN_MS = 3000;
+const RAYS = 150, STRENGTH = 1, BREATH = 0.55, BREATH_MS = 5000, FADE_IN_MS = 3000;
 const COPIES = [[1, 1], [-0.6, 0.7]];
 export function corona(t) {
     const breath = 1 + BREATH * Math.sin(2 * Math.PI * t / BREATH_MS);
@@ -199,7 +199,7 @@ export function starCells(i, cols, cell) {
 // One at a time, on average every EVENT_EVERY ms (0.5-1.5 x), by weight. Only
 // the events that exist so far can be picked (`available`). The wait only
 // counts down while a screen runs, at half the pace on battery (eventRate).
-export const EVENT_EVERY = 60000;
+export const EVENT_EVERY = 25000;      // round 2 ("Middle"); was 60 s
 export const EVENT_WEIGHTS = {ship: 3, meteor: 3, nova: 2, hole: 1};
 // Events that move across the sky want a smoother frame rate while they last.
 export const MOVING = ['ship', 'meteor'];

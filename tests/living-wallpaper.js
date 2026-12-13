@@ -117,8 +117,8 @@ check('cells: bright above dark, rows of cols', [M.starCells(0, 20, 25), M.starC
     check('only events that exist are picked', new Set(Array.from({length: 500}, () => M.pickEvent(R, ['meteor']))), new Set(['meteor']));
     check('no events exist: none picked', M.pickEvent(R, []), null);
     const waits = Array.from({length: 5000}, () => M.nextWait(R));
-    check('waits 30-90 s, about 60 s on average', [Math.min(...waits) >= 30000, Math.max(...waits) <= 90000,
-        Math.abs(waits.reduce((a, b) => a + b) / waits.length - 60000) < 1500], [true, true, true]);
+    check('waits 12.5-37.5 s, about 25 s on average', [Math.min(...waits) >= 12500, Math.max(...waits) <= 37500,
+        Math.abs(waits.reduce((a, b) => a + b) / waits.length - 25000) < 700], [true, true, true]);
     check('the same seed, the same draws', [M.seeded(7)(), M.seeded(7)()], [M.seeded(7)(), M.seeded(7)()]);
     // run the scheduler for a simulated hour at 10 frames a second
     const run = (modes, ms, endAfter = 1000) => {
@@ -141,7 +141,8 @@ check('cells: bright above dark, rows of cols', [M.starCells(0, 20, 25), M.starC
         return {started, overlap};
     };
     const hour = run(['full'], 3600000);
-    check('about one event a minute', hour.started.length >= 50 && hour.started.length <= 70, true);
+    check('about one event every 25 s (about 144 an hour)', hour.started.length >= 125 && hour.started.length <= 160, true);
+    check('on battery about one every 50 s', Math.abs(run(['slow'], 3600000).started.length - 72) <= 10, true);
     check('one at a time, even with long events', run(['full'], 3600000, 45000).overlap, false);
     check('half as often on battery', Math.abs(run(['slow'], 3600000).started.length - hour.started.length / 2) <= 8, true);
     check('no events while stopped', run(['stopped', 'stopped'], 3600000).started.length, 0);
@@ -294,17 +295,17 @@ for (const s of [{x: 0, y: 0, width: 1920, height: 1080}, {x: 1920, y: 0, width:
 const c0 = M.corona(0), c60 = M.corona(60000);
 check('two copies', c0.length, 2);
 check('at the start, unturned and invisible: the still picture', c0.map(c => [c.angle, c.opacity]), [[0, 0], [0, 0]]);
-check('fading in after 1.5 s', M.corona(1500).every(c => c.opacity > 0) && M.corona(1500)[0].opacity < M.corona(3000)[0].opacity, true);
-check('after a minute: 60° one way, 36° the other', c60.map(c => Math.round(c.angle)), [60, 324]);
+check('fading in after 1.5 s (half of the same breath 5 s later)', M.corona(1500).every(c => c.opacity > 0) && Math.abs(M.corona(1500)[0].opacity - M.corona(6500)[0].opacity / 2) <= 1, true);
+check('after a minute: 150° one way, 90° the other', c60.map(c => Math.round(c.angle)), [150, 270]);
 check('angles stay within 0..360 after a long time', M.corona(3.6e9).every(c => c.angle >= 0 && c.angle < 360), true);
 let lo = 255, hi = 0;
-for (let t = 7000; t < 14000; t += 50) {
+for (let t = 5000; t < 10000; t += 50) {
     const o = M.corona(t)[0].opacity;
     lo = Math.min(lo, o); hi = Math.max(hi, o);
 }
-check('first copy breathes between about 70 and 145', [Math.abs(lo - 70) <= 2, Math.abs(hi - 145) <= 2], [true, true]);
+check('first copy breathes deeply, between about 69 and 237', [Math.abs(lo - 69) <= 2, Math.abs(hi - 237) <= 2], [true, true]);
 check('second copy is fainter', M.corona(1234).every((c, i, a) => i === 0 || c.opacity < a[0].opacity), true);
-check('breath repeats every 7 s', M.corona(8750)[0].opacity === M.corona(15750)[0].opacity, true);
+check('breath repeats every 5 s', M.corona(8750)[0].opacity === M.corona(13750)[0].opacity, true);
 check('frame rate is 10', M.FPS, 10);
 
 // the same picture in another file (the owner's own version with a name on it)
