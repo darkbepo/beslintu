@@ -54,3 +54,8 @@
 - Goals: G6, G1, G2
 - Done when: pictures, video, music, PDFs, text and 3D models open in Universal Edit on every Beslintu PC, with its own editors behind Edit (spec 016).
 - Status: done
+
+## M12: Feels familiar
+- Goals: G6, G3
+- Done when: Windows' everyday shortcuts, Files' right-click actions and clipboard history work on every Beslintu PC, and the installer ISO's wallpaper has no name on it (specs 017, 018).
+- Status: planned
