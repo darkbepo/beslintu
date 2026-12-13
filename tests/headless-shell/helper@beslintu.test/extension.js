@@ -55,7 +55,7 @@ export default class X {
             // floating keyboard.
             const touch = Clutter.get_default_backend().get_default_seat()
                 .create_virtual_device(Clutter.InputDeviceType.TOUCHSCREEN_DEVICE);
-            at(20000, () => {
+            const tapField = () => {
                 const w = global.display.focus_window;
                 if (!w)
                     return;
@@ -63,13 +63,21 @@ export default class X {
                 const x = r.x + r.width / 2, y = r.y + r.height * 0.7;
                 touch.notify_touch_down(GLib.get_monotonic_time(), 0, x, y);
                 touch.notify_touch_up(GLib.get_monotonic_time() + 80000, 0);
-            });
+            };
+            const kb = () => Main.extensionManager.lookup('gjsosk@vishram1123.com')?.stateObj?.Keyboard;
+            Main.inputMethod.connect('input-panel-state', (_o, st) => note(`DBG panel-state ${st}`));
+            at(20000, tapField);
             at(23000, () => {
                 note(`brave window: ${title || 'NONE'}`);
                 note(`text field reported: ${seen}`);
-                note(`keyboard opened by a tap: ${!!Main.extensionManager.lookup('gjsosk@vishram1123.com')?.stateObj?.Keyboard?.opened}`);
+                note(`keyboard opened by a tap: ${!!kb()?.opened}`);
                 shot('after');
             });
+            // Closed with its X, a tap on the still-focused field brings it back.
+            at(24000, () => { kb()?.close(); if (kb()) kb().closedFromButton = true; });
+            at(26000, () => note(`closed with its X: ${kb()?.opened === false}`));
+            at(26500, tapField);
+            at(29500, () => { note(`opened again by a tap: ${!!kb()?.opened}`); shot('again'); });
             return;
         }
 
@@ -683,7 +691,49 @@ export default class X {
             bg.reset('picture-uri');
             bg.reset('picture-uri-dark');
         });
-        at(15500, () => { note(`eclipse again, layers: ${layers().length}`); shot('done'); });
+        at(15500, () => note(`eclipse again, layers: ${layers().length}`));
+        // Nobody can see it: a maximized window, the overview, the lock screen
+        // stop it (no timer, the corona stands still); afterwards it runs again,
+        // carrying on from where it stopped.
+        const live = () => Main.extensionManager.lookup(UUID)?.stateObj;
+        const angle = () => layers()[0]?.get_child_at_index(0)?.rotation_angle_z ?? null;
+        const check = (what, wantRunning, extra = '') => {
+            const a0 = angle();
+            at(700, () => {
+                const moved = angle() !== a0, timer = !!live()?._timer;
+                const ok = wantRunning ? moved && timer : !moved && !timer;
+                note(`${what}: ${ok ? (wantRunning ? 'runs' : 'stopped') : `WRONG (timer ${timer}, moved ${moved})`}${extra}`);
+            });
+        };
+        const cover = () => global.get_window_actors().map(a => a.meta_window)
+            .find(w => w?.get_title() === 'Wallpaper cover');
+        let before;
+        at(16000, () => check('empty desktop', true));
+        at(17000, () => Gio.Subprocess.new(['gjs', '-m',
+            `${import.meta.url.replace('file://', '').replace(/[^/]*$/, '')}window-target.js`], Gio.SubprocessFlags.NONE));
+        at(19000, () => note(`cover window: ${!!cover()}`));
+        at(19100, () => check('normal-size window', true));
+        at(20000, () => { before = angle(); cover()?.maximize(); });
+        at(21000, () => check('maximized window', false));
+        at(22000, () => cover()?.unmaximize());
+        at(23000, () => {
+            const jump = Math.abs(angle() - before);
+            note(`resumes without a jump: ${jump < 5}`);
+            check('window back to normal size', true);
+        });
+        at(24000, () => cover()?.delete(global.get_current_time()));
+        at(25000, () => Main.overview.show());
+        at(26500, () => check('overview', false));
+        at(27500, () => Main.overview.hide());
+        at(29000, () => check('overview closed', true));
+        at(30000, () => Main.screenShield.lock(false));
+        at(32500, () => {
+            const timer = !!live()?._timer, shown = layers().some(l => l.visible && l.mapped);
+            note(`lock screen: ${!timer && !shown ? 'stopped' : `WRONG (timer ${timer}, shown ${shown})`}`);
+        });
+        at(33000, () => Main.screenShield.deactivate(false));
+        at(36000, () => check('unlocked', true));
+        at(37500, () => shot('done'));
     }
 
     disable() {}
