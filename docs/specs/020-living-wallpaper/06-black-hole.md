@@ -1,7 +1,8 @@
 # 06: The black hole
 
-Status: ready-for-agent
-Blocked by: 04
+Status: in-progress
+Blocked by: None
+Claimed by: Claude Code · manly-nvme · 2026-12-13 22:21
 Milestone: M15
 Goals: G3, G2
 
