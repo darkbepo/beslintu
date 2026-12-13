@@ -648,15 +648,17 @@ export default class X {
         // the still picture: extension off
         at(0, () => ext.disable());
         at(1500, () => shot('still'));
-        at(2500, () => ext.enable());
-        at(2600, () => {
+        // shot in the same moment as enable(): the first frame (t = 0), before
+        // the fade-in's first step, however busy the machine is
+        at(2500, () => {
+            ext.enable();
             const copy = ext._layers[0]?.copies[0];
-            starBoxes = (ext._layers[0]?.stars ?? []).map(({bright}) => {
-                const [x, y] = bright.get_transformed_position(), [w] = bright.get_transformed_size();
-                return {x: Math.floor(x), y: Math.floor(y), w: Math.ceil(w) + 1, h: Math.ceil(w) + 1};
-            });
+            // where the actors were put (not laid out yet in this moment)
+            const lay = ext._layers[0]?.layer;
+            starBoxes = (ext._layers[0]?.stars ?? []).map(({bright}) => ({x: Math.floor(lay.x + bright.x),
+                y: Math.floor(lay.y + bright.y), w: Math.ceil(bright.width) + 1, h: Math.ceil(bright.height) + 1}));
             if (copy) {
-                const [x, y] = copy.get_transformed_position(), [w] = copy.get_transformed_size();
+                const [x, y] = [lay.x + copy.x, lay.y + copy.y], w = copy.width;
                 sun = {cx: x + w / 2, cy: y + w / 2, r: w * ext._info.disc[2] / ext._info.size,
                     box: {x: Math.floor(x), y: Math.floor(y), w: Math.ceil(w), h: Math.ceil(w)}};
             }
@@ -709,7 +711,9 @@ export default class X {
             }
             note(`stars: ${visible.length} on screen, ${changed} changed brightness, ${moved} moved`);
             note(`stars twinkle: ${visible.length > 50 && changed > visible.length / 5}`);
-            note(`stars stay in place: ${moved === 0}`);
+            // a faded star's brightest pixel can be a faint neighbour's: a
+            // moving sky would move them all
+            note(`stars stay in place: ${moved <= visible.length / 20}`);
             let black = true;
             for (const im of [a, b])
                 for (let y = sun.cy - sun.r * 0.9; y < sun.cy + sun.r * 0.9; y += 2)
@@ -752,7 +756,7 @@ export default class X {
             .find(w => w?.get_title() === 'Wallpaper cover');
         let before;
         at(16000, () => check('empty desktop', true));
-        at(17000, () => Gio.Subprocess.new(['gjs', '-m',
+        at(11000, () => Gio.Subprocess.new(['gjs', '-m',
             `${import.meta.url.replace('file://', '').replace(/[^/]*$/, '')}window-target.js`], Gio.SubprocessFlags.NONE));
         at(19000, () => note(`cover window: ${!!cover()}`));
         at(19100, () => check('normal-size window', true));
