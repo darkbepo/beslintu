@@ -242,6 +242,32 @@ check('cells: bright above dark, rows of cols', [M.starCells(0, 20, 25), M.starC
         picks.every(p => p && M.inSky(sk2, p[0], p[1], M.NOVA_R)), true);
     check('different novae pick different stars', new Set(picks.map(p => p.join())).size > 20, true);
     check('the same random source, the same star', ns.every(p => p.join() === ns[0].join()), true);
+    // the black hole (ticket 06)
+    const hs = Array.from({length: 501}, (_, i) => M.hole(i * 100));
+    check('the black hole starts and ends as empty sky', [hs[0].bend, hs[0].core, hs[0].lit, hs[500].bend, hs[500].core, hs[500].lit, hs[500].done], [0, 0, 0, 0, 0, 0, true]);
+    check('space bends first, then the shadow, then the disc lights up',
+        [hs[15].bend > 0 && hs[15].core === 0, hs[40].core > 0 && hs[40].lit === 0, hs[80].lit > 0], [true, true, true]);
+    check('in the middle it is all there', [hs[250].bend, hs[250].core, hs[250].lit, hs[250].mag], [1, 1, 1, 1.7]);
+    check('it goes the other way round: the disc fades before the shadow, space last',
+        [hs[485].lit === 0 && hs[485].core > 0, hs[495].core === 0 && hs[495].bend > 0], [true, true]);
+    check('it changes slowly, never in a jump', hs.every((h, i) => i === 0 || (Math.abs(h.bend - hs[i - 1].bend) < 0.03 &&
+        Math.abs(h.core - hs[i - 1].core) < 0.03 && Math.abs(h.lit - hs[i - 1].lit) < 0.03)), true);
+    check('its clumps flow through neighbouring phases', hs.every(h => h.phase[1] === (h.phase[0] + 1) % M.HOLE_PHASES && h.phase[2] >= 0 && h.phase[2] < 1), true);
+    const hr = M.seeded(13);
+    let holeBad = 0, holes = 0;
+    for (const scr of screens) {
+        const sk = M.sky(scr, SI2, ST2.ridge);
+        for (let i = 0; i < 40; i++) {
+            const h = M.holePlan(sk, hr);
+            if (!h)
+                continue;
+            holes++;
+            const corners = [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]].map(([a, b]) => [h.x + a * h.L * 0.7, h.y + b * h.L * 0.7]);
+            if (h.R < 10 || h.R > 14 || Math.abs(h.tilt) > 8 * Math.PI / 180 + 1e-9 || !corners.every(([x, y]) => M.inSky(sk, x, y, 0)))
+                holeBad++;
+        }
+    }
+    check('black holes: 10-14 px, tilted at most 8°, the whole bent square in open sky (24 screens)', [holeBad, holes > 800], [0, true]);
 }
 
 // cover: like GNOME's zoom, on several screen shapes

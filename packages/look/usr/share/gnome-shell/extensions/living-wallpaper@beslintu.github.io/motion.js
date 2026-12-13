@@ -424,3 +424,38 @@ export function novaStar(s, screen, info, stars, rand) {
     }
     return cand.length ? cand[Math.floor(rand() * cand.length)] : null;
 }
+
+// ---- The black hole (ticket 06) ---------------------------------------------
+// From the prototype, Interstellar-like, 50 s in all. Space bends first (the
+// stars around the spot pushed outward, up to 1.7 x, over 10 s), the shadow
+// grows from 2 s, the disc and its lensed bands light up from 6 s; it all
+// goes the same way at the end. Its clumps flow round: eight prebaked phases,
+// crossfaded in turn (a full turn of the pattern every 2π / 1.1 s).
+export const HOLE_MS = 50000;
+export const HOLE_PHASES = 8;
+export const HOLE_CELL = 10;    // its pictures are 10 R square
+const clamp01 = v => Math.min(1, Math.max(0, v));
+export function hole(t) {
+    const age = t / 1000, left = HOLE_MS / 1000 - age;
+    const bend = smooth(clamp01(Math.min(age / 10, left / 10)));
+    const q = ((age * 1.1 / (2 * Math.PI / HOLE_PHASES)) % HOLE_PHASES + HOLE_PHASES) % HOLE_PHASES;
+    const lo = Math.floor(q) % HOLE_PHASES;
+    return {
+        bend,
+        mag: 1 + 0.7 * bend,
+        lit: smooth(clamp01(Math.min((age - 6) / 9, (left - 2) / 9))),
+        core: smooth(clamp01(Math.min((age - 2) / 9, (left - 1) / 9))),
+        phase: [lo, (lo + 1) % HOLE_PHASES, q - Math.floor(q)],
+        done: t >= HOLE_MS,
+    };
+}
+
+// Where: a spot in open sky with room for the whole bent square (6.5 R round
+// it); R 10-14 px, the disc tilted up to 8°, either side the brighter one.
+export function holePlan(s, rand) {
+    const R = 10 + rand() * 4, L = R * 6.5;
+    const p = skyPoint(s, rand, L);
+    if (!p)
+        return null;
+    return {x: p[0], y: p[1], R, L, tilt: (-8 + rand() * 16) * Math.PI / 180, dir: rand() < 0.5 ? 1 : -1};
+}

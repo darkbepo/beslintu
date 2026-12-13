@@ -14,11 +14,11 @@
 // only moves while it runs, so it carries on from where it stopped.
 //
 // Now and then a rare event plays in the sky of one screen, one at a time
-// (a shooting star, a far-away ship, a nova). While something moves it draws 30 frames a
+// (a shooting star, a far-away ship, a nova, a black hole). While something moves it draws 30 frames a
 // second, then back to 10. For tests and the curious, Looking Glass can start
 // one now:
 //   Main.extensionManager.lookup('living-wallpaper@beslintu.github.io')
-//       .stateObj.startEvent('meteor')   // or 'ship', 'nova'
+//       .stateObj.startEvent('meteor')   // or 'ship', 'nova', 'hole'
 //
 // Decisions live in motion.js; this file reads settings and screens, places
 // actors and moves them. Any error removes the layer and leaves the still
@@ -28,8 +28,10 @@ import Cogl from 'gi://Cogl';
 import GdkPixbuf from 'gi://GdkPixbuf';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import GObject from 'gi://GObject';
 import Graphene from 'gi://Graphene';
 import Meta from 'gi://Meta';
+import Shell from 'gi://Shell';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
@@ -37,6 +39,37 @@ import * as Motion from './motion.js';
 
 Gio._promisify(Gio.File.prototype, 'read_async');
 Gio._promisify(GdkPixbuf.Pixbuf, 'new_from_stream_at_scale_async', 'new_from_stream_finish');
+
+// The black hole's bending of space: over a copy of GNOME's own background
+// in a small square, the stars round the middle are pushed outward (the
+// picture magnified up to 1.7 x), fading to the untouched picture at the
+// square's edge (the prototype's mask: full at R, 0.8 halfway, 0 at L).
+const LENS_DECLARATIONS = `
+uniform float mag;
+uniform float bend;
+uniform float inner;
+`;
+const LENS_CODE = `
+vec2 c = vec2(0.5, 0.5);
+vec2 d = cogl_tex_coord_in[0].xy - c;
+float r = length(d) * 2.0;
+vec4 orig = texture2D(cogl_sampler0, cogl_tex_coord_in[0].xy);
+vec4 bent = texture2D(cogl_sampler0, c + d / mag);
+float k = clamp((r - inner) / (1.0 - inner), 0.0, 1.0);
+float w = r >= 1.0 ? 0.0 : (k < 0.5 ? mix(1.0, 0.8, k * 2.0) : mix(0.8, 0.0, (k - 0.5) * 2.0));
+cogl_color_out = mix(orig, bent, w * bend);
+`;
+const LensEffect = GObject.registerClass(class LensEffect extends Shell.GLSLEffect {
+    vfunc_build_pipeline() {
+        this.add_glsl_snippet(Cogl.SnippetHook.FRAGMENT, LENS_DECLARATIONS, LENS_CODE, true);
+    }
+
+    setValues(mag, bend, inner) {
+        this._loc ??= ['mag', 'bend', 'inner'].map(n => this.get_uniform_location(n));
+        [mag, bend, inner].forEach((v, i) => this.set_uniform_float(this._loc[i], 1, [v]));
+        this.queue_repaint();
+    }
+});
 
 export default class LivingWallpaper extends Extension {
     enable() {
@@ -328,6 +361,7 @@ export default class LivingWallpaper extends Extension {
         meteor: '_startMeteor',
         ship: '_startShip',
         nova: '_startNova',
+        hole: '_startHole',
     };
 
     _events(dt) {
@@ -348,23 +382,25 @@ export default class LivingWallpaper extends Extension {
     }
 
     // Start an event on a screen now; false when it has no place there.
-    _begin(kind, screen) {
+    _begin(kind, screen, opts = {}) {
         const l = this._layers[screen], start = LivingWallpaper.EVENTS[kind];
         if (!l || !start)
             return false;
         const m = Main.layoutManager.monitors[screen];
         const sky = Motion.sky(m, this._info, this._stars?.ridge ?? {step: 1, y: [m.height * 10]});
-        const ev = this[start](l.layer, sky, m);
+        const ev = this[start](l.layer, sky, m, opts, screen);
         if (!ev)
             return false;
-        this._event = {kind, screen, t: 0, ...ev};
-        ev.step(0);
+        // opts.at: start partway through (tests: a 50 s black hole at 25 s)
+        this._event = {kind, screen, t: opts.at ?? 0, ...ev};
+        ev.step(this._event.t);
         this._sync();
         return true;
     }
 
     _end() {
         this._event?.actor?.destroy();
+        this._event?.extra?.destroy();
         this._event = null;
         this._sched = Motion.eventDone(this._sched);
         this._sync();
@@ -372,14 +408,16 @@ export default class LivingWallpaper extends Extension {
 
     // The debug hook: start an event now, on the first screen that runs (or
     // the first screen). Ends one already playing. Not in any menu.
-    startEvent(kind) {
+    // startEvent('hole', {lens: false}) shows the black hole without bending;
+    // {at: ms} starts partway through.
+    startEvent(kind, opts = {}) {
         if (!this._layers.length || !LivingWallpaper.EVENTS[kind])
             return false;
         if (this._event)
             this._end();
         const i = Math.max(0, this._layers.findIndex(l => l.mode !== 'stopped'));
         this._sched = {...this._sched, busy: true};
-        if (this._begin(kind, i))
+        if (this._begin(kind, i, opts))
             return true;
         this._sched = Motion.eventDone(this._sched);
         return false;
@@ -480,6 +518,74 @@ export default class LivingWallpaper extends Extension {
                 ring.rotation_angle_z = n.ringAngle;
                 ring.opacity = Math.round(255 * n.ringAlpha);
                 return !n.done;
+            },
+        };
+    }
+
+    // The black hole: its pictures in a frame tilted with its disc (and
+    // mirrored for which side comes towards us), and under the stars the
+    // bending of space, if the lens effect can be made.
+    _startHole(layer, sky, monitor, opts, screen) {
+        const plan = opts.plan ?? Motion.holePlan(sky, Math.random);   // opts.plan: tests, the same spot again
+        if (!plan)
+            return null;
+        const {x, y, R, L} = plan;
+        const size = Motion.HOLE_CELL * R, px = 240;
+        const frame = new Clutter.Actor({width: size, height: size, x: x - size / 2, y: y - size / 2,
+            pivot_point: new Graphene.Point({x: 0.5, y: 0.5}),
+            rotation_angle_z: plan.tilt * 180 / Math.PI, scale_x: plan.dir});
+        const cellAt = i => this._piece('hole.png', [i * px, 0, px, px], {width: size, height: size,
+            pivot_point: new Graphene.Point({x: 0.5, y: 0.5})});
+        const N = Motion.HOLE_PHASES;
+        const glow = cellAt(0), back = [...Array(N).keys()].map(i => cellAt(1 + i));
+        const shadow = cellAt(1 + N), ring = cellAt(2 + N), front = [...Array(N).keys()].map(i => cellAt(3 + N + i));
+        for (const a of [glow, ...back, shadow, ring, ...front])
+            frame.add_child(a);
+        layer.add_child(frame);
+        // the bending: a copy of this screen's background in a 2 L square,
+        // below the stars, drawn through the lens effect
+        let lens = null, effect = null;
+        if (opts.lens !== false) {
+            try {
+                const bgs = Main.layoutManager._backgroundGroup.get_children()
+                    .filter(c => c instanceof Meta.BackgroundActor && c.monitor === screen);
+                const source = bgs[bgs.length - 1];
+                if (source) {
+                    lens = new Clutter.Actor({x: x - L, y: y - L, width: 2 * L, height: 2 * L, clip_to_allocation: true, visible: false});
+                    lens.add_child(new Clutter.Clone({source, x: -(x - L), y: -(y - L), width: monitor.width, height: monitor.height}));
+                    effect = new LensEffect();
+                    lens.add_effect(effect);
+                    layer.insert_child_at_index(lens, 0);
+                }
+            } catch (e) {
+                console.warn(`living-wallpaper: the black hole shows without bending: ${e}`);
+                lens?.destroy();
+                lens = effect = null;
+            }
+        }
+        const fade = (list, [a, b, f], k) => list.forEach((c, i) =>
+            (c.opacity = Math.round(255 * k * (i === a ? 1 - f : i === b ? f : 0))));
+        return {
+            actor: frame,
+            extra: lens,
+            lens: !!effect,
+            plan,
+            sky,
+            step: t => {
+                const h = Motion.hole(t);
+                if (lens) {
+                    lens.visible = h.bend > 0;
+                    if (h.bend > 0)
+                        effect.setValues(h.mag, h.bend, R / L);
+                }
+                glow.opacity = Math.round(255 * h.lit);
+                fade(back, h.phase, h.lit);
+                fade(front, h.phase, h.lit);
+                shadow.set_scale(Math.max(0.001, h.core), Math.max(0.001, h.core));
+                shadow.opacity = h.core > 0 ? 255 : 0;
+                ring.set_scale(Math.max(0.001, h.core), Math.max(0.001, h.core));
+                ring.opacity = Math.round(255 * h.lit);
+                return !h.done;
             },
         };
     }

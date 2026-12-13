@@ -40,6 +40,14 @@ Needs only Pillow.
   nova.png     the nova (ticket 05), seven square cells: its halo in white,
                pink and red, its soft spikes in the same three, and its thin,
                uneven red shell.
+  hole.png     the black hole (ticket 06), square cells 10 R wide, R being
+               its shadow's radius, the disc level (the extension tilts it):
+               the faint glow; the far side in HOLE_PHASES phases of its
+               flowing clumps (the bands the far side of the disc is bent
+               into over and under the shadow, and the disc's back half); the
+               shadow; the photon ring; the disc's front half in the same
+               phases. The side coming towards us (the right) is brighter;
+               the extension mirrors it for the other way round.
 """
 import json
 import math
@@ -130,6 +138,7 @@ def main():
     make_streak()
     make_ship()
     make_nova()
+    make_hole()
 
 
 STREAK = (512, 24)   # px; drawn 6 logical px high, so the line is about 1.6 px
@@ -423,6 +432,106 @@ def make_nova():
     sheet.paste(ring, (6 * n, 0))
     sheet.save(os.path.join(OUT, 'nova.png'), optimize=True)
     print(f'nova.png {sheet.size[0]}x{n}, cells of {NOVA_CELL} logical px')
+
+
+HOLE_PX = 24        # px per R
+HOLE_CELL = 10      # R per cell
+HOLE_PHASES = 8
+
+
+def heat(br):
+    return (255, 70 + 170 * br, 50 + 160 * br)
+
+
+def make_hole():
+    """From the prototype's canvas drawing, per pixel. Units of R, y down."""
+    n = HOLE_CELL * HOLE_PX
+    flat, ri, ro = 0.11, 1.35, 4.6
+    cells = []
+
+    def cell(fn):
+        # drawn at twice the size, then averaged down: smooth thin edges
+        m = 2 * n
+        img = Image.new('RGBA', (m, m))
+        px = img.load()
+        for y in range(m):
+            for x in range(m):
+                u, v = (x + 0.5 - m / 2) / (2 * HOLE_PX), (y + 0.5 - m / 2) / (2 * HOLE_PX)
+                c = fn(u, v)
+                if c:
+                    px[x, y] = (round(c[0]), round(c[1]), round(c[2]), round(255 * min(1.0, c[3])))
+        return img.resize((n, n), Image.BOX, reducing_gap=None)
+
+    def glow(u, v):
+        d = math.hypot(u, v)
+        if d >= 5:
+            return None
+        k = max(0.0, (d - 1) / 4)
+        return (255, 90 - 50 * k, 60 - 30 * k, 0.18 * (1 - k))
+
+    def disc(u, v, front, phi):
+        # the disc's plane seen nearly edge on: an ellipse flat x as high as wide
+        if (v >= 0) != front:
+            return None
+        re = math.hypot(u, v / flat)
+        if not ri <= re <= ro:
+            return None
+        a = math.atan2(v / flat, u)
+        toward = 0.5 + 0.5 * math.cos(a)
+        for r0, r1, base in ((ri, ri * 1.7, 1), (ri * 1.7, ro * 0.7, 0.55), (ro * 0.7, ro, 0.22)):
+            if r0 <= re <= r1:
+                clump = 0.75 + 0.25 * math.sin(a * 9 + r0 * 12 * 0.3 - phi * (2 if r0 < 2 else 1))
+                br = min(1.0, base * (0.35 + 0.75 * toward) * clump)
+                return heat(br) + (0.95 * br,)
+        return None
+
+    def bands(u, v, phi):
+        # the far side of the disc, bent over the top (thick) and under (thin)
+        d = math.hypot(u, v)
+        a = math.atan2(v, u)
+        top = v < 0
+        thick, gain = (0.55, 1.0) if top else (0.26, 0.7)
+        prof = abs(math.sin(a)) ** 0.7
+        r0, r1 = 1.05, 1.05 + thick * (0.25 + 0.75 * prof)
+        if not r0 <= d <= r1:
+            return None
+        f = (d - r0) / (r1 - r0)
+        base = 1 if f < 0.3 else 0.65 if f < 0.65 else 0.3
+        toward = 0.5 + 0.5 * math.cos(a)
+        clump = 0.8 + 0.2 * math.sin(a * 7 - phi)
+        br = min(1.0, gain * base * (0.4 + 0.7 * toward) * clump)
+        return heat(br) + (br,)
+
+    def back(phi):
+        def fn(u, v):
+            c = (0.0, 0.0, 0.0, 0.0)
+            for part in (bands(u, v, phi), disc(u, v, False, phi)):
+                if part:
+                    c = over(c, (part[0], part[1], part[2], min(1.0, part[3])))
+            return c if c[3] > 0 else None
+        return fn
+
+    def shadow(u, v):
+        d = math.hypot(u, v)
+        return (0, 0, 0, max(0.0, min(1.0, (1 - d) * HOLE_PX + 0.5))) if d < 1 + 1 / HOLE_PX else None
+
+    def ring(u, v):
+        d = abs(math.hypot(u, v) - 1.04)
+        w = 0.8 / 12      # the prototype's 0.8 px at R about 12 px
+        a = max(0.0, 1 - d / (w / 2 + 1 / HOLE_PX))
+        return (255, 225, 205, 0.7 * a) if a > 0 else None
+
+    phases = [k * 2 * math.pi / HOLE_PHASES for k in range(HOLE_PHASES)]
+    cells.append(cell(glow))
+    cells += [cell(back(phi)) for phi in phases]
+    cells.append(cell(shadow))
+    cells.append(cell(ring))
+    cells += [cell(lambda u, v, phi=phi: disc(u, v, True, phi)) for phi in phases]
+    sheet = Image.new('RGBA', (n * len(cells), n))
+    for i, c in enumerate(cells):
+        sheet.paste(c, (i * n, 0))
+    sheet.save(os.path.join(OUT, 'hole.png'), optimize=True)
+    print(f'hole.png {len(cells)} cells of {n} px ({HOLE_CELL} R)')
 
 
 if __name__ == '__main__':

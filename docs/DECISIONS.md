@@ -360,3 +360,10 @@ layer can only draw over GNOME's background, not add light to it. Two small
 pictures per star (the star brighter, the sky without it) faded in turn do
 both, leave the still picture exactly as it is at opacity 0, and avoid a
 second full-screen sky layer (spec 020, ticket 03).
+
+## 0053: The black hole bends a clone of GNOME's background with a shader
+Bending the stars needs the sky behind the black hole, which the layer
+doesn't have (spec 020, ticket 06). Decoding the 6880 px wallpaper again would
+stall the Shell, so a `Clutter.Clone` of the screen's own background actor,
+clipped to the hole's small square, goes through a `Shell.GLSLEffect`: only
+that square is rendered offscreen, only while space is bent.

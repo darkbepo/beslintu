@@ -286,7 +286,15 @@ receives them as ordinary system updates.
   nearest the sun's direction crossfaded, so its light turns slowly as it
   passes) and its glowing parts; nothing on it blinks. The nova grows,
   shrinks and fades a halo and spikes in white, pink and red (crossfaded as
-  it cools) and a slowly turning shell, over one of the picture's stars. `startEvent(kind)` on the
+  it cools) and a slowly turning shell, over one of the picture's stars.
+  The black hole (50 s) is a frame tilted with its disc and mirrored for its
+  brighter side, holding its glow, its far side and front half in eight
+  phases of the flowing clumps (crossfaded in turn), its shadow and photon
+  ring (grown with the shadow). The bending of space is the one shader: a
+  `Shell.GLSLEffect` magnifying a `Clutter.Clone` of GNOME's own background in
+  a 2 x 6.5 R square below the stars, fading to the untouched picture at its
+  edge, only while space is bent. If it can't be made, the black hole shows
+  without it. `startEvent('hole', {lens: false, at: ms})` for tests. `startEvent(kind)` on the
   extension object starts one now (Looking Glass, tests); not in any UI. They sit in a layer per screen just
   above GNOME's background actors, below DING and the cards; the GPU only
   turns and fades them, so only the square around the sun is redrawn. The
