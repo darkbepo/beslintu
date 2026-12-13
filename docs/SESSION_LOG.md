@@ -9,12 +9,12 @@ Newest at the top.
 - Blockers: The release waits for spec 020.
 - Spec status: 019 in progress (01-04 done, 05 ready).
 
-## 2026-12-13: Living wallpaper: prototype, spec 020, tickets 01-04
+## 2026-12-13: Living wallpaper: prototype, spec 020, tickets 01-05
 - By: Claude Code · manly-nvme
-- Done: A throwaway browser prototype settled the look with the owner (swirling corona, stars twinkling in place, rare ship, shooting star, nova and Interstellar-like black hole); kept on the local branch `claude/wallpaper-prototype`. Spec 020 and tickets 01-07 written and approved, milestone M15 added. Ticket 01 done: the living wallpaper extension turns and breathes the corona on the eclipse wallpaper, on by default, with gjs and headless Shell tests; it also runs on the owner's own copy of the picture (recognised by a fingerprint). Ticket 02 done: it stops behind maximized or full-screen windows, in the overview, on the lock screen, on a blanked screen and on power saver, and runs at half speed on battery. Ticket 03 done: the picture's 300 brightest stars twinkle in place. Ticket 04 done: rare events about once a minute, so far the shooting star, with a debug hook.
-- Next: Tickets 05 (ship and nova) and 06 (black hole), which can run side by side.
+- Done: A throwaway browser prototype settled the look with the owner (swirling corona, stars twinkling in place, rare ship, shooting star, nova and Interstellar-like black hole); kept on the local branch `claude/wallpaper-prototype`. Spec 020 and tickets 01-07 written and approved, milestone M15 added. Ticket 01 done: the living wallpaper extension turns and breathes the corona on the eclipse wallpaper, on by default, with gjs and headless Shell tests; it also runs on the owner's own copy of the picture (recognised by a fingerprint). Ticket 02 done: it stops behind maximized or full-screen windows, in the overview, on the lock screen, on a blanked screen and on power saver, and runs at half speed on battery. Ticket 03 done: the picture's 300 brightest stars twinkle in place. Ticket 04 done: rare events about once a minute, so far the shooting star, with a debug hook. Ticket 05 done: the far-away ship and the nova.
+- Next: Ticket 06 (the black hole), then 07 (power check and release).
 - Blockers: None.
-- Spec status: 020 in progress (01-04 done, 05-07 ready).
+- Spec status: 020 in progress (01-05 done, 06-07 ready).
 
 ## 2026-12-13: Feels familiar (M12 done), new ISO, Toolbench for friends
 - By: Claude Code · manly-nvme
