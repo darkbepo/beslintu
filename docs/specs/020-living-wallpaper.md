@@ -165,3 +165,5 @@ with the owner in a throwaway prototype (variant B, "swirling corona"):
   (swirling corona), stars twinkling in place, ship without blinking, slow
   nova, Interstellar-like black hole, shooting star as it was. Waiting for
   the owner's approval of this spec and its test seams.
+- 2026-12-13: Approved by the owner, with the 0.3 W limit. Split into
+  tickets 01-07.

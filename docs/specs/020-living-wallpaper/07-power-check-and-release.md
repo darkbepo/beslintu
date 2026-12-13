@@ -1,0 +1,21 @@
+# 07: Power check and release
+
+Status: ready-for-agent
+Blocked by: 02, 03, 05, 06
+Milestone: M15
+Goals: G3, G2
+
+## What
+Measure, document and ship. On this laptop (Radeon 680M) on battery, the
+status card's power reading on an idle, uncovered desktop, averaged over 2
+minutes, with the extension on vs off; the same on the NVIDIA desktop PC.
+DESIGN.md and DECISIONS.md get the living wallpaper. Released to testing,
+seen on this laptop, then promoted to stable.
+
+## Done when
+- [ ] The difference is at most 0.3 W on this laptop (numbers in Comments).
+- [ ] Measured on the desktop PC too (numbers in Comments).
+- [ ] DESIGN.md and DECISIONS.md updated.
+- [ ] On stable and running on this laptop.
+
+## Comments
