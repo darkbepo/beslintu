@@ -812,10 +812,59 @@ export default class X {
             note(`shooting star seen: ${lit > 15} (${lit} px brighter, path from ${Math.round(p.x)},${Math.round(p.y)} at ${Math.round(p.angle * 180 / Math.PI)} deg)`);
             note(`shooting star only in open sky: ${wrong === 0}`);
         }).catch(e => note(`ERROR ${e}`)));
-        at(40000, () => {
-            note(`after it: event ${live()?._event ? 'still on' : 'gone'}, frame rate ${live()?._rate}`);
-            shot('done');
+        at(40000, () => note(`after it: event ${live()?._event ? 'still on' : 'gone'}, frame rate ${live()?._rate}`));
+        // The far-away ship and the nova (ticket 05), started by the debug
+        // hook: each seen in open sky; the ship looks the same at two
+        // moments once faded in (nothing on it blinks).
+        const changes = (pre, im, box, M, sk) => {
+            let n = 0, sum = 0, wrong = 0;
+            for (let y = Math.max(Main.panel.height + 1, Math.floor(box.y)); y < Math.min(im.h, box.y + box.h); y++)
+                for (let x = Math.max(0, Math.floor(box.x)); x < Math.min(im.w, box.x + box.w); x++) {
+                    const a = at_(pre, x, y), b_ = at_(im, x, y);
+                    const d = Math.abs(b_[0] - a[0]) + Math.abs(b_[1] - a[1]) + Math.abs(b_[2] - a[2]);
+                    if (d > 30) {
+                        n++;
+                        sum += d;
+                        if (!M.inSky(sk, x, y, 0))
+                            wrong++;
+                    }
+                }
+            return {n, sum, wrong};
+        };
+        const shipBox = () => {
+            const a = live()._event.actor, [x, y] = [a.x, a.y];
+            return {x: x - 4, y: y - 4, w: a.width + 8, h: a.height + 8};
+        };
+        let boxes = {};
+        at(40300, () => shot('preship'));
+        at(40500, () => {
+            note(`debug hook starts a ship: ${live()?.startEvent('ship') === true}`);
+            note(`frame rate while it drifts: ${live()?._rate}`);
         });
+        at(47000, () => { boxes.ship1 = shipBox(); shot('ship1'); });
+        at(50000, () => { boxes.ship2 = shipBox(); shot('ship2'); });
+        at(50800, () => import(`file://${live().path}/motion.js`).then(M => {
+            const pre = read('preship'), sk = live()._event.sky;
+            const c1 = changes(pre, read('ship1'), boxes.ship1, M, sk), c2 = changes(pre, read('ship2'), boxes.ship2, M, sk);
+            note(`ship seen: ${c1.n > 10 && c2.n > 10} (${c1.n} and ${c2.n} px at ${Math.round(boxes.ship1.x)},${Math.round(boxes.ship1.y)} and ${Math.round(boxes.ship2.x)},${Math.round(boxes.ship2.y)})`);
+            note(`ship only in open sky: ${c1.wrong === 0 && c2.wrong === 0}`);
+            const ratio = c2.sum / Math.max(1, c1.sum);
+            note(`ship steady (no blinking): ${ratio > 0.75 && ratio < 1.33} (${ratio.toFixed(2)})`);
+        }).catch(e => note(`ERROR ${e}`)));
+        let novaAt = null;
+        at(51500, () => {
+            note(`debug hook starts a nova: ${live()?.startEvent('nova') === true}`);
+            novaAt = live()?._event?.at;
+        });
+        at(51800, () => shot('prenova'));
+        at(55200, () => { note(`frame rate during the nova: ${live()?._rate}`); shot('nova'); });
+        at(56000, () => import(`file://${live().path}/motion.js`).then(M => {
+            const sk = live()._event.sky, R = M.NOVA_R;
+            const c = changes(read('prenova'), read('nova'), {x: novaAt[0] - R, y: novaAt[1] - R, w: 2 * R, h: 2 * R}, M, sk);
+            note(`nova seen: ${c.n > 30} (${c.n} px at ${Math.round(novaAt[0])},${Math.round(novaAt[1])})`);
+            note(`nova only in open sky: ${c.wrong === 0}`);
+        }).catch(e => note(`ERROR ${e}`)));
+        at(56500, () => shot('done'));
     }
 
     disable() {}
