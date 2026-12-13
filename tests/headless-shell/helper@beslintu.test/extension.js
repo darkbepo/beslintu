@@ -88,6 +88,11 @@ export default class X {
             return;
         }
 
+        if (GLib.getenv('SCENARIO') === 'wallpaper') {
+            at(2000, () => this._wallpaper(at, shot));
+            return;
+        }
+
         if (GLib.getenv('SCENARIO') === 'volume') {
             at(3000, () => this._volume(at, click, shot));
             return;
@@ -596,6 +601,80 @@ export default class X {
         at(6100, () => { note(`menu items: ${items()}`); shot('after'); });
         at(6500, () => clickLabel('Control case fans too…'));
         at(7500, () => shot('done'));
+    }
+
+    // Living wallpaper (spec 020): the still picture first, then the same
+    // screen as the corona starts (must match), two frames later (must
+    // differ around the sun, the black disc staying black), then another
+    // wallpaper (the layer must go) and back.
+    _wallpaper(at, shot) {
+        const UUID = 'living-wallpaper@beslintu.github.io';
+        const ext = Main.extensionManager.lookup(UUID)?.stateObj;
+        const layers = () => Main.layoutManager._backgroundGroup.get_children()
+            .filter(c => c.name === 'beslintu-living-wallpaper');
+        const bg = new Gio.Settings({schema_id: 'org.gnome.desktop.background'});
+        const read = name => {
+            const pb = GdkPixbuf.Pixbuf.new_from_file(`${OUT}/${name}.png`);
+            return {w: pb.get_width(), h: pb.get_height(), rs: pb.get_rowstride(), n: pb.get_n_channels(),
+                px: pb.read_pixel_bytes().toArray()};
+        };
+        const at_ = (im, x, y) => {
+            const i = Math.round(y) * im.rs + Math.round(x) * im.n;
+            return [im.px[i], im.px[i + 1], im.px[i + 2]];
+        };
+        const diff = (a, b, box, d = 8) => {
+            let n = 0;
+            for (let y = Math.max(0, box.y); y < Math.min(a.h, box.y + box.h); y++)
+                for (let x = Math.max(0, box.x); x < Math.min(a.w, box.x + box.w); x++) {
+                    const p = at_(a, x, y), q = at_(b, x, y);
+                    if (Math.max(Math.abs(p[0] - q[0]), Math.abs(p[1] - q[1]), Math.abs(p[2] - q[2])) > d)
+                        n++;
+                }
+            return n;
+        };
+        let sun = null;
+        note(`extension loaded: ${!!ext}`);
+        note(`layers: ${layers().length} for ${Main.layoutManager.monitors.length} screen(s)`);
+        const group = Main.layoutManager._backgroundGroup.get_children();
+        const bgIndex = Math.max(...group.map((c, i) => c instanceof Meta.BackgroundActor ? i : -1));
+        note(`layer just above the background: ${layers().length > 0 && group.indexOf(layers()[0]) === bgIndex + 1}`);
+        // the still picture: extension off
+        at(0, () => ext.disable());
+        at(1500, () => shot('still'));
+        at(2500, () => ext.enable());
+        at(2600, () => {
+            const copy = layers()[0]?.get_children()[0];
+            if (copy) {
+                const [x, y] = copy.get_transformed_position(), [w] = copy.get_transformed_size();
+                sun = {cx: x + w / 2, cy: y + w / 2, r: w * ext._info.disc[2] / ext._info.size,
+                    box: {x: Math.floor(x), y: Math.floor(y), w: Math.ceil(w), h: Math.ceil(w)}};
+            }
+            shot('start');
+        });
+        at(7000, () => shot('a'));
+        at(9500, () => shot('b'));
+        at(10500, () => {
+            const still = read('still'), start = read('start'), a = read('a'), b = read('b');
+            const all = {x: 0, y: 0, w: still.w, h: still.h};
+            note(`start matches the still picture: ${diff(still, start, all, 3) === 0}`);
+            note(`corona moves: ${diff(a, b, sun.box) > 300}`);
+            note(`outside the sun unchanged: ${diff(still, b, {x: 0, y: sun.box.y + sun.box.h + 2, w: still.w, h: still.h}, 3) === 0}`);
+            let black = true;
+            for (const im of [a, b])
+                for (let y = sun.cy - sun.r * 0.9; y < sun.cy + sun.r * 0.9; y += 2)
+                    for (let x = sun.cx - sun.r * 0.9; x < sun.cx + sun.r * 0.9; x += 2)
+                        if (Math.hypot(x - sun.cx, y - sun.cy) < sun.r * 0.9 && Math.max(...at_(im, x, y)) > 16)
+                            black = false;
+            note(`disc stays black: ${black}`);
+            bg.set_string('picture-uri', 'file:///usr/share/backgrounds/warty-final-ubuntu.png');
+            bg.set_string('picture-uri-dark', 'file:///usr/share/backgrounds/warty-final-ubuntu.png');
+        });
+        at(11500, () => { note(`other wallpaper, layers: ${layers().length}`); shot('after'); });
+        at(12000, () => {
+            bg.reset('picture-uri');
+            bg.reset('picture-uri-dark');
+        });
+        at(13000, () => { note(`eclipse again, layers: ${layers().length}`); shot('done'); });
     }
 
     disable() {}

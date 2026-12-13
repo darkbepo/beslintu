@@ -1,5 +1,5 @@
 #!/bin/bash
-# tests/headless-shell/run [keyboard|lock|brave|ssh|rename|fans|fans-bios|volume|names|clipboard] [OUTDIR]: starts a throwaway
+# tests/headless-shell/run [keyboard|lock|brave|ssh|rename|fans|fans-bios|volume|names|clipboard|wallpaper] [OUTDIR]: starts a throwaway
 # headless GNOME Shell (1280x800) with Beslintu's extensions and settings
 # straight from packages/, drives it with a helper extension and saves
 # before.png / after.png (and helper.txt) in OUTDIR. Needs gnome-shell on
@@ -32,6 +32,10 @@
 #             password manager's copy; Super+V lists them newest first without
 #             the secret, Down + Enter puts the second back on the clipboard,
 #             Delete, "Clear all", Escape; turned off, Super+V is free again.
+#   wallpaper: the living wallpaper (spec 020) on the eclipse: the first frame
+#             matches the still picture, the corona moves, nothing outside the
+#             sun changes, the black disc stays black; another wallpaper
+#             removes the layer, the eclipse brings it back.
 #
 # Isolation: every XDG dir and the runtime dir are temporary, and they are set
 # BEFORE dbus-run-session, so the test's own dconf service writes to the temp
@@ -89,7 +93,7 @@ if [ "${BESLINTU_INNER:-}" != 1 ]; then
   [ "$SCENARIO" = rename ] && cp "$T/home/.ssh/config" "$OUT/config.after" && ls "$T/home/.ssh" > "$OUT/ssh-dir.txt"
   cp "$T/fans/status.json" "$OUT/fans-status.after"
   cat "$OUT"/result.txt "$OUT"/helper.txt "$OUT"/terminal.txt "$OUT"/fans-calls.txt 2>/dev/null || true
-  grep -h "JS ERROR" -A2 "$OUT/shell.log" | grep -i "beslintu\|ssh-card\|status-card\|gjsosk\|fans@\|volume-boost\|full-names\|clipboard@" || true
+  grep -h "JS ERROR" -A2 "$OUT/shell.log" | grep -i "beslintu\|ssh-card\|status-card\|gjsosk\|fans@\|volume-boost\|full-names\|clipboard@\|living-wallpaper" || true
   case $SCENARIO in
     keyboard) grep -q "keyboard-visible=true" "$OUT/result.txt" ;;
     brave) grep -qx "text field reported: true" "$OUT/helper.txt" && grep -qx "keyboard opened by a tap: true" "$OUT/helper.txt" ;;
@@ -131,6 +135,11 @@ if [ "${BESLINTU_INNER:-}" != 1 ]; then
                grep -qxE "after delete: third copy \| first copy \| (Picture|Billede)" "$OUT/helper.txt" &&
                grep -qx "after clear: empty" "$OUT/helper.txt" && grep -qx "escape closes: true" "$OUT/helper.txt" &&
                grep -qx "off: shortcut released: true" "$OUT/helper.txt" ;;
+    wallpaper) grep -qx "extension loaded: true" "$OUT/helper.txt" && grep -qx "layer just above the background: true" "$OUT/helper.txt" &&
+               grep -qx "start matches the still picture: true" "$OUT/helper.txt" && grep -qx "corona moves: true" "$OUT/helper.txt" &&
+               grep -qx "outside the sun unchanged: true" "$OUT/helper.txt" && grep -qx "disc stays black: true" "$OUT/helper.txt" &&
+               grep -qx "other wallpaper, layers: 0" "$OUT/helper.txt" && grep -qx "eclipse again, layers: [1-9]" "$OUT/helper.txt" &&
+               ! grep -q "JS ERROR" "$OUT/shell.log" ;;
   esac && test -s "$OUT/after.png" && echo "PASS: screenshots in $OUT"
   exit
 fi
@@ -142,6 +151,7 @@ case $SCENARIO in
   ssh|rename) EXT="'status-card@beslintu.github.io','ssh-card@beslintu.github.io','ding@rastersoft.com'" ;;
   fans|fans-bios) EXT="'fans@beslintu.github.io'" ;;
   clipboard) EXT="'clipboard@beslintu.github.io'" ;;
+  wallpaper) EXT="'living-wallpaper@beslintu.github.io'" ;;
   names) EXT="'full-names@beslintu.github.io'"
     "$REPO/packages/look/usr/lib/beslintu/look-setup"
     gsettings set org.gnome.desktop.interface text-scaling-factor "${TEXT:-1.0}" ;;
