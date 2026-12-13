@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""make-living-wallpaper: cuts the pictures the living wallpaper extension
+animates (spec 020) from the lock screen image. Run after changing the lock
+image or the login eclipse's sprite; the outputs are committed.
+
+    scripts/make-living-wallpaper
+
+Needs only Pillow.
+
+  corona.png   the login eclipse's sprite (the sun and its glow on a
+               transparent background, the disc solid black), cropped to the
+               part the animation turns and faded out towards its edge, so a
+               turned copy drawn over the wallpaper has no seam.
+  corona.json  where it goes: the disc's centre and the copy's size in the
+               wallpaper's own pixels, and the wallpaper's size.
+"""
+import json
+import os
+
+from PIL import Image, ImageChops
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.join(HERE, '..', 'packages', 'look', 'usr', 'share')
+LOCK = os.path.join(ROOT, 'backgrounds', 'beslintu', 'beslintu-eclipse-lock.jpg')
+SPRITE = os.path.join(ROOT, 'gnome-shell', 'extensions', 'login-eclipse@beslintu.github.io')
+OUT = os.path.join(ROOT, 'gnome-shell', 'extensions', 'living-wallpaper@beslintu.github.io')
+
+REACH = 0.62     # share of the sprite's radius that is turned (from the prototype)
+FADE = [(0.0, 1.0), (0.5, 0.85), (1.0, 0.0)]   # alpha by distance, prototype's gradient
+
+
+def find_disc(img):
+    """Centre and radius of the black disc, as make-login-eclipse finds it."""
+    g = img.convert('L')
+    px = g.load()
+    w, h = g.size
+    x, y = w // 2, int(h * 0.3)
+
+    def edge(x, y, dx, dy):
+        while px[x, y] < 60:
+            x += dx
+            y += dy
+        return x if dx else y
+    l, r = edge(x, y, -1, 0), edge(x, y, 1, 0)
+    x = (l + r) // 2
+    t, b = edge(x, y, 0, -1), edge(x, y, 0, 1)
+    y = (t + b) // 2
+    l, r = edge(x, y, -1, 0), edge(x, y, 1, 0)
+    return (l + r) / 2, (t + b) / 2, (r - l) / 2, (w, h)
+
+
+def fade_at(d):
+    for (d0, a0), (d1, a1) in zip(FADE, FADE[1:]):
+        if d <= d1:
+            return a0 + (a1 - a0) * (d - d0) / (d1 - d0)
+    return 0.0
+
+
+def main():
+    cx, cy, dr, (w, h) = find_disc(Image.open(LOCK))
+    sprite = Image.open(os.path.join(SPRITE, 'eclipse.png')).convert('RGBA')
+    meta = json.load(open(os.path.join(SPRITE, 'eclipse.json')))
+    scale = dr / meta['r']                       # wallpaper px per sprite px
+    half = meta['size'] / 2 * REACH              # sprite px
+    sx, sy = meta['cx'], meta['cy']
+    box = (round(sx - half), round(sy - half), round(sx + half), round(sy + half))
+    crop = sprite.crop(box)
+    n = crop.size[0]
+    # radial fade, multiplied into the alpha (colour stays premultiplied-ready)
+    mask = Image.new('L', crop.size)
+    mp = mask.load()
+    c = (n - 1) / 2
+    for y in range(n):
+        for x in range(n):
+            d = ((x - c) ** 2 + (y - c) ** 2) ** 0.5 / (n / 2)
+            mp[x, y] = round(255 * max(0.0, fade_at(d)))
+    r, g, b, a = crop.split()
+    out = Image.merge('RGBA', (r, g, b, ImageChops.multiply(a, mask)))
+    os.makedirs(OUT, exist_ok=True)
+    out.save(os.path.join(OUT, 'corona.png'), optimize=True)
+    info = {'image': [w, h], 'disc': [cx, cy, dr], 'size': round(n * scale, 2)}
+    with open(os.path.join(OUT, 'corona.json'), 'w') as f:
+        json.dump(info, f)
+        f.write('\n')
+    print(f'corona.png {n}x{n}, {info}')
+
+
+if __name__ == '__main__':
+    main()

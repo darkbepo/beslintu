@@ -340,3 +340,10 @@ The ROG Ally's 7" 1080p screen started at 100 % (spec 019). A boot step
 writes Mutter's system-wide `/etc/xdg/monitors.xml` for a small built-in panel
 rather than changing each user's settings: it also covers the login screen,
 and a user's own layout always wins, so an update never overrides a choice.
+
+## 0050: The living wallpaper moves pictures over GNOME's own background
+The owner wanted the eclipse wallpaper alive at almost no power cost (spec
+020). Instead of a video or a redrawn wallpaper, a Shell extension lays a few
+prebaked pictures over GNOME's untouched background and only turns, fades and
+moves them, so Mutter redraws just the small areas that change; the look was
+settled in a throwaway browser prototype first.

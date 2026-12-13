@@ -264,6 +264,18 @@ receives them as ordinary system updates.
   waits for it if GNOME still has it. On by default; the look login script
   turns it on once for existing users. `tests/headless-shell/run clipboard`
   tests it in a real Shell.
+- Living wallpaper (spec 020, `living-wallpaper@beslintu.github.io`,
+  `beslintu-look`): on Beslintu's eclipse wallpaper (shown as "zoom"), two
+  faint copies of the corona, cut from the lock image by
+  `scripts/make-living-wallpaper`, turn opposite ways over the picture's own
+  corona and breathe, 10 times a second. They sit in a layer per screen just
+  above GNOME's background actors, below DING and the cards; the GPU only
+  turns and fades them, so only the square around the sun is redrawn. The
+  copies fade in over 3 s, so the first frame is the still picture. Another
+  wallpaper or layout removes the layer; any error does too. Desktop session
+  only. Decisions in a pure `motion.js` tested with gjs; on by default, turned
+  on once per user by the look login script. `tests/headless-shell/run
+  wallpaper` tests it in a real Shell.
 - Files right-click actions (spec 017, `beslintu-look`): one nautilus-python
   extension, `beslintu-files.py` (English and Danish), adds Copy path (files,
   folders and the folder's background), Open as administrator (folders, via
