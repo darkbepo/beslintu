@@ -670,11 +670,20 @@ export default class X {
             bg.set_string('picture-uri-dark', 'file:///usr/share/backgrounds/warty-final-ubuntu.png');
         });
         at(11500, () => { note(`other wallpaper, layers: ${layers().length}`); shot('after'); });
+        // the same picture in another file (like the owner's own copy) counts
         at(12000, () => {
+            const copy = `${GLib.get_user_runtime_dir()}/my-eclipse.jpg`;
+            Gio.File.new_for_path('/usr/share/backgrounds/beslintu/beslintu-eclipse.jpg')
+                .copy(Gio.File.new_for_path(copy), Gio.FileCopyFlags.OVERWRITE, null, null);
+            bg.set_string('picture-uri', `file://${copy}`);
+            bg.set_string('picture-uri-dark', `file://${copy}`);
+        });
+        at(14000, () => { note(`same picture in another file, layers: ${layers().length}`); });
+        at(14500, () => {
             bg.reset('picture-uri');
             bg.reset('picture-uri-dark');
         });
-        at(13000, () => { note(`eclipse again, layers: ${layers().length}`); shot('done'); });
+        at(15500, () => { note(`eclipse again, layers: ${layers().length}`); shot('done'); });
     }
 
     disable() {}

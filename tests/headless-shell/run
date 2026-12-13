@@ -35,7 +35,8 @@
 #   wallpaper: the living wallpaper (spec 020) on the eclipse: the first frame
 #             matches the still picture, the corona moves, nothing outside the
 #             sun changes, the black disc stays black; another wallpaper
-#             removes the layer, the eclipse brings it back.
+#             removes the layer, a copy of the eclipse in another file and
+#             the eclipse itself bring it back.
 #
 # Isolation: every XDG dir and the runtime dir are temporary, and they are set
 # BEFORE dbus-run-session, so the test's own dconf service writes to the temp
@@ -139,6 +140,7 @@ if [ "${BESLINTU_INNER:-}" != 1 ]; then
                grep -qx "start matches the still picture: true" "$OUT/helper.txt" && grep -qx "corona moves: true" "$OUT/helper.txt" &&
                grep -qx "outside the sun unchanged: true" "$OUT/helper.txt" && grep -qx "disc stays black: true" "$OUT/helper.txt" &&
                grep -qx "other wallpaper, layers: 0" "$OUT/helper.txt" && grep -qx "eclipse again, layers: [1-9]" "$OUT/helper.txt" &&
+               grep -qx "same picture in another file, layers: [1-9]" "$OUT/helper.txt" &&
                ! grep -q "JS ERROR" "$OUT/shell.log" ;;
   esac && test -s "$OUT/after.png" && echo "PASS: screenshots in $OUT"
   exit
