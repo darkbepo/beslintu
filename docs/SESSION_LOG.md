@@ -2,6 +2,13 @@
 
 Newest at the top.
 
+## 2026-12-13: Universal Edit on every PC (M11 done)
+- By: Claude Code · manly-nvme
+- Done: Universal Edit now installs on stable PCs too (2026.12.13.1, released and promoted; all container tests passed on both channels). Family PCs get it with their next daily update, if they have 4 GB free.
+- Next: When home, check the desktop has Universal Edit and opens a photo, PDF and 3D file in it. Then clipboard history, shortcuts, Files actions and Toolbench, each with its own spec.
+- Blockers: The desktop checks need the owner at home.
+- Spec status: 016 done. 013 and 014 in-progress (waiting for the desktop check).
+
 ## 2026-12-13: Universal Edit opens your files, on testing (M11)
 - By: Claude Code · manly-nvme
 - Done: Universal Edit 1.2.2 is installed and kept current on testing PCs, and pictures, video, music, PDFs, text and 3D files open in it (2026.12.12.7). Tried one file of each kind and its Edit button; 3D was broken by the app's bundled C++ library; fixed in Universal Edit 1.2.3, which this laptop now runs.
