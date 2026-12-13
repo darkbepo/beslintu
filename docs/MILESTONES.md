@@ -63,7 +63,7 @@
 ## M13: Touch-ready
 - Goals: G9, G6, G4, G2
 - Done when: on the ROG Ally, with no keyboard attached, the installer, login, unlock after three sleeps, Brave and GNOME apps can all be typed into by touch, and the screen starts at 150% (spec 019), on stable.
-- Status: planned
+- Status: active
 
 ## M14: Ally Control Center
 - Goals: G10, G8, G1, G2
