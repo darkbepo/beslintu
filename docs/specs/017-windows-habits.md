@@ -1,7 +1,8 @@
 # 017: Windows shortcuts, Files actions and a clean wallpaper
 
-Status: ready-for-agent
+Status: in-progress
 Blocked by: None
+Claimed by: Claude Code · manly-nvme · 2026-12-13 01:32
 Milestone: M12
 Goals: G6, G3, G2
 
@@ -56,3 +57,4 @@ Clipboard history (spec 018), new wallpaper art, Windows' other shortcuts.
 - [ ] Container tests pass on testing and stable.
 
 ## Comments
+- 2026-12-13: Approved by the owner.

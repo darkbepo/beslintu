@@ -58,4 +58,4 @@
 ## M12: Feels familiar
 - Goals: G6, G3
 - Done when: Windows' everyday shortcuts, Files' right-click actions and clipboard history work on every Beslintu PC, and the installer ISO's wallpaper has no name on it (specs 017, 018).
-- Status: planned
+- Status: active

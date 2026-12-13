@@ -1,7 +1,8 @@
 # 018: Clipboard history on Super+V
 
-Status: ready-for-agent
+Status: in-progress
 Blocked by: None
+Claimed by: Claude Code · manly-nvme · 2026-12-13 01:32
 Milestone: M12
 Goals: G6, G2
 
@@ -43,3 +44,4 @@ Pinned items, sync between PCs, search.
 - [ ] Container tests pass on testing and stable.
 
 ## Comments
+- 2026-12-13: Approved by the owner.
