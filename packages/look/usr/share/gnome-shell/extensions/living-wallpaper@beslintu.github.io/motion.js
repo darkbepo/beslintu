@@ -337,3 +337,90 @@ export function meteor(p, t) {
         done: t >= p.dur,
     };
 }
+
+// ---- The far-away ship (ticket 05) -------------------------------------------
+// From the prototype: a small, dim craft drifting across in 55-80 s, from just
+// off one edge to just off the other, a little up or down on the way, above
+// or below the sun and never over it or the hills. It fades in and out over
+// the first and last 6 % of its way and is at most 0.8 visible. Nothing on it
+// blinks; only its lighting turns slowly towards the sun as it passes.
+export const SHIP_LIGHTS = 8;   // lit versions in ship.png, light from 0°, 45°, ... in the ship's frame
+export const SHIP_LEN = [13, 18];
+export function shipPath(s, rand) {
+    for (let i = 0; i < 50; i++) {
+        const ltr = rand() < 0.5, dur = 55000 + rand() * 25000;
+        const y0 = 22 + rand() * (s.h - 44);
+        const y1 = Math.max(22, Math.min(s.h - 22, y0 + (rand() - 0.5) * 0.06 * s.h));
+        const len = SHIP_LEN[0] + rand() * (SHIP_LEN[1] - SHIP_LEN[0]);
+        const p = {x0: ltr ? -40 : s.w + 40, x1: ltr ? s.w + 40 : -40, y0, y1, dur, len};
+        p.heading = Math.atan2(y1 - y0, p.x1 - p.x0);
+        let ok = true;
+        for (let k = 0; k <= 1 && ok; k += 0.01) {
+            const x = p.x0 + (p.x1 - p.x0) * k, y = y0 + (y1 - y0) * k;
+            // the whole craft and its trail (about 50 px) stay clear
+            if (x > -20 && x < s.w + 20 && !inSky(s, Math.max(30, Math.min(s.w - 30, x)), y, 30))
+                ok = false;
+        }
+        if (ok)
+            return p;
+    }
+    return null;
+}
+
+export function ship(p, t, sun) {
+    const k = Math.min(1, Math.max(0, t / p.dur));
+    const x = p.x0 + (p.x1 - p.x0) * k, y = p.y0 + (p.y1 - p.y0) * k;
+    const opacity = 0.8 * Math.max(0, Math.min(1, k / 0.06, (1 - k) / 0.06));
+    // the sun's direction in the ship's own frame, as two neighbouring lit
+    // versions and how far between them
+    const a = ((Math.atan2(sun.y - y, sun.x - x) - p.heading) / (2 * Math.PI / SHIP_LIGHTS) % SHIP_LIGHTS + SHIP_LIGHTS) % SHIP_LIGHTS;
+    const lo = Math.floor(a) % SHIP_LIGHTS;
+    return {x, y, opacity, light: [lo, (lo + 1) % SHIP_LIGHTS, a - Math.floor(a)], done: t >= p.dur};
+}
+
+// ---- The nova (ticket 05) ------------------------------------------------------
+// From the prototype: one of the picture's stars flares over 3.5 s, then fades
+// (e-folding 6 s) while it cools from white to pink to deep red over 3-17 s;
+// soft spikes shimmer; from 2 s a thin, uneven red shell spreads out (radius
+// 0.15 -> 0.95 R, fastest first) and fades. 26 s in all, the last 3 s fading.
+export const NOVA_MS = 26000;
+export const NOVA_R = 34;
+const smooth = v => v * v * (3 - 2 * v);
+export function nova(t) {
+    const age = t / 1000, end = NOVA_MS / 1000;
+    const rise = Math.min(1, Math.max(0, age / 3.5));
+    const b = smooth(rise) * Math.exp(-Math.max(0, age - 3.5) / 6);
+    const fade = Math.max(0, Math.min(1, (end - age) / 3));
+    const cool = Math.min(1, Math.max(0, (age - 3) / 14));
+    // white, pink, red: weights that sum to 1
+    const colours = cool < 0.5 ? [1 - cool * 2, cool * 2, 0] : [0, 2 - cool * 2, cool * 2 - 1];
+    const sk = Math.max(0, (age - 2) / (end - 2));
+    return {
+        haloScale: (0.35 + 0.35 * b) / 0.7,     // of a halo picture 0.7 R in radius
+        haloAlpha: b * fade,
+        spikeScale: b * (0.85 + 0.15 * Math.sin(age * 2.3)),
+        spikeAlpha: b * fade,
+        colours,
+        ringScale: (0.15 + 0.8 * Math.sqrt(sk)) / 0.95,   // of a ring picture 0.95 R in radius
+        ringAlpha: age > 2 ? Math.sin(Math.PI * Math.min(1, sk * 1.3)) * fade : 0,
+        ringAngle: age * 2,                     // the shell's lumps drift slowly round
+        done: t >= NOVA_MS,
+    };
+}
+
+// Which of the picture's stars may go nova on this screen: clear of the
+// glare, in open sky with room for its shell. Returns [x, y] (screen) or null.
+export function novaStar(s, screen, info, stars, rand) {
+    const cand = [];
+    for (const st of stars.stars) {
+        if (st[2] < 1)
+            continue;
+        const box = starBox(screen, info.image, st, stars.cell);
+        if (!box)
+            continue;
+        const x = box.x + box.size / 2, y = box.y + box.size / 2;
+        if (inSky(s, x, y, NOVA_R + 10))
+            cand.push([x, y]);
+    }
+    return cand.length ? cand[Math.floor(rand() * cand.length)] : null;
+}

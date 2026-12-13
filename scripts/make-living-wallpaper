@@ -31,6 +31,15 @@ Needs only Pillow.
                left fading from nothing through red to its white-hot head on
                the right, as the prototype drew it; the extension stretches,
                turns and fades it.
+  ship.png     the far-away ship (ticket 05), pointing right, in nine rows:
+               its hull and fins lit faintly red from eight directions (0°,
+               45°, ... in its own frame, y down), then the parts that glow
+               the same whatever the light: the faint blue trail and engine
+               and three steady window lights. The extension crossfades the
+               two lit versions nearest the sun's direction.
+  nova.png     the nova (ticket 05), seven square cells: its halo in white,
+               pink and red, its soft spikes in the same three, and its thin,
+               uneven red shell.
 """
 import json
 import math
@@ -119,6 +128,8 @@ def main():
 
     make_stars(cx, cy, dr)
     make_streak()
+    make_ship()
+    make_nova()
 
 
 STREAK = (512, 24)   # px; drawn 6 logical px high, so the line is about 1.6 px
@@ -241,6 +252,177 @@ def make_stars(cx, cy, dr):
         json.dump(info, f)
         f.write('\n')
     print(f'stars.png {sheet.size[0]}x{sheet.size[1]}, {len(stars)} stars of {len(cand)} candidates')
+
+
+def point_in(poly, x, y):
+    inside = False
+    for (x0, y0), (x1, y1) in zip(poly, poly[1:] + poly[:1]):
+        if (y0 > y) != (y1 > y) and x < x0 + (x1 - x0) * (y - y0) / (y1 - y0):
+            inside = not inside
+    return inside
+
+
+def seg_dist(x, y, a, b):
+    (x0, y0), (x1, y1) = a, b
+    dx, dy = x1 - x0, y1 - y0
+    k = max(0.0, min(1.0, ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy)))
+    return math.hypot(x - x0 - k * dx, y - y0 - k * dy)
+
+
+def over(dst, src):
+    """src (r, g, b, a 0..1) over dst, both straight colour."""
+    r1, g1, b1, a1 = src
+    r0, g0, b0, a0 = dst
+    a = a1 + a0 * (1 - a1)
+    if a <= 0:
+        return (0.0, 0.0, 0.0, 0.0)
+    mix = lambda c1, c0: (c1 * a1 + c0 * a0 * (1 - a1)) / a
+    return (mix(r1, r0), mix(g1, g0), mix(b1, b0), a)
+
+
+def to_img(buf, w, h, ss):
+    """Average ss x ss samples into one RGBA pixel (premultiplied average)."""
+    img = Image.new('RGBA', (w, h))
+    px = img.load()
+    for y in range(h):
+        for x in range(w):
+            R = G = B = A = 0.0
+            for sy in range(ss):
+                for sx in range(ss):
+                    r_, g, b, a = buf[(y * ss + sy) * w * ss + x * ss + sx]
+                    R += r_ * a
+                    G += g * a
+                    B += b * a
+                    A += a
+            n = ss * ss
+            px[x, y] = (round(R / A), round(G / A), round(B / A), round(255 * A / n)) if A else (0, 0, 0, 0)
+    return img
+
+
+# The ship, in units u (its hull is 12 u long), from the prototype.
+SHIP_HULL = [(6, 0), (3.5, -0.9), (0, -1.25), (-3.5, -1.5), (-5.5, -1.3), (-6, -0.8), (-6, 0.8), (-5.5, 1.3), (-3.5, 1.5), (0, 1.25), (3.5, 0.9)]
+SHIP_FINS = [[(-3, -1.45), (-5.2, -3.1), (-6, -3.0), (-5.2, -1.35)], [(-3, 1.45), (-5.2, 3.1), (-6, 3.0), (-5.2, 1.35)]]
+SHIP_BOX = (-30.0, -3.3, 6.5, 3.3)   # the picture's extent in u: trail behind, fins above and below
+SHIP_PX = 12                          # px per u
+SHIP_LIGHTS = 8
+
+
+def ship_pixel(x, y, light):
+    """One sample of the ship at (x, y) u; light: the sun's direction (radians,
+    in the ship's frame) or None for the glowing parts."""
+    if light is None:
+        c = (0.0, 0.0, 0.0, 0.0)
+        if x < -6 and abs(y) < 0.9:          # faint exhaust trail
+            k = (-6 - x) / 24
+            if k < 1:
+                c = over(c, (140, 170, 255, 0.16 * (1 - k) * max(0.0, 1 - (abs(y) / 0.7) ** 2)))
+        d = math.hypot(x + 6.2, y)           # engine glow
+        if d < 2.6:
+            f = 1 - d / 2.6
+            c = over(c, (190 + (140 - 190) * (1 - f), 215 + (170 - 215) * (1 - f), 255, 0.45 * f))
+        for wx in (2.2, 0.9, -0.4):          # steady window lights
+            if wx <= x < wx + 0.5 and -0.25 <= y < 0.25:
+                c = over(c, (255, 215, 160, 0.55))
+        return c
+    in_hull = point_in(SHIP_HULL, x, y)
+    if not (in_hull or any(point_in(f, x, y) for f in SHIP_FINS)):
+        return (0.0, 0.0, 0.0, 0.0)
+    dx, dy = math.cos(light), math.sin(light)
+    t = max(0.0, min(1.0, 0.5 - (x * dx + y * dy) / 4))
+    stops = [(0.0, (120, 52, 52)), (0.45, (46, 38, 42)), (1.0, (18, 16, 20))]
+    for (t0, c0), (t1, c1) in zip(stops, stops[1:]):
+        if t <= t1:
+            f = (t - t0) / (t1 - t0)
+            col = [a + (b - a) * f for a, b in zip(c0, c1)]
+            break
+    c = (col[0], col[1], col[2], 1.0)
+    if in_hull:
+        if abs(x + 1.5) < 0.175 or abs(x + 4.3) < 0.175:     # panel lines
+            c = over(c, (0, 0, 0, 0.5))
+        edge = min(seg_dist(x, y, a, b) for a, b in zip(SHIP_HULL, SHIP_HULL[1:] + SHIP_HULL[:1]))
+        if edge < 0.3 and t < 0.5:                         # thin rim on the lit side
+            c = over(c, (255, 120, 100, 0.5 * (1 - t / 0.5)))
+    return c
+
+
+def make_ship():
+    x0, y0, x1, y1 = SHIP_BOX
+    w, h = round((x1 - x0) * SHIP_PX), round((y1 - y0) * SHIP_PX)
+    ss = 3
+    sheet = Image.new('RGBA', (w, h * (SHIP_LIGHTS + 1)))
+    for row in range(SHIP_LIGHTS + 1):
+        light = row * 2 * math.pi / SHIP_LIGHTS if row < SHIP_LIGHTS else None
+        buf = []
+        for py in range(h * ss):
+            for px_ in range(w * ss):
+                buf.append(ship_pixel(x0 + (px_ + 0.5) / (SHIP_PX * ss), y0 + (py + 0.5) / (SHIP_PX * ss), light))
+        sheet.paste(to_img(buf, w, h, ss), (0, row * h))
+    sheet.save(os.path.join(OUT, 'ship.png'), optimize=True)
+    print(f'ship.png {w}x{h} x {SHIP_LIGHTS + 1} rows')
+
+
+# The nova, in logical px around its star; R as in motion.js.
+NOVA_R = 34
+NOVA_CELL = 70     # logical px per cell (about 2 R)
+NOVA_PX = 4        # px per logical px
+NOVA_COLOURS = [(255, 250, 245), (255, 170, 160), (230, 60, 50)]
+
+
+def make_nova():
+    n = NOVA_CELL * NOVA_PX
+    c = n / 2
+    rng = random.Random(26)
+    lumps = [(rng.uniform(0, 2 * math.pi), rng.uniform(0.5, 1.5)) for _ in range(7)]
+    waves = [(k, rng.uniform(0, 2 * math.pi), rng.uniform(0.012, 0.032)) for k in (2, 3, 5, 7)]
+    sheet = Image.new('RGBA', (7 * n, n))
+    halo_r = 0.7 * NOVA_R * NOVA_PX
+    spike_l = 0.75 * NOVA_R * NOVA_PX
+    for i, col in enumerate(NOVA_COLOURS):
+        halo = Image.new('RGBA', (n, n))
+        spikes = Image.new('RGBA', (n, n))
+        hp, sp = halo.load(), spikes.load()
+        for y in range(n):
+            for x in range(n):
+                dx, dy = x + 0.5 - c, y + 0.5 - c
+                d = math.hypot(dx, dy) / halo_r
+                if d < 1:   # the prototype's stops: 0.95 at the centre, 0.45 at 12 %, then
+                    # towards transparent red at the edge (its canvas blended the colour too)
+                    if d < 0.12:
+                        a, hc = 0.95 + (0.45 - 0.95) * d / 0.12, col
+                    else:
+                        k = (d - 0.12) / 0.88
+                        a = 0.45 * (1 - k)
+                        hc = tuple(round(v + (e - v) * k) for v, e in zip(col, (255, 40, 40)))
+                    hp[x, y] = hc + (round(255 * a),)
+                a = 0.0
+                for ang, wgt in ((0, 1), (math.pi / 2, 1), (math.pi / 4, 0.45), (-math.pi / 4, 0.45)):
+                    ux, uy = math.cos(ang), math.sin(ang)
+                    along, across = dx * ux + dy * uy, abs(-dx * uy + dy * ux)
+                    L = spike_l * wgt
+                    if abs(along) < L:
+                        line = max(0.0, 1 - across / (0.9 * NOVA_PX / 2 + 1))
+                        a = max(a, 0.7 * wgt * (1 - abs(along) / L) * line)
+                if a > 0:
+                    sp[x, y] = col + (round(255 * a),)
+        sheet.paste(halo, (i * n, 0))
+        sheet.paste(spikes, ((3 + i) * n, 0))
+    ring = Image.new('RGBA', (n, n))
+    rp = ring.load()
+    rr = 0.95 * NOVA_R * NOVA_PX
+    for y in range(n):
+        for x in range(n):
+            dx, dy = x + 0.5 - c, y + 0.5 - c
+            a0 = math.atan2(dy, dx)
+            lump = 0.35 + sum(0.25 * f * max(0.0, math.cos(a0 - p)) ** 6 for p, f in lumps)
+            radius = rr * (1 + sum(amp * math.sin(a0 * k + ph) for k, ph, amp in waves))
+            width = (0.8 + 1.4 * lump) * NOVA_PX
+            d = abs(math.hypot(dx, dy) - radius)
+            if d < width / 2 + 1:
+                a = min(1.0, 0.28 * lump) * max(0.0, min(1.0, width / 2 + 1 - d))
+                rp[x, y] = (255, round(70 + 60 * min(1, lump)), round(70 + 40 * min(1, lump)), round(255 * a))
+    sheet.paste(ring, (6 * n, 0))
+    sheet.save(os.path.join(OUT, 'nova.png'), optimize=True)
+    print(f'nova.png {sheet.size[0]}x{n}, cells of {NOVA_CELL} logical px')
 
 
 if __name__ == '__main__':

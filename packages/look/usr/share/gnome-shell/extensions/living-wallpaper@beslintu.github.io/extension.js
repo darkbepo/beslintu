@@ -14,11 +14,11 @@
 // only moves while it runs, so it carries on from where it stopped.
 //
 // Now and then a rare event plays in the sky of one screen, one at a time
-// (so far the shooting star). While something moves it draws 30 frames a
+// (a shooting star, a far-away ship, a nova). While something moves it draws 30 frames a
 // second, then back to 10. For tests and the curious, Looking Glass can start
 // one now:
 //   Main.extensionManager.lookup('living-wallpaper@beslintu.github.io')
-//       .stateObj.startEvent('meteor')
+//       .stateObj.startEvent('meteor')   // or 'ship', 'nova'
 //
 // Decisions live in motion.js; this file reads settings and screens, places
 // actors and moves them. Any error removes the layer and leaves the still
@@ -326,6 +326,8 @@ export default class LivingWallpaper extends Extension {
     // The events that exist so far; tickets 05 and 06 add the others.
     static EVENTS = {
         meteor: '_startMeteor',
+        ship: '_startShip',
+        nova: '_startNova',
     };
 
     _events(dt) {
@@ -352,7 +354,7 @@ export default class LivingWallpaper extends Extension {
             return false;
         const m = Main.layoutManager.monitors[screen];
         const sky = Motion.sky(m, this._info, this._stars?.ridge ?? {step: 1, y: [m.height * 10]});
-        const ev = this[start](l.layer, sky);
+        const ev = this[start](l.layer, sky, m);
         if (!ev)
             return false;
         this._event = {kind, screen, t: 0, ...ev};
@@ -381,6 +383,105 @@ export default class LivingWallpaper extends Extension {
             return true;
         this._sched = Motion.eventDone(this._sched);
         return false;
+    }
+
+    // A part of one of the event pictures (a cell of a sheet), as an actor.
+    _piece(file, [x, y, w, h], props) {
+        this._sheets ??= new Map();
+        let pb = this._sheets.get(file);
+        if (!pb) {
+            pb = GdkPixbuf.Pixbuf.new_from_file(`${this.path}/${file}`);
+            this._sheets.set(file, pb);
+        }
+        const sub = pb.new_subpixbuf(x, y, w, h);
+        const content = St.ImageContent.new_with_preferred_size(w, h);
+        content.set_bytes(global.stage.context.get_backend().get_cogl_context(), sub.read_pixel_bytes(),
+            Cogl.PixelFormat.RGBA_8888, w, h, sub.get_rowstride());
+        return new Clutter.Actor({content, opacity: 0, ...props});
+    }
+
+    // The far-away ship: one actor that moves and fades, holding the two lit
+    // versions nearest the sun's direction (crossfaded) and the glowing parts.
+    _startShip(layer, sky) {
+        const path = Motion.shipPath(sky, Math.random);
+        if (!path)
+            return null;
+        // ship.png: 36.5 u wide (the hull 12 u, at its right end), 6.6 u high
+        const u = path.len / 12, w = 36.5 * u, h = 6.6 * u, rowH = 79, rowW = 438;
+        const ship = new Clutter.Actor({width: w, height: h, opacity: 0,
+            pivot_point: new Graphene.Point({x: 30 / 36.5, y: 0.5}),
+            rotation_angle_z: path.heading * 180 / Math.PI});
+        const lit = [];
+        for (let i = 0; i < Motion.SHIP_LIGHTS; i++) {
+            lit.push(this._piece('ship.png', [0, i * rowH, rowW, rowH], {width: w, height: h}));
+            ship.add_child(lit[i]);
+        }
+        const glow = this._piece('ship.png', [0, Motion.SHIP_LIGHTS * rowH, rowW, rowH], {width: w, height: h, opacity: 255});
+        ship.add_child(glow);
+        layer.add_child(ship);
+        let below = -1;
+        return {
+            actor: ship,
+            path,
+            sky,
+            step: t => {
+                const m = Motion.ship(path, t, sky.sun);
+                // the hull's centre (x = 0 u) sits at the point on its way
+                ship.set_position(m.x - 30 * u, m.y - h / 2);
+                ship.opacity = Math.round(255 * m.opacity);
+                const [a, b, f] = m.light;
+                if (below !== a) {
+                    lit.forEach(x => (x.opacity = 0));
+                    ship.set_child_below_sibling(lit[a], null);
+                    ship.set_child_above_sibling(lit[b], lit[a]);
+                    below = a;
+                }
+                lit[a].opacity = 255;                    // opaque hull below ...
+                lit[b].opacity = Math.round(255 * f);    // ... the next one over it
+                return !m.done;
+            },
+        };
+    }
+
+    // The nova: halo and spikes in white, pink and red (crossfaded as it
+    // cools) and the shell, over one of the picture's stars.
+    _startNova(layer, sky, monitor) {
+        if (!this._stars)
+            return null;
+        const at = Motion.novaStar(sky, monitor, this._info, this._stars, Math.random);
+        if (!at)
+            return null;
+        const cell = 70, px = 280;
+        const make = i => {
+            const a = this._piece('nova.png', [i * px, 0, px, px], {width: cell, height: cell,
+                x: at[0] - cell / 2, y: at[1] - cell / 2, pivot_point: new Graphene.Point({x: 0.5, y: 0.5})});
+            return a;
+        };
+        const group = new Clutter.Actor();
+        const ring = make(6), halos = [0, 1, 2].map(make), spikes = [3, 4, 5].map(make);
+        for (const a of [ring, ...halos, ...spikes])
+            group.add_child(a);
+        layer.add_child(group);
+        return {
+            actor: group,
+            at,
+            sky,
+            step: t => {
+                const n = Motion.nova(t);
+                halos.forEach((a, i) => {
+                    a.set_scale(n.haloScale, n.haloScale);
+                    a.opacity = Math.round(255 * n.haloAlpha * n.colours[i]);
+                });
+                spikes.forEach((a, i) => {
+                    a.set_scale(n.spikeScale, n.spikeScale);
+                    a.opacity = Math.round(255 * n.spikeAlpha * n.colours[i]);
+                });
+                ring.set_scale(n.ringScale, n.ringScale);
+                ring.rotation_angle_z = n.ringAngle;
+                ring.opacity = Math.round(255 * n.ringAlpha);
+                return !n.done;
+            },
+        };
     }
 
     // The shooting star: one stretched, turned and faded streak picture,
@@ -495,5 +596,6 @@ export default class LivingWallpaper extends Extension {
         this._signals = [];
         this._bg = this._iface = this._info = null;
         this._stars = this._starContents = this._starSheet = null;
+        this._sheets = null;
     }
 }

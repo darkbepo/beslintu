@@ -188,6 +188,60 @@ check('cells: bright above dark, rows of cols', [M.starCells(0, 20, 25), M.starC
     check('the streak starts unseen and ends unseen', [M.meteor(p0, 0).opacity, Math.round(M.meteor(p0, 1000).opacity * 1000), M.meteor(p0, 1000).done], [0, 0, true]);
     check('its head flies the whole distance, slowing down', [Math.round(M.meteor(p0, 1000).hx), M.meteor(p0, 500).hx - 100 > 100], [300, true]);
     check('its tail grows to full length in the first third', [Math.round(M.meteor(p0, 100).tail), Math.round(M.meteor(p0, 400).tail)], [30, 100]);
+    // the ship (ticket 05)
+    let shipBad = 0, ships = 0, noShip = 0, overSun = 0;
+    const sr = M.seeded(12);
+    for (const scr of screens) {
+        const sk = M.sky(scr, SI2, ST2.ridge);
+        for (let i = 0; i < 40; i++) {
+            const p = M.shipPath(sk, sr);
+            if (!p) {
+                noShip++;
+                continue;
+            }
+            ships++;
+            if (p.dur < 55000 || p.dur > 80000 || Math.abs(p.x1 - p.x0) < scr.width)
+                shipBad++;
+            for (let t = 0; t <= p.dur; t += 500) {
+                const sh = M.ship(p, t, sk.sun);
+                if (sh.x > 0 && sh.x < scr.width && (Math.hypot(sh.x - sk.sun.x, sh.y - sk.sun.y) < sk.sun.r * 1.3 + 20 || sh.y > sk.ridgeAt(sh.x) - 20))
+                    overSun++;
+            }
+        }
+    }
+    check('ships cross the whole screen in 55-80 s', shipBad, 0);
+    check('a ship never passes over the sun or the hills (24 screens)', overSun, 0);
+    check('nearly always a way for a ship', noShip <= ships / 20, true);
+    const sp = {x0: -40, x1: 1320, y0: 100, y1: 110, dur: 60000, len: 15, heading: Math.atan2(10, 1360)};
+    const sun0 = {x: 640, y: 400};
+    const vis = Array.from({length: 121}, (_, i) => M.ship(sp, i * 500, sun0).opacity);
+    check('the ship fades in and out only at the ends, at most 0.8', [vis[0], Math.max(...vis), vis.slice(10, 110).every(v => v === 0.8), vis[120]], [0, 0.8, true, 0]);
+    check('the ship never blinks: its visibility only rises, holds, falls',
+        vis.every((v, i) => i === 0 || (i <= 60 ? v >= vis[i - 1] : v <= vis[i - 1])), true);
+    const lights = Array.from({length: 121}, (_, i) => M.ship(sp, i * 500, sun0).light);
+    check('its lighting is two neighbouring versions, blended', lights.every(([a, b, f]) => b === (a + 1) % M.SHIP_LIGHTS && f >= 0 && f < 1), true);
+    const lightAngle = ([a, , f]) => (a + f) * 360 / M.SHIP_LIGHTS;
+    check('the light turns from ahead-below through below to behind-below as it passes the sun',
+        [Math.round(lightAngle(M.ship(sp, 0, sun0).light)) < 45, Math.abs(lightAngle(M.ship(sp, 30000, sun0).light) - 90) < 10,
+            lightAngle(M.ship(sp, 60000, sun0).light) > 135 && lightAngle(M.ship(sp, 60000, sun0).light) < 180], [true, true, true]);
+    check('the light changes slowly (under 3° per half second, closest to the sun)', lights.every((l, i) => i === 0 ||
+        Math.min(Math.abs(lightAngle(l) - lightAngle(lights[i - 1])), 360 - Math.abs(lightAngle(l) - lightAngle(lights[i - 1]))) < 3), true);
+    // the nova (ticket 05)
+    const nv = Array.from({length: 261}, (_, i) => M.nova(i * 100));
+    const peak = nv.reduce((m, n, i) => n.haloAlpha > nv[m].haloAlpha ? i : m, 0);
+    check('the nova starts unseen, peaks at 3.5 s, ends unseen at 26 s', [nv[0].haloAlpha, peak, Math.round(nv[260].haloAlpha * 100), nv[260].done, nv[259].done], [0, 35, 0, true, false]);
+    check('it cools from white to pink to red', [nv[20].colours, nv[100].colours, nv[200].colours].map(c => c.indexOf(Math.max(...c))), [0, 1, 2]);
+    check('its colour weights always sum to 1', nv.every(n => Math.abs(n.colours.reduce((a, b) => a + b) - 1) < 1e-9), true);
+    check('no shell for the first 2 s, then it spreads out and fades', [nv[19].ringAlpha, nv[50].ringAlpha > 0, nv[250].ringScale > nv[50].ringScale, Math.round(nv[260].ringAlpha * 100)], [0, true, true, 0]);
+    check('the shell never grows past the nova radius', nv.every(n => n.ringScale <= 1 + 1e-9), true);
+    const sk2 = M.sky({x: 0, y: 0, width: 1280, height: 800}, SI2, ST2.ridge);
+    const ns = Array.from({length: 200}, () => M.novaStar(sk2, {x: 0, y: 0, width: 1280, height: 800}, SI2, ST2, M.seeded(5)));
+    const nsr = M.seeded(6);
+    const picks = Array.from({length: 200}, () => M.novaStar(sk2, {x: 0, y: 0, width: 1280, height: 800}, SI2, ST2, nsr));
+    check('a nova is one of the picture\'s stars, with room for its shell in open sky',
+        picks.every(p => p && M.inSky(sk2, p[0], p[1], M.NOVA_R)), true);
+    check('different novae pick different stars', new Set(picks.map(p => p.join())).size > 20, true);
+    check('the same random source, the same star', ns.every(p => p.join() === ns[0].join()), true);
 }
 
 // cover: like GNOME's zoom, on several screen shapes

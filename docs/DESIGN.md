@@ -281,7 +281,12 @@ receives them as ordinary system updates.
   in open sky: on the screen, clear of the sun's glare (1.3 x its radius) and
   above the hills' ridge line from `stars.json`. While a ship or shooting star
   moves the timer runs at 30 fps (15 on battery). The shooting star is one
-  stretched, turned and faded streak picture. `startEvent(kind)` on the
+  stretched, turned and faded streak picture. The far-away ship is one
+  moving, fading actor holding its hull lit from eight directions (the two
+  nearest the sun's direction crossfaded, so its light turns slowly as it
+  passes) and its glowing parts; nothing on it blinks. The nova grows,
+  shrinks and fades a halo and spikes in white, pink and red (crossfaded as
+  it cools) and a slowly turning shell, over one of the picture's stars. `startEvent(kind)` on the
   extension object starts one now (Looking Glass, tests); not in any UI. They sit in a layer per screen just
   above GNOME's background actors, below DING and the cards; the GPU only
   turns and fades them, so only the square around the sun is redrawn. The
