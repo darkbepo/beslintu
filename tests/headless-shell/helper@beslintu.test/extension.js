@@ -780,7 +780,42 @@ export default class X {
         });
         at(33000, () => Main.screenShield.deactivate(false));
         at(36000, () => check('unlocked', true));
-        at(37500, () => shot('done'));
+        // A shooting star, started by the debug hook: drawn in open sky at
+        // 30 frames a second, then gone and back to 10.
+        let ev = null;
+        at(37000, () => shot('premeteor'));
+        at(37600, () => {
+            note(`debug hook starts a shooting star: ${live()?.startEvent('meteor') === true}`);
+            ev = live()?._event;
+            note(`frame rate while it flies: ${live()?._rate}`);
+        });
+        at(38100, () => shot('meteor'));
+        at(38700, () => import(`file://${live().path}/motion.js`).then(M => {
+            const pre = read('premeteor'), now = read('meteor');
+            // where the streak was when shot (about 500 ms in): pixels that got brighter there
+            const p = ev.path;
+            let lit = 0, wrong = 0;
+            for (let y = 0; y < now.h; y++)
+                for (let x = 0; x < now.w; x++) {
+                    const a = at_(pre, x, y), b_ = at_(now, x, y);
+                    // near the streak's line (not a star twinkling elsewhere)
+                    const along = (x - p.x) * Math.cos(p.angle) + (y - p.y) * Math.sin(p.angle);
+                    const across = Math.abs(-(x - p.x) * Math.sin(p.angle) + (y - p.y) * Math.cos(p.angle));
+                    if (across > 5 || along < -p.len - 5 || along > p.dist + 5)
+                        continue;
+                    if (b_[0] + b_[1] + b_[2] - a[0] - a[1] - a[2] > 60) {
+                        lit++;
+                        if (!M.inSky(ev.sky, x, y, 0))
+                            wrong++;
+                    }
+                }
+            note(`shooting star seen: ${lit > 15} (${lit} px brighter, path from ${Math.round(p.x)},${Math.round(p.y)} at ${Math.round(p.angle * 180 / Math.PI)} deg)`);
+            note(`shooting star only in open sky: ${wrong === 0}`);
+        }).catch(e => note(`ERROR ${e}`)));
+        at(40000, () => {
+            note(`after it: event ${live()?._event ? 'still on' : 'gone'}, frame rate ${live()?._rate}`);
+            shot('done');
+        });
     }
 
     disable() {}
