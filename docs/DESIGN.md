@@ -236,6 +236,23 @@ receives them as ordinary system updates.
   Danish names on a Danish system and English ones otherwise. Deleted ones stay
   gone and a user's own files are never overwritten. The empty documents are
   made by `scripts/make-templates` (A4, no language or author inside).
+- Windows habits (spec 017, `beslintu-look`): Super+E opens Files, Super+I
+  Settings (taken from Dash to Panel's hide toggle), Super+Shift+S the
+  screenshot tool (Print still works), and Ctrl+Shift+Esc the Task Manager
+  (Resources). The first three are schema defaults; Ctrl+Shift+Esc is a custom
+  shortcut the look login script adds once per user, skipped when the user
+  already has those keys. Super+V is clipboard history (spec 018), so
+  notifications keep only Super+M. The default wallpaper is the eclipse
+  without a name on it (the lock screen's picture), also in the ISO's live
+  session; users who chose a wallpaper keep it.
+- Files right-click actions (spec 017, `beslintu-look`): one nautilus-python
+  extension, `beslintu-files.py` (English and Danish), adds Copy path (files,
+  folders and the folder's background), Open as administrator (folders, via
+  gvfs `admin://`, which asks for the password) and Make picture smaller (JPEG,
+  PNG, WebP: `/usr/lib/beslintu/shrink-picture` saves a copy at most 1920 px
+  wide as "name (smaller).ext" with GdkPixbuf and tells the user in a
+  notification; the original is never touched). Needs python3-nautilus
+  (Recommends).
 - Full app names (`full-names@beslintu.github.io`, `beslintu-look`): names in
   Show Apps, its folders and search wrap onto more lines instead of ending in
   "…" (GNOME does that only under the mouse), and use nearly the whole tile.

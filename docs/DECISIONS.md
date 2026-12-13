@@ -315,3 +315,9 @@ its apt repository was never published (no signing key).
 After a trial on the testing laptop (2026-12-12 and 13), with 1.2.3 fixing the
 3D view on Ubuntu 26.04, the owner opened it to the stable channel too. Same rules
 as on testing: 4 GB free first, checksum checked, never back once removed.
+
+## 0046: Windows' shortcuts and Files actions as defaults
+Family members come from Windows (spec 017). Beslintu gives them Windows' keys
+for Files, Settings, screenshots and the Task Manager, and three Files actions
+written by us (no third-party Files extension), as defaults a user can change.
+Super+V moves from notifications to clipboard history; Super+M stays.

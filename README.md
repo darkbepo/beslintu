@@ -26,7 +26,10 @@ updates. See `docs/DESIGN.md` and `docs/MILESTONES.md`; taking over the work:
   space, CPU and GPU temperature and power use on the desktop), as defaults users can change;
   also the login screen, boot splash and a floating On-Screen Keyboard (Show Apps
   or the panel button); full-range colour on TVs that can show it (asked once per TV);
-  right-click > New Document in Files (text, Word, Excel, PowerPoint).
+  right-click > New Document in Files (text, Word, Excel, PowerPoint), and
+  Copy path, Open as administrator and Make picture smaller; Windows' shortcuts
+  (Super+E Files, Super+I Settings, Super+Shift+S screenshot, Ctrl+Shift+Esc
+  Task Manager) and clipboard history on Super+V.
 - `beslintu-games`: Steam (Valve's repo), Heroic for Epic, GOG and Amazon games,
   and Windows games and installers that open with Proton by double-click (their
   games then appear in the app menu); GameMode, and the 32-bit NVIDIA libraries
