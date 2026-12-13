@@ -1,7 +1,8 @@
 # 02: Brave reports text fields, so tapping one opens the keyboard
 
-Status: ready-for-agent
+Status: in-progress
 Blocked by: None
+Claimed by: Claude Code · manly-nvme · 2026-12-13 21:15
 Milestone: M13
 Goals: G9, G2
 
