@@ -321,3 +321,8 @@ Family members come from Windows (spec 017). Beslintu gives them Windows' keys
 for Files, Settings, screenshots and the Task Manager, and three Files actions
 written by us (no third-party Files extension), as defaults a user can change.
 Super+V moves from notifications to clipboard history; Super+M stays.
+
+## 0047: Our own clipboard history, memory only
+Windows users expect Win+V (spec 018). The extensions on offer keep history on
+disk or need settings; ours keeps 25 items in memory only and skips
+password-manager copies, so nothing secret outlives the session.

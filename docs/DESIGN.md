@@ -245,6 +245,15 @@ receives them as ordinary system updates.
   notifications keep only Super+M. The default wallpaper is the eclipse
   without a name on it (the lock screen's picture), also in the ISO's live
   session; users who chose a wallpaper keep it.
+- Clipboard history (spec 018, `clipboard@beslintu.github.io`, `beslintu-look`):
+  Super+V shows the last 25 copied texts and PNG pictures; Enter or a click
+  puts one back and pastes it (Ctrl+Shift+V in terminals), Delete removes one,
+  Clear all empties it. Kept in memory only, gone at log-out. Copies marked
+  secret by password managers (`x-kde-passwordManagerHint`) and copies over
+  10 MB are never kept. The extension grabs Super+V itself (no schema) and
+  waits for it if GNOME still has it. On by default; the look login script
+  turns it on once for existing users. `tests/headless-shell/run clipboard`
+  tests it in a real Shell.
 - Files right-click actions (spec 017, `beslintu-look`): one nautilus-python
   extension, `beslintu-files.py` (English and Danish), adds Copy path (files,
   folders and the folder's background), Open as administrator (folders, via
