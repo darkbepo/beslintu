@@ -1,7 +1,8 @@
 # 08: Livelier corona and more events
 
-Status: ready-for-agent
+Status: in-progress
 Blocked by: None
+Claimed by: Claude Code · manly-nvme · 2026-12-13 23:17
 Milestone: M15
 Goals: G3
 
