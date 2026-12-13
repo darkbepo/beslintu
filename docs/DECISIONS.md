@@ -353,3 +353,10 @@ The owner's desktop uses their own copy of the eclipse with their name on it
 (spec 020). Names can't tell that copy from their older eclipses, whose corona
 is drawn differently and would not line up, so a 64 x 64 grey fingerprint of
 the sun's area at 1/20 size decides, checked once per file off the main thread.
+
+## 0052: Stars twinkle through a bright and a dark overlay, not a redrawn sky
+Twinkling needs a star both brighter and fainter than in the picture, but the
+layer can only draw over GNOME's background, not add light to it. Two small
+pictures per star (the star brighter, the sky without it) faded in turn do
+both, leave the still picture exactly as it is at opacity 0, and avoid a
+second full-screen sky layer (spec 020, ticket 03).

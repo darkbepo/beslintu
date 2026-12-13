@@ -2,7 +2,9 @@
 // slowly and breathes. On each screen, a layer just above GNOME's own
 // background (below desktop icons and the cards) holds two copies of the
 // corona, cut by scripts/make-living-wallpaper, which turn opposite ways over
-// the picture's own corona. The GPU only turns and fades them, so Mutter
+// the picture's own corona, and the picture's brightest stars twinkle in
+// place (a "bright" and a "dark" picture over each, faded in and out). The
+// GPU only turns and fades them, so Mutter
 // redraws just the square around the sun, 10 times a second (5 on battery).
 //
 // It costs nothing while nobody can see it: a screen whose desktop is hidden
@@ -15,6 +17,7 @@
 // actors and moves them. Any error removes the layer and leaves the still
 // wallpaper.
 import Clutter from 'gi://Clutter';
+import Cogl from 'gi://Cogl';
 import GdkPixbuf from 'gi://GdkPixbuf';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -48,6 +51,19 @@ export default class LivingWallpaper extends Extension {
         }
         if (!this._info)
             return;
+        // The stars are optional: without them the corona still turns.
+        this._stars = null;
+        this._starContents = null;
+        try {
+            const [ok, bytes] = GLib.file_get_contents(`${this.path}/stars.json`);
+            if (ok) {
+                this._stars = JSON.parse(new TextDecoder().decode(bytes));
+                this._starSheet = GdkPixbuf.Pixbuf.new_from_file(`${this.path}/stars.png`);
+            }
+        } catch (e) {
+            console.warn(`living-wallpaper: no stars: ${e}`);
+            this._stars = null;
+        }
         this._bg = new Gio.Settings({schema_id: 'org.gnome.desktop.background'});
         this._iface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
         const group = Main.layoutManager._backgroundGroup;
@@ -214,6 +230,7 @@ export default class LivingWallpaper extends Extension {
                 clip_to_allocation: true,
                 reactive: false,
             });
+            const stars = this._buildStars(m, layer);
             const box = Motion.coronaBox(m, this._info);
             const copies = Motion.corona(0).map(() => {
                 const copy = new St.Widget({
@@ -227,11 +244,48 @@ export default class LivingWallpaper extends Extension {
                 return copy;
             });
             group.add_child(layer);
-            this._layers.push({layer, copies, t: 0, mode: 'stopped'});
+            this._layers.push({layer, copies, stars, t: 0, mode: 'stopped'});
         }
         this._raise();
         this._last = GLib.get_monotonic_time() / 1000;
         this._draw();
+    }
+
+    // Each star on this screen gets its two pictures, invisible until the
+    // twinkle starts; the pictures (small textures) are made once and shared
+    // by all screens.
+    _buildStars(m, layer) {
+        if (!this._stars)
+            return [];
+        const {cell, cols, stars} = this._stars;
+        if (!this._starContents) {
+            const ctx = global.stage.context.get_backend().get_cogl_context();
+            const make = ([x, y]) => {
+                const pb = this._starSheet.new_subpixbuf(x, y, cell, cell);
+                const content = St.ImageContent.new_with_preferred_size(cell, cell);
+                content.set_bytes(ctx, pb.read_pixel_bytes(),
+                    pb.get_has_alpha() ? Cogl.PixelFormat.RGBA_8888 : Cogl.PixelFormat.RGB_888,
+                    cell, cell, pb.get_rowstride());
+                return content;
+            };
+            this._starContents = stars.map((_, i) => {
+                const c = Motion.starCells(i, cols, cell);
+                return {bright: make(c.bright), dark: make(c.dark)};
+            });
+        }
+        const out = [];
+        stars.forEach((star, i) => {
+            const box = Motion.starBox(m, this._info.image, star, cell);
+            if (!box)
+                return;
+            const actor = content => {
+                const a = new Clutter.Actor({content, x: box.x, y: box.y, width: box.size, height: box.size, opacity: 0});
+                layer.add_child(a);
+                return a;
+            };
+            out.push({star, bright: actor(this._starContents[i].bright), dark: actor(this._starContents[i].dark)});
+        });
+        return out;
     }
 
     // Just above the topmost background actor, so the status card and the
@@ -267,6 +321,11 @@ export default class LivingWallpaper extends Extension {
                 copy.rotation_angle_z = now[i].angle;
                 copy.opacity = now[i].opacity;
             });
+            for (const s of l.stars) {
+                const tw = Motion.twinkle(l.t, s.star);
+                s.bright.opacity = tw.bright;
+                s.dark.opacity = tw.dark;
+            }
         }
     }
 
@@ -332,5 +391,6 @@ export default class LivingWallpaper extends Extension {
             obj.disconnect(id);
         this._signals = [];
         this._bg = this._iface = this._info = null;
+        this._stars = this._starContents = this._starSheet = null;
     }
 }

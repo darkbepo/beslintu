@@ -269,7 +269,12 @@ receives them as ordinary system updates.
   `beslintu-look`): on Beslintu's eclipse wallpaper (shown as "zoom"), two
   faint copies of the corona, cut from the lock image by
   `scripts/make-living-wallpaper`, turn opposite ways over the picture's own
-  corona and breathe, 10 times a second. They sit in a layer per screen just
+  corona and breathe, 10 times a second. The picture's 300 brightest stars
+  (above the hills, clear of the glare) twinkle in place, each with its own
+  rhythm: over each lies a "bright" picture (the star with its own light
+  added) and a "dark" one (the sky behind it, from a median filter); fading
+  one of them in makes the star brighter or fainter, by at most 0.45 of its
+  light. At opacity 0 nothing changes, so the still picture is untouched. They sit in a layer per screen just
   above GNOME's background actors, below DING and the cards; the GPU only
   turns and fades them, so only the square around the sun is redrawn. The
   copies fade in over 3 s, so the first frame is the still picture. A screen

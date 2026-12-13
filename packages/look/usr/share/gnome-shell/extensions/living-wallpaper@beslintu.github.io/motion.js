@@ -161,3 +161,36 @@ export function corona(t) {
         opacity: Math.round(255 * fade * Math.min(1, STRENGTH * k * breath * 0.6)),
     }));
 }
+
+// The picture's own brightest stars (stars.json, made by
+// scripts/make-living-wallpaper) twinkle where they are: each has a "bright"
+// and a "dark" picture over it; at opacity a the star shows (1 + a) or
+// (1 - a) times its own light. Each star has its own slow rhythm (the
+// prototype's: two sines, 0.6 strength), weaker near the corona's glare, and
+// fades in over the first 3 s like the corona, so the start is the still
+// picture. Stars never move.
+export const TWINKLE = 0.6;
+export function twinkle(t, [, , near, f, ph]) {
+    const fade = Math.min(1, Math.max(0, t / FADE_IN_MS));
+    const s = t / 1000;
+    const a = TWINKLE * 0.75 * near * fade * Math.sin(f * s + ph) * Math.sin(f * 0.37 * s + ph * 2);
+    return {bright: Math.round(255 * Math.max(0, a)), dark: Math.round(255 * Math.max(0, -a))};
+}
+
+// A star's square on a screen, relative to the screen's corner, or null when
+// the picture's "zoom" cuts that star off this screen.
+export function starBox(screen, image, [x, y], cell) {
+    const c = cover(screen, image);
+    const size = cell * c.scale;
+    const box = {x: c.x - screen.x + x * c.scale - size / 2, y: c.y - screen.y + y * c.scale - size / 2, size};
+    if (box.x + size <= 0 || box.y + size <= 0 || box.x >= screen.width || box.y >= screen.height)
+        return null;
+    return box;
+}
+
+// Where star i's two pictures are in stars.png: rows of `cols` stars, each
+// row of stars a "bright" row of cells over a "dark" one.
+export function starCells(i, cols, cell) {
+    const x = (i % cols) * cell, y = Math.floor(i / cols) * 2 * cell;
+    return {bright: [x, y], dark: [x, y + cell]};
+}

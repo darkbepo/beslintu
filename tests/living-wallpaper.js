@@ -78,6 +78,34 @@ check('the clock moves by the frame time', M.advance(1000, 100), 1100);
 check('after a pause it carries on, no jump', M.advance(1000, 60000), 1000 + M.MAX_STEP);
 check('the clock never runs back', M.advance(1000, -5), 1000);
 
+// the stars twinkle in place (ticket 03)
+const ST = JSON.parse(new TextDecoder().decode(GLib.file_get_contents(`${dir}/stars.json`)[1]));
+const SI = JSON.parse(new TextDecoder().decode(GLib.file_get_contents(`${dir}/corona.json`)[1]));
+check('a few hundred stars, each with place, glare, rhythm', [ST.stars.length >= 100 && ST.stars.length <= 400, ST.stars.every(s => s.length === 5)], [true, true]);
+const [dcx, dcy, ddr] = SI.disc;
+check('no star over the black disc', ST.stars.every(([x, y]) => Math.hypot(x - dcx, y - dcy) > ddr + ST.cell), true);
+const ridgeAt = x => ST.ridge.y[Math.min(ST.ridge.y.length - 1, Math.floor(x / ST.ridge.step))];
+check('every star above the hills', ST.stars.every(([x, y]) => y < ridgeAt(x)), true);
+check('the hills are where they are (about 55-75 % down)', ST.ridge.y.every(y => y > 0.5 * SI.image[1] && y < 0.8 * SI.image[1]), true);
+check('every star is inside the picture', ST.stars.every(([x, y]) => x >= 0 && y >= 0 && x < SI.image[0] && y < SI.image[1]), true);
+const star = [1000, 500, 1, 1.3, 0.4];
+check('no twinkle at t=0', M.twinkle(0, star), {bright: 0, dark: 0});
+const tw = Array.from({length: 600}, (_, i) => M.twinkle(5000 + i * 100, star));
+check('only one of the two pictures shows at a time', tw.every(o => !(o.bright && o.dark)), true);
+check('it gets both brighter and fainter', [tw.some(o => o.bright > 40), tw.some(o => o.dark > 40)], [true, true]);
+check('never more than 0.45 of its own light', tw.every(o => o.bright <= 115 && o.dark <= 115), true);
+check('in the glare it twinkles less, in it not at all', [M.twinkle(9000, [0, 0, 0, 1.3, 0.4]).bright + M.twinkle(9000, [0, 0, 0, 1.3, 0.4]).dark,
+    Math.max(...Array.from({length: 600}, (_, i) => { const o = M.twinkle(5000 + i * 100, [0, 0, 0.3, 1.3, 0.4]); return o.bright + o.dark; })) <= 35], [0, true]);
+const others = Array.from({length: 50}, (_, i) => M.twinkle(20000, [0, 0, 1, 0.6 + i * 0.03, i]));
+check('stars twinkle each in their own rhythm', new Set(others.map(o => o.bright - o.dark)).size > 30, true);
+const st16 = {x: 0, y: 0, width: 2560, height: 1600};
+const sb = M.starBox(st16, [6880, 2880], [3440, 400], 25);
+const cv = M.cover(st16, [6880, 2880]);
+check('a star lies over its place in the picture', [Math.abs(sb.x + sb.size / 2 - (cv.x + 3440 * cv.scale)) < 1e-6, Math.abs(sb.size - 25 * cv.scale) < 1e-9], [true, true]);
+check('a star the zoom cuts off has no box', M.starBox(st16, [6880, 2880], [20, 400], 25), null);
+check('second screen: relative to its corner', M.starBox({x: 2560, y: 0, width: 2560, height: 1600}, [6880, 2880], [3440, 400], 25).x, sb.x);
+check('cells: bright above dark, rows of cols', [M.starCells(0, 20, 25), M.starCells(21, 20, 25)], [{bright: [0, 0], dark: [0, 25]}, {bright: [25, 50], dark: [25, 75]}]);
+
 // cover: like GNOME's zoom, on several screen shapes
 const IMG = [6880, 2880];
 for (const [w, h] of [[1920, 1080], [1920, 1200], [3440, 1440], [2880, 1920], [1280, 800], [1080, 1920]]) {

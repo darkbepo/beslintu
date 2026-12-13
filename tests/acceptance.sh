@@ -645,7 +645,7 @@ else fail "clipboard history logic"; grep -A2 '^FAIL' <<<"$OUT"; tail -3 <<<"$OU
 # Living wallpaper (spec 020): our own extension, on by default, desktop only;
 # its logic tested with gjs, the drawing by tests/headless-shell/run wallpaper.
 LIVE=/usr/share/gnome-shell/extensions/living-wallpaper@beslintu.github.io
-check "living wallpaper installed for GNOME Shell 50, desktop session only" python3 -c "import json,os,sys; m=json.load(open('$LIVE/metadata.json')); sys.exit(not (m['uuid']=='living-wallpaper@beslintu.github.io' and '50' in m['shell-version'] and m.get('session-modes', ['user']) == ['user'] and all(os.path.getsize('$LIVE/'+f) for f in ('extension.js', 'motion.js', 'corona.png', 'corona.json'))))"
+check "living wallpaper installed for GNOME Shell 50, desktop session only" python3 -c "import json,os,sys; m=json.load(open('$LIVE/metadata.json')); sys.exit(not (m['uuid']=='living-wallpaper@beslintu.github.io' and '50' in m['shell-version'] and m.get('session-modes', ['user']) == ['user'] and all(os.path.getsize('$LIVE/'+f) for f in ('extension.js', 'motion.js', 'corona.png', 'corona.json', 'stars.png', 'stars.json'))))"
 OUT=$(gjs -m /tests/living-wallpaper.js $LIVE 2>&1); RC=$?
 if [ $RC -eq 0 ]; then pass "living wallpaper logic: $(grep -c '^PASS' <<<"$OUT") gjs tests"
 else fail "living wallpaper logic"; grep -A2 '^FAIL' <<<"$OUT"; tail -3 <<<"$OUT"; fi
