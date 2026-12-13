@@ -40,7 +40,8 @@
 #             overview and the lock screen stop it (no timer, nothing moves);
 #             it runs again after each, without a jump. The debug hook starts a
 #             shooting star: seen in open sky at 30 fps, then back to 10; a
-#             ship (steady, no blinking) and a nova, each seen in open sky.
+#             ship (steady, no blinking) and a nova, each seen in open sky;
+#             a black hole forming, full, without its lens, and gone.
 #
 # Isolation: every XDG dir and the runtime dir are temporary, and they are set
 # BEFORE dbus-run-session, so the test's own dconf service writes to the temp
@@ -155,7 +156,9 @@ if [ "${BESLINTU_INNER:-}" != 1 ]; then
                  "debug hook starts a shooting star: true" "frame rate while it flies: 30" "shooting star only in open sky: true" \
                  "after it: event gone, frame rate 10" "debug hook starts a ship: true" "frame rate while it drifts: 30" \
                  "ship only in open sky: true" "debug hook starts a nova: true" "frame rate during the nova: 10" \
-                 "nova only in open sky: true"; do grep -qx "$w" "$OUT/helper.txt" || exit 1; done ) &&
+                 "nova only in open sky: true" "debug hook starts a black hole: true" "black hole forms: true" \
+                 "black hole full: true" "black hole shows without the lens: true" "black hole only in open sky: true" \
+                 "black hole gone after its end: true"; do grep -qx "$w" "$OUT/helper.txt" || exit 1; done ) &&
                ! grep -q "JS ERROR" "$OUT/shell.log" ;;
   esac && test -s "$OUT/after.png" && echo "PASS: screenshots in $OUT"
   exit
@@ -205,7 +208,7 @@ if [ "$SCENARIO" = keyboard ]; then
   echo "keyboard-visible=$(gsettings get org.gnome.shell.extensions.gjsosk.indicator keyboard-visible)" > "$OUT/result.txt"
   sleep 6
 else
-  N=60; [ "$SCENARIO" = lock ] && N=75; [ "$SCENARIO" = wallpaper ] && N=75
+  N=60; [ "$SCENARIO" = lock ] && N=75; [ "$SCENARIO" = wallpaper ] && N=90
   for i in $(seq $N); do [ -s "$OUT/after.png" ] && { [ "$SCENARIO" = keyboard ] || [ -s "$OUT/done.png" ]; } && break; sleep 1; done; sleep 1
 fi
 kill $P; wait $P || true

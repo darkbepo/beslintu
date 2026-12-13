@@ -864,7 +864,78 @@ export default class X {
             note(`nova seen: ${c.n > 30} (${c.n} px at ${Math.round(novaAt[0])},${Math.round(novaAt[1])})`);
             note(`nova only in open sky: ${c.wrong === 0}`);
         }).catch(e => note(`ERROR ${e}`)));
-        at(56500, () => shot('done'));
+        // The black hole (ticket 06), through the debug hook, partway
+        // through its 50 s: forming (8 s), full (25 s), full without the
+        // bending (the lens effect forced off), and gone after its end.
+        const holes = {};
+        const lum = (im, x, y) => { const c = at_(im, x, y); return c[0] + c[1] + c[2]; };
+        at(57000, () => live()?._event && live()._end());
+        at(57400, () => shot('prehole'));
+        const startHole = (name, opts, when) => {
+            at(when, () => {
+                const ok = live()?.startEvent('hole', typeof opts === 'function' ? opts() : opts) === true;
+                holes[name] = {ok, plan: live()?._event?.plan, sky: live()?._event?.sky, lens: live()?._event?.lens};
+            });
+            at(when + 600, () => shot(`hole-${name}`));
+        };
+        startHole('forming', {at: 8000}, 57600);
+        startHole('full', {at: 25000}, 58800);
+        startHole('flat', () => ({at: 25000, lens: false, plan: holes.full.plan}), 60000);
+        at(61200, () => { live()?.startEvent('hole', {at: 49800}); });
+        at(61900, () => note(`black hole gone after its end: ${!live()?._event && !layers()[0]?.get_children().some(c => c.width > 60 && c.width < 150 && c.height === c.width)}`));
+        at(62500, () => import(`file://${live().path}/motion.js`).then(M => {
+            const pre = read('prehole');
+            // bending: changes against `ref` away from the disc's band and its
+            // shadow, where only the bent stars can differ
+            const bending = (im, ref, h) => {
+                const {x, y, R, L} = h.plan;
+                let n = 0;
+                for (let yy = Math.floor(y - L); yy < y + L; yy++)
+                    for (let xx = Math.floor(x - L); xx < x + L; xx++) {
+                        if (xx < 0 || yy < 0 || xx >= im.w || yy >= im.h)
+                            continue;
+                        const r = Math.hypot(xx - x, yy - y);
+                        const v = Math.abs(-(xx - x) * Math.sin(h.plan.tilt) + (yy - y) * Math.cos(h.plan.tilt));
+                        if (r > 2 * R && r < 0.9 * L && v > 1.2 * R && Math.abs(lum(im, xx, yy) - lum(ref, xx, yy)) > 20)
+                            n++;
+                    }
+                return n;
+            };
+            const look = name => {
+                const h = holes[name], im = read(`hole-${name}`), {x, y, R, L} = h.plan;
+                // the shadow: dark in the middle
+                const dark = Math.max(...at_(im, x, y)) < 24;
+                // the disc and bands: much brighter pixels near the shadow
+                let bright = 0, bent = 0, outSky = 0;
+                for (let yy = Math.floor(y - L); yy < y + L; yy++)
+                    for (let xx = Math.floor(x - L); xx < x + L; xx++) {
+                        if (xx < 0 || yy < 0 || xx >= im.w || yy >= im.h)
+                            continue;
+                        const d = lum(im, xx, yy) - lum(pre, xx, yy), r = Math.hypot(xx - x, yy - y);
+                        if (Math.abs(d) > 30 && !M.inSky(h.sky, xx, yy, 0))
+                            outSky++;
+                        if (d > 60 && r < 5 * R)
+                            bright++;
+                    }
+                return {dark, bright, outSky, lens: h.lens, ok: h.ok};
+            };
+            const f = look('forming'), u = look('full'), n = look('flat');
+            // forming: the glow is still too faint to count; full vs flat: the same spot, only the lens differs
+            f.bent = bending(read('hole-forming'), pre, holes.forming);
+            u.bent = bending(read('hole-full'), read('hole-flat'), holes.full);
+            n.bent = 0;
+            note(`debug hook starts a black hole: ${f.ok && u.ok && n.ok}`);
+            for (const k of ['forming', 'full'])
+                note(`  ${k} at ${Math.round(holes[k].plan.x)},${Math.round(holes[k].plan.y)} R ${holes[k].plan.R.toFixed(1)}`);
+            note(`black hole forming: shadow ${f.dark}, bending ${f.bent} px, disc ${f.bright} px`);
+            note(`black hole full: shadow ${u.dark}, bending ${u.bent} px, disc ${u.bright} px`);
+            note(`black hole without the lens: lens ${n.lens}, shadow ${n.dark}, disc ${n.bright} px`);
+            note(`black hole forms: ${f.dark && f.bent > 15 && f.bright < u.bright}`);
+            note(`black hole full: ${u.lens && u.dark && u.bright > 40 && u.bent > 15}`);
+            note(`black hole shows without the lens: ${!n.lens && n.dark && n.bright > 40}`);
+            note(`black hole only in open sky: ${f.outSky + u.outSky + n.outSky === 0}`);
+        }).catch(e => note(`ERROR ${e}`)));
+        at(63000, () => shot('done'));
     }
 
     disable() {}
