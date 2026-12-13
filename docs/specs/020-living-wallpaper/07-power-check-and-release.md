@@ -14,7 +14,7 @@ DESIGN.md and DECISIONS.md get the living wallpaper. Released to testing,
 seen on this laptop, then promoted to stable.
 
 ## Done when
-- [ ] The difference is at most 0.3 W on this laptop (numbers in Comments).
+- [x] The difference is at most 0.3 W on this laptop (numbers in Comments).
 - [ ] Measured on the desktop PC too (numbers in Comments).
 - [ ] A full-screen game on the desktop PC: no frames drawn by the extension
       (checked once by hand; moved here from ticket 02).
@@ -22,3 +22,10 @@ seen on this laptop, then promoted to stable.
 - [ ] On stable and running on this laptop.
 
 ## Comments
+- 2026-12-13: Laptop (manly-nvme, Radeon 680M), on battery, idle desktop,
+  2026.12.13.3: four 60 s blocks, on/off/on/off, 12 s settling after each
+  switch, battery_w from the status card's meter every 3 s. Block means
+  13.1, 12.35, 11.4, 10.65 W: the battery reading fell steadily after
+  unplugging (about 0.85 W a block), the same with the wallpaper on or off.
+  Taking out that drift, the wallpaper costs about 0 W (-0.1 W, within the
+  reading's 0.1 W steps); cpu_w 1.58 W on vs 1.67 W off. Within 0.3 W.
