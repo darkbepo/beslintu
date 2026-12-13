@@ -39,6 +39,40 @@ export default class X {
             return;
         }
 
+        if (GLib.getenv('SCENARIO') === 'brave') {
+            // Does Brave tell the shell a text field has focus? The run script
+            // opens a page whose only field has autofocus.
+            let seen = false, title = '';
+            GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
+                const w = global.display.focus_window;
+                if (w && /brave/i.test(w.get_wm_class() ?? ''))
+                    title = w.get_title();
+                if (w && /brave/i.test(w.get_wm_class() ?? '') && Main.inputMethod.currentFocus?.is_focused())
+                    seen = true;
+                return true;
+            });
+            // Then a touch tap on the field (it fills the page) must open the
+            // floating keyboard.
+            const touch = Clutter.get_default_backend().get_default_seat()
+                .create_virtual_device(Clutter.InputDeviceType.TOUCHSCREEN_DEVICE);
+            at(20000, () => {
+                const w = global.display.focus_window;
+                if (!w)
+                    return;
+                const r = w.get_frame_rect();
+                const x = r.x + r.width / 2, y = r.y + r.height * 0.7;
+                touch.notify_touch_down(GLib.get_monotonic_time(), 0, x, y);
+                touch.notify_touch_up(GLib.get_monotonic_time() + 80000, 0);
+            });
+            at(23000, () => {
+                note(`brave window: ${title || 'NONE'}`);
+                note(`text field reported: ${seen}`);
+                note(`keyboard opened by a tap: ${!!Main.extensionManager.lookup('gjsosk@vishram1123.com')?.stateObj?.Keyboard?.opened}`);
+                shot('after');
+            });
+            return;
+        }
+
         if (GLib.getenv('SCENARIO') === 'lock') {
             at(2000, () => this._lock(at, shot));
             return;

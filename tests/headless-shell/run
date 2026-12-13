@@ -1,5 +1,5 @@
 #!/bin/bash
-# tests/headless-shell/run [keyboard|lock|ssh|rename|fans|fans-bios|volume|names|clipboard] [OUTDIR]: starts a throwaway
+# tests/headless-shell/run [keyboard|lock|brave|ssh|rename|fans|fans-bios|volume|names|clipboard] [OUTDIR]: starts a throwaway
 # headless GNOME Shell (1280x800) with Beslintu's extensions and settings
 # straight from packages/, drives it with a helper extension and saves
 # before.png / after.png (and helper.txt) in OUTDIR. Needs gnome-shell on
@@ -10,6 +10,10 @@
 #             virtual touchscreen: a tap on the lock screen's password field
 #             opens it, and so does a tap on a text field after unlocking; no
 #             JS errors from it (spec 019).
+#   brave:    Brave (the menu's way, own throwaway profile) on a page that is
+#             one big text field: Brave must report the focused field to the
+#             shell, and a touch tap on it must open the floating keyboard
+#             (spec 019). $BRAVE_ARGS adds flags.
 #   ssh:      status card + SSH card with Ubuntu's desktop icons (DING)
 #             running; clicks the first host (the terminal command is a stub
 #             that only records what it was asked to run), copies it, hides
@@ -88,6 +92,7 @@ if [ "${BESLINTU_INNER:-}" != 1 ]; then
   grep -h "JS ERROR" -A2 "$OUT/shell.log" | grep -i "beslintu\|ssh-card\|status-card\|gjsosk\|fans@\|volume-boost\|full-names\|clipboard@" || true
   case $SCENARIO in
     keyboard) grep -q "keyboard-visible=true" "$OUT/result.txt" ;;
+    brave) grep -qx "text field reported: true" "$OUT/helper.txt" && grep -qx "keyboard opened by a tap: true" "$OUT/helper.txt" ;;
     lock) ! { grep -h "JS ERROR" -A3 "$OUT/shell.log" | grep -q gjsosk; } &&
           [ "$(grep -c "^round [0-9] locked: active=true keyboard=true" "$OUT/helper.txt")" = 3 ] &&
           [ "$(grep -c "after tapping the password field: active=true keyboard=true opened=true" "$OUT/helper.txt")" = 3 ] &&
@@ -133,6 +138,7 @@ fi
 SCENARIO=$1 OUT=$2
 case $SCENARIO in
   keyboard|lock) EXT="'gjsosk@vishram1123.com'" ;;
+  brave) EXT="'gjsosk@vishram1123.com'" ;;
   ssh|rename) EXT="'status-card@beslintu.github.io','ssh-card@beslintu.github.io','ding@rastersoft.com'" ;;
   fans|fans-bios) EXT="'fans@beslintu.github.io'" ;;
   clipboard) EXT="'clipboard@beslintu.github.io'" ;;
@@ -155,10 +161,17 @@ case $SCENARIO in
     wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.5 >> "$OUT/sound.log" 2>&1
     ;;
 esac
-gsettings set org.gnome.shell enabled-extensions "[$EXT,'helper@beslintu.test']"
+gsettings set org.gnome.shell enabled-extensions "[${EXT:+$EXT,}'helper@beslintu.test']"
 gnome-shell --headless --wayland --no-x11 --virtual-monitor "${SCREEN:-1280x800}" > "$OUT/shell.log" 2>&1 &
 P=$!
 sleep 9
+if [ "$SCENARIO" = brave ]; then
+  # Brave as the menu would start it ($BRAVE_ARGS: extra flags), on a page
+  # whose only text field has autofocus, with a throwaway profile.
+  printf '<title>field</title><input autofocus style="position:fixed;inset:0;width:100%%;height:100%%">' > "$XDG_RUNTIME_DIR/field.html"
+  WAYLAND_DISPLAY=wayland-0 brave-browser --user-data-dir="$XDG_RUNTIME_DIR/brave" --no-first-run --password-store=basic \
+    ${BRAVE_ARGS:-} "file://$XDG_RUNTIME_DIR/field.html" > "$OUT/brave.log" 2>&1 &
+fi
 if [ "$SCENARIO" = keyboard ]; then
   "$REPO/packages/look/usr/lib/beslintu/keyboard-toggle"
   sleep 2
