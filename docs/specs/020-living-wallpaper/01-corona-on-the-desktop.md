@@ -1,7 +1,8 @@
 # 01: The corona turns on the desktop
 
-Status: ready-for-agent
+Status: in-progress
 Blocked by: None
+Claimed by: Claude Code · manly-nvme · 2026-12-13 21:38
 Milestone: M15
 Goals: G3, G2
 
