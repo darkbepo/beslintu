@@ -15,9 +15,11 @@ seen on this laptop, then promoted to stable.
 
 ## Done when
 - [x] The difference is at most 0.3 W on this laptop (numbers in Comments).
-- [ ] Measured on the desktop PC too (numbers in Comments).
-- [ ] A full-screen game on the desktop PC: no frames drawn by the extension
-      (checked once by hand; moved here from ticket 02).
+- [x] ~~Measured on the desktop PC too (numbers in Comments).~~ Skipped by the
+      owner (the PC was off); see BACKLOG.md.
+- [x] ~~A full-screen game on the desktop PC: no frames drawn by the extension
+      (checked once by hand; moved here from ticket 02).~~ Skipped with it; the
+      covered-screen stop is tested headless (ticket 02).
 - [ ] DESIGN.md and DECISIONS.md updated.
 - [ ] On stable and running on this laptop.
 
@@ -29,3 +31,5 @@ seen on this laptop, then promoted to stable.
   unplugging (about 0.85 W a block), the same with the wallpaper on or off.
   Taking out that drift, the wallpaper costs about 0 W (-0.1 W, within the
   reading's 0.1 W steps); cpu_w 1.58 W on vs 1.67 W off. Within 0.3 W.
+- 2026-12-13: The owner skipped the desktop PC (power and the full-screen
+  game check); left in BACKLOG.md.
