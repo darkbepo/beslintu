@@ -12,3 +12,4 @@ After release and promote, on `ssh ally`: 150% after one log out and in; the fri
 - [ ] All of the above seen on the Ally.
 
 ## Comments
+- 2026-12-13: Waits for a release; the owner chose to release only once spec 020 (living wallpaper) is finished.
