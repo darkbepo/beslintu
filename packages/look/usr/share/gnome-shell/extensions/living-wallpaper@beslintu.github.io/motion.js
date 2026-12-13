@@ -194,3 +194,146 @@ export function starCells(i, cols, cell) {
     const x = (i % cols) * cell, y = Math.floor(i / cols) * 2 * cell;
     return {bright: [x, y], dark: [x, y + cell]};
 }
+
+// ---- Rare events (ticket 04) ------------------------------------------------
+// One at a time, on average every EVENT_EVERY ms (0.5-1.5 x), by weight. Only
+// the events that exist so far can be picked (`available`). The wait only
+// counts down while a screen runs, at half the pace on battery (eventRate).
+export const EVENT_EVERY = 60000;
+export const EVENT_WEIGHTS = {ship: 3, meteor: 3, nova: 2, hole: 1};
+// Events that move across the sky want a smoother frame rate while they last.
+export const MOVING = ['ship', 'meteor'];
+export const MOVING_FPS = 30;
+
+// A small seeded random source (mulberry32): the same seed, the same sky.
+export function seeded(seed) {
+    let a = seed >>> 0;
+    return () => {
+        a = (a + 0x6D2B79F5) >>> 0;
+        let t = a;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
+
+export function nextWait(rand) {
+    return EVENT_EVERY * (0.5 + rand());
+}
+
+export function pickEvent(rand, available = Object.keys(EVENT_WEIGHTS)) {
+    const kinds = available.filter(k => EVENT_WEIGHTS[k]);
+    if (!kinds.length)
+        return null;
+    let r = rand() * kinds.reduce((n, k) => n + EVENT_WEIGHTS[k], 0);
+    for (const k of kinds) {
+        r -= EVENT_WEIGHTS[k];
+        if (r < 0)
+            return k;
+    }
+    return kinds[kinds.length - 1];
+}
+
+// The scheduler's state is {wait, busy}; busy while an event plays (the
+// extension sets it back with eventDone). Returns the new state and the event
+// to start now, if any: {kind, screen}, on one of the running screens.
+export function scheduler(rand) {
+    return {wait: nextWait(rand), busy: false};
+}
+
+export function schedulerTick(s, dt, modes, rand, available) {
+    const running = modes.map((m, i) => [m, i]).filter(([m]) => m !== 'stopped');
+    if (s.busy || !running.length)
+        return {s, event: null};
+    const wait = s.wait - Math.max(0, dt) * Math.max(...running.map(([m]) => eventRate(m)));
+    if (wait > 0)
+        return {s: {...s, wait}, event: null};
+    const kind = pickEvent(rand, available);
+    if (!kind)
+        return {s: {...s, wait: nextWait(rand)}, event: null};
+    const screen = running[Math.min(running.length - 1, Math.floor(rand() * running.length))][1];
+    return {s: {wait: nextWait(rand), busy: true}, event: {kind, screen}};
+}
+
+export function eventDone(s) {
+    return {...s, busy: false};
+}
+
+// The frame rate with an event playing: smoother while something moves
+// (half that on battery), never while every screen is stopped.
+export function rateWith(modes, event) {
+    const base = rate(modes);
+    if (!base || !event || !MOVING.includes(event))
+        return base;
+    return base === RATES.full ? MOVING_FPS : MOVING_FPS / 2;
+}
+
+// ---- Where events may go: the sky of one screen ------------------------------
+// In the screen's own coordinates (logical pixels from its corner): the sun's
+// centre and radius, and the hills' top edge, from the picture's mapping.
+export function sky(screen, info, ridge) {
+    const c = cover(screen, info.image);
+    const [dx, dy, dr] = info.disc;
+    const ox = c.x - screen.x, oy = c.y - screen.y;
+    return {
+        w: screen.width, h: screen.height,
+        sun: {x: ox + dx * c.scale, y: oy + dy * c.scale, r: dr * c.scale},
+        ridgeAt: x => {
+            const ix = Math.min(ridge.y.length - 1, Math.max(0, Math.floor((x - ox) / c.scale / ridge.step)));
+            return oy + ridge.y[ix] * c.scale;
+        },
+    };
+}
+
+// Is this point in open sky: on the screen, clear of the sun (and its glare)
+// and above the hills, each by `margin`?
+export function inSky(s, x, y, margin) {
+    return x >= margin && y >= margin && x <= s.w - margin &&
+        Math.hypot(x - s.sun.x, y - s.sun.y) >= s.sun.r * 1.3 + margin &&
+        y <= s.ridgeAt(x) - margin;
+}
+
+// A random point in open sky, or null when none is found.
+export function skyPoint(s, rand, margin) {
+    for (let i = 0; i < 200; i++) {
+        const x = margin + rand() * (s.w - 2 * margin), y = margin + rand() * (s.h - 2 * margin);
+        if (inSky(s, x, y, margin))
+            return [x, y];
+    }
+    return null;
+}
+
+// ---- The shooting star -------------------------------------------------------
+// From the prototype: a short streak, 0.8-1.3 s, flying away from the sun at
+// 15-40° below level, over 180-380 px, its tail 70-130 px long. The whole path
+// stays in open sky, or there is no shooting star (null).
+export function meteorPath(s, rand) {
+    for (let i = 0; i < 50; i++) {
+        const p = skyPoint(s, rand, 40);
+        if (!p)
+            return null;
+        const [x, y] = p, away = x < s.sun.x ? -1 : 1;
+        const tilt = (15 + rand() * 25) * Math.PI / 180;
+        const angle = away > 0 ? tilt : Math.PI - tilt;
+        const path = {x, y, angle, dist: 180 + rand() * 200, len: 70 + rand() * 60, dur: 800 + rand() * 500};
+        const ends = [0, 0.25, 0.5, 0.75, 1].map(k => meteor(path, k * path.dur));
+        if (ends.every(m => inSky(s, m.hx, m.hy, 8) && inSky(s, m.tx, m.ty, 8)))
+            return path;
+    }
+    return null;
+}
+
+// The streak at time t (ms) after it starts: head and tail, and its opacity
+// (0..1, rising and falling); done when t passes dur.
+export function meteor(p, t) {
+    const k = Math.min(1, Math.max(0, t / p.dur)), e = 1 - (1 - k) ** 2;
+    const hx = p.x + Math.cos(p.angle) * p.dist * e, hy = p.y + Math.sin(p.angle) * p.dist * e;
+    const tail = p.len * Math.min(1, k * 3);
+    return {
+        hx, hy,
+        tx: hx - Math.cos(p.angle) * tail, ty: hy - Math.sin(p.angle) * tail,
+        tail,
+        opacity: Math.sin(Math.PI * k),
+        done: t >= p.dur,
+    };
+}

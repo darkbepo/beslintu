@@ -106,6 +106,90 @@ check('a star the zoom cuts off has no box', M.starBox(st16, [6880, 2880], [20, 
 check('second screen: relative to its corner', M.starBox({x: 2560, y: 0, width: 2560, height: 1600}, [6880, 2880], [3440, 400], 25).x, sb.x);
 check('cells: bright above dark, rows of cols', [M.starCells(0, 20, 25), M.starCells(21, 20, 25)], [{bright: [0, 0], dark: [0, 25]}, {bright: [25, 50], dark: [25, 75]}]);
 
+// rare events (ticket 04)
+{
+    const R = M.seeded(42);
+    const draws = {ship: 0, meteor: 0, nova: 0, hole: 0};
+    for (let i = 0; i < 90000; i++)
+        draws[M.pickEvent(R)]++;
+    const near = (n, want) => Math.abs(n / 90000 - want) < 0.01;
+    check('weights 3/3/2/1 over many seeded draws', [near(draws.ship, 3 / 9), near(draws.meteor, 3 / 9), near(draws.nova, 2 / 9), near(draws.hole, 1 / 9)], [true, true, true, true]);
+    check('only events that exist are picked', new Set(Array.from({length: 500}, () => M.pickEvent(R, ['meteor']))), new Set(['meteor']));
+    check('no events exist: none picked', M.pickEvent(R, []), null);
+    const waits = Array.from({length: 5000}, () => M.nextWait(R));
+    check('waits 30-90 s, about 60 s on average', [Math.min(...waits) >= 30000, Math.max(...waits) <= 90000,
+        Math.abs(waits.reduce((a, b) => a + b) / waits.length - 60000) < 1500], [true, true, true]);
+    check('the same seed, the same draws', [M.seeded(7)(), M.seeded(7)()], [M.seeded(7)(), M.seeded(7)()]);
+    // run the scheduler for a simulated hour at 10 frames a second
+    const run = (modes, ms, endAfter = 1000) => {
+        let s = M.scheduler(M.seeded(3)), started = [], playing = 0, overlap = false;
+        const r = M.seeded(4);
+        for (let t = 0; t < ms; t += 100) {
+            if (playing && (playing -= 100) <= 0) {
+                playing = 0;
+                s = M.eventDone(s);
+            }
+            const out = M.schedulerTick(s, 100, modes, r, ['meteor', 'ship']);
+            s = out.s;
+            if (out.event) {
+                if (playing)
+                    overlap = true;
+                started.push(out.event);
+                playing = endAfter;
+            }
+        }
+        return {started, overlap};
+    };
+    const hour = run(['full'], 3600000);
+    check('about one event a minute', hour.started.length >= 50 && hour.started.length <= 70, true);
+    check('one at a time, even with long events', run(['full'], 3600000, 45000).overlap, false);
+    check('half as often on battery', Math.abs(run(['slow'], 3600000).started.length - hour.started.length / 2) <= 8, true);
+    check('no events while stopped', run(['stopped', 'stopped'], 3600000).started.length, 0);
+    check('events only on a running screen', run(['stopped', 'full'], 3600000).started.every(e => e.screen === 1), true);
+    check('30 fps while something moves, 15 on battery, 10 otherwise',
+        [M.rateWith(['full'], 'meteor'), M.rateWith(['slow'], 'ship'), M.rateWith(['full'], 'nova'), M.rateWith(['full'], null)], [30, 15, 10, 10]);
+    check('no frames for an event while stopped', M.rateWith(['stopped'], 'meteor'), 0);
+    // placement on many screens: 16:9, 16:10, 21:9 and 3:2 at scales 1-2
+    const screens = [];
+    for (const [w, h] of [[2560, 1440], [2560, 1600], [3440, 1440], [2256, 1504], [1920, 1080], [1280, 800]])
+        for (const sc of [1, 1.25, 1.5, 2])
+            screens.push({x: 0, y: 0, width: Math.round(w / sc), height: Math.round(h / sc)});
+    const SI2 = JSON.parse(new TextDecoder().decode(GLib.file_get_contents(`${dir}/corona.json`)[1]));
+    const ST2 = JSON.parse(new TextDecoder().decode(GLib.file_get_contents(`${dir}/stars.json`)[1]));
+    let bad = 0, made = 0, none = 0, away = true;
+    const pr = M.seeded(11);
+    for (const scr of screens) {
+        const sk = M.sky(scr, SI2, ST2.ridge);
+        for (let i = 0; i < 100; i++) {
+            const p = M.meteorPath(sk, pr);
+            if (!p) {
+                none++;
+                continue;
+            }
+            made++;
+            if (Math.sign(Math.cos(p.angle)) !== Math.sign(p.x - sk.sun.x))
+                away = false;
+            for (let t = 0; t <= p.dur; t += 20) {
+                const m = M.meteor(p, t);
+                for (const [x, y] of [[m.hx, m.hy], [m.tx, m.ty]]) {
+                    if (x < 0 || y < 0 || x > scr.width || y > scr.height || Math.hypot(x - sk.sun.x, y - sk.sun.y) < sk.sun.r * 1.3 || y > sk.ridgeAt(x))
+                        bad++;
+                }
+            }
+        }
+    }
+    check('shooting stars on 24 screen shapes and scales: never on the sun, below the hills or off screen', bad, 0);
+    check('nearly always a place for one', none <= made / 50, true);
+    check('they fly away from the sun', away, true);
+    const sk1 = M.sky({x: 0, y: 0, width: 1280, height: 800}, SI2, ST2.ridge);
+    check('the sun on a 1280x800 screen is where the picture has it', [Math.round(sk1.sun.x), Math.round(sk1.sun.r)], [640, Math.round(297.5 * 800 / 2880 * 1)]);
+    check('the hills on that screen are in its lower half', sk1.ridgeAt(640) > 400 && sk1.ridgeAt(640) < 800, true);
+    const p0 = {x: 100, y: 100, angle: 0, dist: 200, len: 100, dur: 1000};
+    check('the streak starts unseen and ends unseen', [M.meteor(p0, 0).opacity, Math.round(M.meteor(p0, 1000).opacity * 1000), M.meteor(p0, 1000).done], [0, 0, true]);
+    check('its head flies the whole distance, slowing down', [Math.round(M.meteor(p0, 1000).hx), M.meteor(p0, 500).hx - 100 > 100], [300, true]);
+    check('its tail grows to full length in the first third', [Math.round(M.meteor(p0, 100).tail), Math.round(M.meteor(p0, 400).tail)], [30, 100]);
+}
+
 // cover: like GNOME's zoom, on several screen shapes
 const IMG = [6880, 2880];
 for (const [w, h] of [[1920, 1080], [1920, 1200], [3440, 1440], [2880, 1920], [1280, 800], [1080, 1920]]) {

@@ -27,6 +27,10 @@ Needs only Pillow.
                from the corona's glare (0 in it, 1 clear of it), its own
                rhythm (frequency and phase, fixed), and the hills' top edge
                (the ridge), every RIDGE_STEP pixels.
+  streak.png   the shooting star (ticket 04): a thin line, its tail on the
+               left fading from nothing through red to its white-hot head on
+               the right, as the prototype drew it; the extension stretches,
+               turns and fades it.
 """
 import json
 import math
@@ -114,6 +118,41 @@ def main():
     print(f"corona.png {n}x{n}, disc {info['disc']}, size {info['size']}, fingerprint {len(grey)} px")
 
     make_stars(cx, cy, dr)
+    make_streak()
+
+
+STREAK = (512, 24)   # px; drawn 6 logical px high, so the line is about 1.6 px
+
+
+def make_streak():
+    """The prototype's gradient: transparent red at the tail, pink at 70 %,
+    near-white at the head; across, a soft line about a quarter as thick as
+    the picture, with a small glow round the head."""
+    w, h = STREAK
+    stops = [(0.0, (255, 60, 60, 0.0)), (0.7, (255, 140, 120, 0.45)), (1.0, (255, 235, 225, 0.95))]
+
+    def along(k):
+        for (k0, c0), (k1, c1) in zip(stops, stops[1:]):
+            if k <= k1:
+                f = (k - k0) / (k1 - k0)
+                return [a + (b - a) * f for a, b in zip(c0, c1)]
+        return list(stops[-1][1])
+    img = Image.new('RGBA', (w, h))
+    px = img.load()
+    sigma = h / 8
+    head_r = h * 0.45
+    for x in range(w):
+        k = (x + 0.5) / w
+        r_, g, b, a = along(k)
+        for y in range(h):
+            d = y + 0.5 - h / 2
+            line = math.exp(-d * d / (2 * sigma * sigma))
+            dh = math.hypot(w - 1 - head_r - x, d)
+            glow = 0.35 * math.exp(-dh * dh / (2 * (head_r / 2) ** 2))
+            alpha = min(1.0, a * line + glow * (k > 0.9))
+            px[x, y] = (round(r_), round(g), round(b), round(255 * alpha))
+    img.save(os.path.join(OUT, 'streak.png'), optimize=True)
+    print(f'streak.png {w}x{h}')
 
 
 def ridge_line(img, start):

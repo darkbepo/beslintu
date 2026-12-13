@@ -274,7 +274,15 @@ receives them as ordinary system updates.
   rhythm: over each lies a "bright" picture (the star with its own light
   added) and a "dark" one (the sky behind it, from a median filter); fading
   one of them in makes the star brighter or fainter, by at most 0.45 of its
-  light. At opacity 0 nothing changes, so the still picture is untouched. They sit in a layer per screen just
+  light. At opacity 0 nothing changes, so the still picture is untouched.
+  Rare events play one at a time on one running screen, on average every
+  60 s (30-90 s, weights ship 3, shooting star 3, nova 2, black hole 1, only
+  those that exist; half as often on battery, never while stopped), placed
+  in open sky: on the screen, clear of the sun's glare (1.3 x its radius) and
+  above the hills' ridge line from `stars.json`. While a ship or shooting star
+  moves the timer runs at 30 fps (15 on battery). The shooting star is one
+  stretched, turned and faded streak picture. `startEvent(kind)` on the
+  extension object starts one now (Looking Glass, tests); not in any UI. They sit in a layer per screen just
   above GNOME's background actors, below DING and the cards; the GPU only
   turns and fades them, so only the square around the sun is redrawn. The
   copies fade in over 3 s, so the first frame is the still picture. A screen

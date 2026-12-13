@@ -13,6 +13,13 @@
 // With every screen stopped there is no timer at all. Each screen's clock
 // only moves while it runs, so it carries on from where it stopped.
 //
+// Now and then a rare event plays in the sky of one screen, one at a time
+// (so far the shooting star). While something moves it draws 30 frames a
+// second, then back to 10. For tests and the curious, Looking Glass can start
+// one now:
+//   Main.extensionManager.lookup('living-wallpaper@beslintu.github.io')
+//       .stateObj.startEvent('meteor')
+//
 // Decisions live in motion.js; this file reads settings and screens, places
 // actors and moves them. Any error removes the layer and leaves the still
 // wallpaper.
@@ -41,6 +48,8 @@ export default class LivingWallpaper extends Extension {
         this._power = {onBattery: null, profile: null, blanked: false};
         this._proxies = [];
         this._signals = [];
+        this._sched = Motion.scheduler(Math.random);
+        this._event = null;
         this._lookalike = new Map();   // file path -> true/false, this session only
         this._cancel = new Gio.Cancellable();
         try {
@@ -209,7 +218,7 @@ export default class LivingWallpaper extends Extension {
                 this._build();
             const modes = Motion.screenModes(state, this._covered());
             this._layers.forEach((l, i) => (l.mode = modes[i] ?? 'stopped'));
-            this._setRate(Motion.rate(modes));
+            this._setRate(Motion.rateWith(modes, this._event?.kind));
         });
     }
 
@@ -310,6 +319,96 @@ export default class LivingWallpaper extends Extension {
                 l.t = Motion.advance(l.t, dt);
         }
         this._draw(true);
+        this._events(dt);
+    }
+
+    // ---- rare events ---------------------------------------------------------
+    // The events that exist so far; tickets 05 and 06 add the others.
+    static EVENTS = {
+        meteor: '_startMeteor',
+    };
+
+    _events(dt) {
+        const modes = this._layers.map(l => l.mode);
+        const out = Motion.schedulerTick(this._sched, dt, modes, Math.random, Object.keys(LivingWallpaper.EVENTS));
+        this._sched = out.s;
+        if (out.event && !this._begin(out.event.kind, out.event.screen))
+            this._sched = Motion.eventDone(this._sched);
+        const ev = this._event;
+        if (!ev)
+            return;
+        // an event pauses with its screen, like everything else there
+        if (this._layers[ev.screen]?.mode === 'stopped')
+            return;
+        ev.t = Motion.advance(ev.t, dt);
+        if (ev.step(ev.t) === false)
+            this._end();
+    }
+
+    // Start an event on a screen now; false when it has no place there.
+    _begin(kind, screen) {
+        const l = this._layers[screen], start = LivingWallpaper.EVENTS[kind];
+        if (!l || !start)
+            return false;
+        const m = Main.layoutManager.monitors[screen];
+        const sky = Motion.sky(m, this._info, this._stars?.ridge ?? {step: 1, y: [m.height * 10]});
+        const ev = this[start](l.layer, sky);
+        if (!ev)
+            return false;
+        this._event = {kind, screen, t: 0, ...ev};
+        ev.step(0);
+        this._sync();
+        return true;
+    }
+
+    _end() {
+        this._event?.actor?.destroy();
+        this._event = null;
+        this._sched = Motion.eventDone(this._sched);
+        this._sync();
+    }
+
+    // The debug hook: start an event now, on the first screen that runs (or
+    // the first screen). Ends one already playing. Not in any menu.
+    startEvent(kind) {
+        if (!this._layers.length || !LivingWallpaper.EVENTS[kind])
+            return false;
+        if (this._event)
+            this._end();
+        const i = Math.max(0, this._layers.findIndex(l => l.mode !== 'stopped'));
+        this._sched = {...this._sched, busy: true};
+        if (this._begin(kind, i))
+            return true;
+        this._sched = Motion.eventDone(this._sched);
+        return false;
+    }
+
+    // The shooting star: one stretched, turned and faded streak picture,
+    // its head at the right end.
+    _startMeteor(layer, sky) {
+        const path = Motion.meteorPath(sky, Math.random);
+        if (!path)
+            return null;
+        const actor = new St.Widget({
+            style: `background-image: url("file://${this.path}/streak.png"); background-size: cover;`,
+            width: path.len, height: 6,
+            pivot_point: new Graphene.Point({x: 1, y: 0.5}),
+            rotation_angle_z: path.angle * 180 / Math.PI,
+            opacity: 0,
+        });
+        layer.add_child(actor);
+        return {
+            actor,
+            path,
+            sky,
+            step: t => {
+                const m = Motion.meteor(path, t);
+                actor.set_position(m.hx - path.len, m.hy - 3);
+                actor.scale_x = Math.max(0.001, m.tail / path.len);
+                actor.opacity = Math.round(255 * m.opacity);
+                return !m.done;
+            },
+        };
     }
 
     _draw(runningOnly = false) {
@@ -362,6 +461,10 @@ export default class LivingWallpaper extends Extension {
         for (const {layer} of this._layers)
             layer.destroy();
         this._layers = [];
+        // an event's actor went with its layer
+        this._event = null;
+        if (this._sched)
+            this._sched = Motion.eventDone(this._sched);
     }
 
     // On any error: say so once, remove everything, leave the still wallpaper.
