@@ -16,7 +16,8 @@
 #                       still starts as Beslintu
 #   /boot/grub/*.cfg    Beslintu boot menu (iso/grub.cfg, iso/loopback.cfg)
 #   /casper/initrd      Ubuntu's, plus an archive with Beslintu's boot splash
-#                       and the live session's look (iso/live/)
+#                       and the live session's look (iso/live/), floating
+#                       keyboard and small-screen scale (spec 019)
 # Needs xorriso and 3cpio (decision 0028). Checked by tests/iso-check.
 set -euo pipefail
 export LC_ALL=C
@@ -94,7 +95,10 @@ fi
 # Live session look: one more cpio archive appended to Ubuntu's initrd (the
 # kernel unpacks them in order, later files win). It brings Beslintu's boot
 # splash (made the default theme) and, through a casper-bottom script added to
-# casper's ORDER, the wallpaper, theme and splash for the live system.
+# casper's ORDER, the wallpaper, theme and splash for the live system, and the
+# touch pieces (spec 019): the floating keyboard, on in the live session, so
+# the installer can be typed into by touch, and the small-screen scale step
+# with its boot unit.
 xorriso -osirrox on -indev "$STOCK" -extract /casper/initrd "$W/initrd" >/dev/null 2>&1
 chmod u+w "$W/initrd"
 mkdir -p "$W/ord"
@@ -108,12 +112,21 @@ for root in "$O" "$O/beslintu-live"; do
 done
 cp -r packages/look/usr/share/backgrounds/beslintu "$O/beslintu-live/usr/share/backgrounds/"
 cp iso/live/95_beslintu-live.gschema.override "$O/beslintu-live/usr/share/glib-2.0/schemas/"
+L=packages/look; LO=$O/beslintu-live
+mkdir -p "$LO/usr/share/gnome-shell/extensions" "$LO/usr/lib/beslintu" "$LO/usr/lib/systemd/system" \
+  "$LO/etc/systemd/system/graphical.target.wants"
+cp -r "$L/usr/share/gnome-shell/extensions/gjsosk@vishram1123.com" "$LO/usr/share/gnome-shell/extensions/"
+cp "$L/usr/share/glib-2.0/schemas/org.gnome.shell.extensions.gjsosk.gschema.xml" "$LO/usr/share/glib-2.0/schemas/"
+cp "$L/usr/lib/beslintu/display-scale" "$LO/usr/lib/beslintu/"
+cp "$L/usr/lib/systemd/system/beslintu-display-scale.service" "$LO/usr/lib/systemd/system/"
+ln -sf /usr/lib/systemd/system/beslintu-display-scale.service \
+  "$LO/etc/systemd/system/graphical.target.wants/beslintu-display-scale.service"
 cp iso/live/23beslintu_live "$O/scripts/casper-bottom/"
 awk '{print} /^\/scripts\/casper-bottom\/22desktop_settings / {getline; print;
      print "/scripts/casper-bottom/23beslintu_live \"$@\""; print "[ -e /conf/param.conf ] && . /conf/param.conf"}' \
   "$W/ord/scripts/casper-bottom/ORDER" > "$O/scripts/casper-bottom/ORDER"
 grep -q 23beslintu_live "$O/scripts/casper-bottom/ORDER" || { echo "casper's ORDER changed; can't add the live look" >&2; exit 1; }
-chmod -R go-w "$O"
+chmod -R u+rwX,go+rX,go-w "$O"   # readable whatever the checkout's modes (git keeps only +x)
 (cd "$O" && find . -mindepth 1 | sort | cpio --quiet -o -H newc -R 0:0) > "$W/overlay.cpio"
 # Inside Ubuntu's compressed part, after its archive: the kernel reads
 # archives back to back there, while data after a compressed part is not

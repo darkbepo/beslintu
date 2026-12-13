@@ -1,7 +1,7 @@
 #!/bin/sh
 # Beslintu look for the installer ISO's live session: copies the files that
 # scripts/build-iso put in the initrd under /beslintu-live (wallpaper, splash,
-# settings) into the live system. Runs from casper's ORDER after
+# settings, floating keyboard, small-screen scale) into the live system. Runs from casper's ORDER after
 # 22desktop_settings.
 
 PREREQ=""

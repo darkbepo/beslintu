@@ -1,5 +1,12 @@
 # Beslintu look in the installer ISO's live session (scripts/build-iso).
-# The same keys as beslintu-look's defaults, minus its extensions.
+# The same keys as beslintu-look's defaults, minus its extensions except the
+# floating keyboard (spec 019), so the installer can be typed into by touch.
+[org.gnome.shell]
+enabled-extensions = [ 'gjsosk@vishram1123.com' ]
+
+[org.gnome.shell.extensions.gjsosk]
+system-accent-col = true
+
 [org.gnome.desktop.interface]
 color-scheme = 'prefer-dark'
 accent-color = 'red'
