@@ -143,7 +143,7 @@ if [ "${BESLINTU_INNER:-}" != 1 ]; then
                grep -qx "after clear: empty" "$OUT/helper.txt" && grep -qx "escape closes: true" "$OUT/helper.txt" &&
                grep -qx "off: shortcut released: true" "$OUT/helper.txt" ;;
     wallpaper) grep -qx "extension loaded: true" "$OUT/helper.txt" && grep -qx "layer just above the background: true" "$OUT/helper.txt" &&
-               grep -qx "start matches the still picture: true" "$OUT/helper.txt" && grep -qx "corona moves: true" "$OUT/helper.txt" &&
+               grep -qx "start matches the still picture: true" "$OUT/helper.txt" && grep -qx "corona moves: true" "$OUT/helper.txt" && grep -qx "corona livelier than round 1: true" "$OUT/helper.txt" &&
                grep -qx "outside the sun and the stars unchanged: true" "$OUT/helper.txt" && grep -qx "disc stays black: true" "$OUT/helper.txt" &&
                grep -qx "other wallpaper, layers: 0" "$OUT/helper.txt" && grep -qx "eclipse again, layers: [1-9]" "$OUT/helper.txt" &&
                grep -qx "same picture in another file, layers: [1-9]" "$OUT/helper.txt" &&

@@ -670,7 +670,12 @@ export default class X {
             const still = read('still'), start = read('start'), a = read('a'), b = read('b');
             const all = {x: 0, y: 0, w: still.w, h: still.h};
             note(`start matches the still picture: ${diff(still, start, all, 3) === 0}`);
-            note(`corona moves: ${diff(a, b, sun.box) > 300}`);
+            // round 2 (ticket 08): clearly livelier than round 1's 60°/min,
+            // which changed about 7400 px of this square between a and b
+            const coronaMoved = diff(a, b, sun.box);
+            note(`  corona changed ${coronaMoved} px in ${JSON.stringify(sun.box)}`);
+            note(`corona moves: ${coronaMoved > 300}`);
+            note(`corona livelier than round 1: ${coronaMoved > 13000}`);
             // nothing changes outside the sun's square and the stars' squares
             // (below the top bar, whose clock may tick over meanwhile)
             const inside = (x, y, bx) => x >= bx.x && y >= bx.y && x < bx.x + bx.w && y < bx.y + bx.h;
