@@ -192,7 +192,8 @@ receives them as ordinary system updates.
   Wayland. On a touch screen it
   also opens when a text field is tapped (the last input device, as GNOME's
   own keyboard tracks it), also on the lock and login screens, and stays on
-  through lock and unlock (spec 019). It takes over from GNOME's built-in
+  through lock and unlock (spec 019). Closed with its X, it comes back when
+  the still-focused field is tapped again. It takes over from GNOME's built-in
   keyboard while it is on. Its keys use the red accent.
   Small built-in screens start at 150 % (`/usr/lib/beslintu/display-scale`,
   spec 019): at boot, before the login screen, a PC whose only built-in panel

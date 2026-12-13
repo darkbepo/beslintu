@@ -176,6 +176,15 @@ export default class GjsOskExtension extends Extension {
         // Beslintu: Shell 50 no longer emits the stage's "event" signal, so the
         // last input device comes from the backend, as GNOME's own keyboard does.
         // Keyboards are ignored: the on-screen keyboard types through one.
+        // Beslintu: after the keyboard was closed with its X, a new touch while a
+        // text field still has focus (tapping that field again) brings it back.
+        // Apps don't all ask for the keyboard again on such a tap; Brave doesn't.
+        this.retapConnect = global.stage.connect("captured-event", (_stage, event) => {
+            if (event.type() === Clutter.EventType.TOUCH_BEGIN && this.Keyboard != null && !this.Keyboard.opened &&
+                this.Keyboard.closedFromButton && Main.inputMethod.currentFocus?.is_focused())
+                this.Keyboard.closedFromButton = false
+            return Clutter.EVENT_PROPAGATE
+        })
         this.tapConnect = global.backend.connect("last-device-changed", (_backend, device) => {
             if (device.device_type === Clutter.InputDeviceType.KEYBOARD_DEVICE || this.settings == null)
                 return;
@@ -188,6 +197,9 @@ export default class GjsOskExtension extends Extension {
         if (this.tapConnect && GObject.signal_handler_is_connected(global.backend, this.tapConnect))
             global.backend.disconnect(this.tapConnect)
         this.tapConnect = null
+        if (this.retapConnect && GObject.signal_handler_is_connected(global.stage, this.retapConnect))
+            global.stage.disconnect(this.retapConnect)
+        this.retapConnect = null
     }
 
     fail(error, method = null, instance = null) {

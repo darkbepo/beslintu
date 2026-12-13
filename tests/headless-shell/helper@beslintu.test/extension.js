@@ -65,7 +65,6 @@ export default class X {
                 touch.notify_touch_up(GLib.get_monotonic_time() + 80000, 0);
             };
             const kb = () => Main.extensionManager.lookup('gjsosk@vishram1123.com')?.stateObj?.Keyboard;
-            Main.inputMethod.connect('input-panel-state', (_o, st) => note(`DBG panel-state ${st}`));
             at(20000, tapField);
             at(23000, () => {
                 note(`brave window: ${title || 'NONE'}`);
