@@ -1,6 +1,6 @@
 # 019: Touch-ready: no keyboard needed
 
-Status: ready-for-agent
+Status: in-progress
 Blocked by: None
 Milestone: M13
 Goals: G9, G6, G4, G2
