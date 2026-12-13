@@ -1,7 +1,8 @@
 # 09: Drifting stars that set and rise
 
-Status: ready-for-agent
+Status: in-progress
 Blocked by: None
+Claimed by: Claude Code · manly-nvme · 2026-12-13 23:23
 Milestone: M15
 Goals: G3
 
