@@ -42,7 +42,7 @@ with the owner in a throwaway prototype (variant B, "swirling corona"):
   runs at its slow rate only and rare events are fewer; with the power saver
   profile it stops.
 - It only runs on Beslintu's eclipse wallpaper, or on another file holding
-  the same picture (such as the owner's own version with his name on it). A
+  the same picture (such as the owner's own version with their name on it). A
   user who chose another wallpaper sees no change.
 
 ## User Stories
@@ -172,5 +172,5 @@ with the owner in a throwaway prototype (variant B, "swirling corona"):
   the owner's approval of this spec and its test seams.
 - 2026-12-13: Approved by the owner, with the 0.3 W limit. Split into
   tickets 01-07.
-- 2026-12-13: The owner wants his own version (the same picture with his name)
+- 2026-12-13: The owner wants his own version (the same picture with their name)
   animated too: recognised by a fingerprint of the sun's area, not by name.

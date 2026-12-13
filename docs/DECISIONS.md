@@ -349,7 +349,7 @@ moves them, so Mutter redraws just the small areas that change; the look was
 settled in a throwaway browser prototype first.
 
 ## 0051: The living wallpaper recognises its picture, not its file name
-The owner's desktop uses his own copy of the eclipse with his name on it
-(spec 020). Names can't tell that copy from his older eclipses, whose corona
+The owner's desktop uses their own copy of the eclipse with their name on it
+(spec 020). Names can't tell that copy from their older eclipses, whose corona
 is drawn differently and would not line up, so a 64 x 64 grey fingerprint of
 the sun's area at 1/20 size decides, checked once per file off the main thread.
