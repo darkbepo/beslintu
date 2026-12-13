@@ -1,0 +1,86 @@
+#!/usr/bin/python3
+"""shrink-picture FILE...: Files' "Make picture smaller" (spec 017).
+
+Saves a copy of each picture at most 1920 pixels wide next to it, as
+"name (smaller).ext" (JPEG, PNG and WebP keep their kind). The original is
+never touched. A picture that is already that small is copied unchanged.
+Tells the user how it went in one notification. Exit 1 if any failed.
+"""
+import os
+import shutil
+import subprocess
+import sys
+
+import gi
+
+gi.require_version("GdkPixbuf", "2.0")
+from gi.repository import GdkPixbuf  # noqa: E402
+
+WIDTH = 1920
+KINDS = {".jpg": "jpeg", ".jpeg": "jpeg", ".png": "png", ".webp": "webp"}
+DA = (os.environ.get("LANGUAGE") or os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES")
+      or os.environ.get("LANG") or "").startswith("da")
+T = {
+    "done": ("Picture made smaller", "Billedet er gjort mindre"),
+    "many": ("{n} pictures made smaller", "{n} billeder er gjort mindre"),
+    "small": ("Already small enough, copied as it is", "Allerede lille nok, kopieret som det er"),
+    "fail": ("Couldn't make it smaller", "Kunne ikke gøre det mindre"),
+}
+
+
+def t(key, **kw):
+    return T[key][1 if DA else 0].format(**kw)
+
+
+def target(path):
+    base, ext = os.path.splitext(path)
+    out, n = f"{base} (smaller){ext}", 2
+    while os.path.exists(out):
+        out, n = f"{base} (smaller {n}){ext}", n + 1
+    return out
+
+
+def shrink(path):
+    """Returns (output path, False) when resized, (output, True) when copied as it was."""
+    kind = KINDS.get(os.path.splitext(path)[1].lower())
+    if kind is None:
+        raise ValueError("not a JPEG, PNG or WebP picture")
+    pix = GdkPixbuf.Pixbuf.new_from_file(path).apply_embedded_orientation()
+    out = target(path)
+    if pix.get_width() <= WIDTH:
+        shutil.copyfile(path, out)
+        return out, True
+    h = max(1, round(pix.get_height() * WIDTH / pix.get_width()))
+    small = pix.scale_simple(WIDTH, h, GdkPixbuf.InterpType.HYPER)
+    keys, vals = (["quality"], ["90"]) if kind in ("jpeg", "webp") else ([], [])
+    small.savev(out, kind, keys, vals)
+    return out, False
+
+
+def notify(title, body=""):
+    if shutil.which("notify-send"):
+        subprocess.run(["notify-send", "-a", "Files", "-i", "image-x-generic", title, body], check=False)
+
+
+def main(paths):
+    made, same, failed = [], [], []
+    for p in paths:
+        try:
+            out, unchanged = shrink(p)
+            (same if unchanged else made).append(out)
+        except Exception as e:  # noqa: BLE001 - one bad file must not stop the rest
+            failed.append(f"{os.path.basename(p)}: {e}")
+    for line in made + same:
+        print(line)
+    if failed:
+        notify(t("fail"), "\n".join(failed))
+    elif same and not made:
+        notify(t("small"), os.path.basename(same[0]) if len(same) == 1 else "")
+    elif made:
+        n = len(made) + len(same)
+        notify(t("done") if n == 1 else t("many", n=n), os.path.basename(made[0]) if n == 1 else "")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

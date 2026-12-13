@@ -3,7 +3,7 @@
 # Panel at the bottom (Dash to Panel) instead of Ubuntu's dock.
 
 [org.gnome.shell]
-enabled-extensions = [ 'dash-to-panel@jderose9.github.com', 'status-card@beslintu.github.io', 'gjsosk@vishram1123.com', 'volume-boost@beslintu.github.io', 'full-names@beslintu.github.io' ]
+enabled-extensions = [ 'dash-to-panel@jderose9.github.com', 'status-card@beslintu.github.io', 'gjsosk@vishram1123.com', 'volume-boost@beslintu.github.io', 'full-names@beslintu.github.io', 'clipboard@beslintu.github.io' ]
 disabled-extensions = [ 'ubuntu-dock@ubuntu.com' ]
 favorite-apps = [ 'brave-browser.desktop', 'org.gnome.Nautilus.desktop', 'bestv.desktop' ]
 
@@ -15,11 +15,25 @@ trans-use-custom-bg = true
 trans-bg-color = '#000000'
 trans-use-custom-opacity = true
 trans-panel-opacity = 0.55
+# Super+I is Settings (spec 017); the bar's hide toggle gives it up.
+intellihide-key-toggle = @as []
+intellihide-key-toggle-text = ''
 
 # Floating on-screen keyboard (GJS OSK): closed until opened from its panel
 # button or Show Apps; red keys from the accent colour.
 [org.gnome.shell.extensions.gjsosk]
 system-accent-col = true
+
+# Windows' shortcuts (spec 017). Ctrl+Shift+Esc (Task Manager) is a custom
+# shortcut, set once per user by look-setup. Super+V is clipboard history
+# (spec 018); notifications keep Super+M.
+[org.gnome.settings-daemon.plugins.media-keys]
+home = ['<Super>e']
+control-center = ['<Super>i']
+
+[org.gnome.shell.keybindings]
+show-screenshot-ui = ['Print', '<Super><Shift>s']
+toggle-message-tray = ['<Super>m']
 
 [org.gnome.desktop.interface]
 color-scheme = 'prefer-dark'

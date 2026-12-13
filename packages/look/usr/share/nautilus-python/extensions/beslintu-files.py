@@ -1,0 +1,76 @@
+"""Beslintu's right-click actions in Files (spec 017): Copy path, Open as
+administrator (folders) and Make picture smaller (JPEG, PNG, WebP)."""
+
+import os
+import subprocess
+
+import gi
+
+gi.require_version("Nautilus", "4.0")
+from gi.repository import GObject, Nautilus  # noqa: E402
+
+SHRINK = "/usr/lib/beslintu/shrink-picture"
+PICTURES = (".jpg", ".jpeg", ".png", ".webp")
+_lang = (os.environ.get("LANGUAGE") or os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES")
+         or os.environ.get("LANG") or "")
+DA = _lang.startswith("da")
+LABELS = {
+    "path": ("Copy path", "Kopiér sti"),
+    "admin": ("Open as administrator", "Åbn som administrator"),
+    "small": ("Make picture smaller", "Gør billedet mindre"),
+}
+
+
+def label(key):
+    return LABELS[key][1 if DA else 0]
+
+
+def local_path(f):
+    if f.get_uri_scheme() != "file":
+        return None
+    loc = f.get_location()
+    return loc.get_path() if loc is not None else None
+
+
+def copy_text(text):
+    gi.require_version("Gdk", "4.0")
+    from gi.repository import Gdk
+
+    Gdk.Display.get_default().get_clipboard().set(text)
+
+
+def start(args):
+    try:
+        subprocess.Popen(args, start_new_session=True)
+    except OSError:
+        pass
+
+
+class BeslintuFiles(GObject.GObject, Nautilus.MenuProvider):
+    def get_file_items(self, files):
+        paths = [local_path(f) for f in files]
+        if not files or None in paths:
+            return []
+        items = []
+        item = Nautilus.MenuItem(name="Beslintu::CopyPath", label=label("path"))
+        item.connect("activate", lambda *_: copy_text("\n".join(paths)))
+        items.append(item)
+        if len(files) == 1 and files[0].is_directory():
+            item = Nautilus.MenuItem(name="Beslintu::OpenAdmin", label=label("admin"))
+            item.connect("activate", lambda *_: start(["nautilus", "--new-window", "admin://" + paths[0]]))
+            items.append(item)
+        if all(not f.is_directory() and p.lower().endswith(PICTURES) for f, p in zip(files, paths)):
+            item = Nautilus.MenuItem(name="Beslintu::Smaller", label=label("small"))
+            item.connect("activate", lambda *_: start([SHRINK, *paths]))
+            items.append(item)
+        return items
+
+    def get_background_items(self, folder):
+        path = local_path(folder)
+        if path is None:
+            return []
+        item = Nautilus.MenuItem(name="Beslintu::CopyFolderPath", label=label("path"))
+        item.connect("activate", lambda *_: copy_text(path))
+        admin = Nautilus.MenuItem(name="Beslintu::OpenFolderAdmin", label=label("admin"))
+        admin.connect("activate", lambda *_: start(["nautilus", "--new-window", "admin://" + path]))
+        return [item, admin]

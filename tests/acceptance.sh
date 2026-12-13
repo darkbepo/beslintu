@@ -553,6 +553,15 @@ check "default lock screen is Beslintu's" grep -qx "'file:///usr/share/backgroun
 check "panel: black, 55% opaque" bash -c '[ "$(GSETTINGS_SCHEMA_DIR=/tmp/schemas GSETTINGS_BACKEND=memory gsettings get org.gnome.shell.extensions.dash-to-panel trans-bg-color)" = "'"'#000000'"'" ]'
 check "Dash to Panel on and Ubuntu's dock off by default" bash -c "grep -q \"enabled-extensions = \[ 'dash-to-panel@jderose9.github.com'\" $LOOK_OVR && grep -qx \"disabled-extensions = \[ 'ubuntu-dock@ubuntu.com' \]\" $LOOK_OVR"
 check "the :ubuntu session gets the same theme and wallpaper" bash -c "grep -A2 -x '\[org.gnome.desktop.interface:ubuntu\]' $LOOK_OVR | grep -q Yaru-red-dark && grep -A1 -x '\[org.gnome.desktop.background:ubuntu\]' $LOOK_OVR | grep -q beslintu-eclipse"
+check "default wallpaper has no name on it (the lock screen's picture)" cmp -s /usr/share/backgrounds/beslintu/beslintu-eclipse.jpg /usr/share/backgrounds/beslintu/beslintu-eclipse-lock.jpg
+check "Windows shortcuts: Super+E Files, Super+I Settings, Super+Shift+S screenshot" bash -c "grep -A2 -x '\[org.gnome.settings-daemon.plugins.media-keys\]' $LOOK_OVR | grep -qx \"home = \['<Super>e'\]\" && grep -A2 -x '\[org.gnome.settings-daemon.plugins.media-keys\]' $LOOK_OVR | grep -qx \"control-center = \['<Super>i'\]\" && [ \"\$(GSETTINGS_SCHEMA_DIR=/tmp/schemas GSETTINGS_BACKEND=memory gsettings get org.gnome.shell.keybindings show-screenshot-ui 2>/dev/null || grep -A2 -x '\[org.gnome.shell.keybindings\]' $LOOK_OVR | sed -n 's/^show-screenshot-ui = //p')\" = \"['Print', '<Super><Shift>s']\" ]"
+check "Super+I taken from the bar's hide toggle; notifications on Super+M, Super+V free" bash -c "[ \"\$(GSETTINGS_SCHEMA_DIR=/tmp/schemas GSETTINGS_BACKEND=memory gsettings get org.gnome.shell.extensions.dash-to-panel intellihide-key-toggle)\" = '@as []' ] && grep -A3 -x '\[org.gnome.shell.keybindings\]' $LOOK_OVR | grep -qx \"toggle-message-tray = \['<Super>m'\]\""
+# Files right-click actions (spec 017).
+check "Files actions installed: Copy path, Open as administrator, Make picture smaller" bash -c "python3 -m py_compile /usr/share/nautilus-python/extensions/beslintu-files.py && grep -q 'Kopiér sti' /usr/share/nautilus-python/extensions/beslintu-files.py && test -x /usr/lib/beslintu/shrink-picture"
+apt-get install -y -qq python3-gi gir1.2-gdkpixbuf-2.0 >/dev/null 2>&1
+OUT=$(python3 /tests/shrink-picture.py /usr/lib/beslintu/shrink-picture 2>&1); RC=$?
+if [ $RC -eq 0 ]; then pass "Make picture smaller: $(grep -c '^PASS' <<<"$OUT") tests"
+else fail "Make picture smaller"; grep '^FAIL' <<<"$OUT"; tail -3 <<<"$OUT"; fi
 # Login script, with a gsettings stub that keeps one file per key.
 rm -rf /tmp/u /tmp/ks; mkdir -p /tmp/u /tmp/ks
 printf '#!/bin/sh\ncase $1 in get) cat /tmp/ks/$3;; set) printf %%s "$4" > /tmp/ks/$3;; esac\n' > /tmp/ks/gsettings; chmod +x /tmp/ks/gsettings
@@ -563,17 +572,21 @@ FANSX=/usr/share/gnome-shell/extensions/fans@beslintu.github.io
 rm -rf /tmp/fans-ext; [ -d $FANSX ] && mv $FANSX /tmp/fans-ext
 printf "%s" "['ubuntu-desktop-bootstrap_ubuntu-desktop-bootstrap.desktop', 'brave-browser.desktop', 'thunderbird_thunderbird.desktop', 'org.gnome.Nautilus.desktop', 'my-own.desktop', 'org.gnome.Yelp.desktop']" > /tmp/ks/favorite-apps
 printf "%s" "['dash-to-panel@jderose9.github.com', 'my-ext@example.org']" > /tmp/ks/enabled-extensions
+printf "%s" "@as []" > /tmp/ks/custom-keybindings
 look
+check "look login script: Ctrl+Shift+Esc opens the Task Manager" bash -c "grep -qx \"\['/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/beslintu-task-manager/'\]\" /tmp/ks/custom-keybindings && grep -qx '<Primary><Shift>Escape' /tmp/ks/binding && grep -qx resources /tmp/ks/command"
 check "look login script: stock apps out, own pins kept, BESTV added" grep -qx "\['brave-browser.desktop', 'org.gnome.Nautilus.desktop', 'my-own.desktop', 'bestv.desktop'\]" /tmp/ks/favorite-apps
-check "look login script: status card and keyboard added to the user's extensions" grep -qx "\['dash-to-panel@jderose9.github.com', 'my-ext@example.org', 'status-card@beslintu.github.io', 'gjsosk@vishram1123.com', 'volume-boost@beslintu.github.io', 'full-names@beslintu.github.io'\]" /tmp/ks/enabled-extensions
+check "look login script: status card and keyboard added to the user's extensions" grep -qx "\['dash-to-panel@jderose9.github.com', 'my-ext@example.org', 'status-card@beslintu.github.io', 'gjsosk@vishram1123.com', 'volume-boost@beslintu.github.io', 'full-names@beslintu.github.io', 'clipboard@beslintu.github.io'\]" /tmp/ks/enabled-extensions
 printf "%s" "['org.gnome.Yelp.desktop']" > /tmp/ks/favorite-apps
 printf "%s" "['dash-to-panel@jderose9.github.com']" > /tmp/ks/enabled-extensions
 look
 check "look login script: runs only once per user (a card turned off stays off)" bash -c "grep -qx \"\['org.gnome.Yelp.desktop'\]\" /tmp/ks/favorite-apps && grep -qx \"\['dash-to-panel@jderose9.github.com'\]\" /tmp/ks/enabled-extensions"
 rm -rf /tmp/u; mkdir -p /tmp/u
 printf "%s" "['status-card@beslintu.github.io', 'x@y']" > /tmp/ks/enabled-extensions; printf "%s" "@as []" > /tmp/ks/favorite-apps
+printf "%s" "['/my/own/']" > /tmp/ks/custom-keybindings; printf "%s" "'<Primary><Shift>Escape'" > /tmp/ks/binding
 look
-check "look login script: the card isn't added twice, the keyboard is; empty dock gets BESTV" bash -c "grep -qx \"\['status-card@beslintu.github.io', 'x@y', 'gjsosk@vishram1123.com', 'volume-boost@beslintu.github.io', 'full-names@beslintu.github.io'\]\" /tmp/ks/enabled-extensions && grep -qx \"\['bestv.desktop'\]\" /tmp/ks/favorite-apps"
+check "look login script: a user's own Ctrl+Shift+Esc is kept" grep -qx "\['/my/own/'\]" /tmp/ks/custom-keybindings
+check "look login script: the card isn't added twice, the keyboard is; empty dock gets BESTV" bash -c "grep -qx \"\['status-card@beslintu.github.io', 'x@y', 'gjsosk@vishram1123.com', 'volume-boost@beslintu.github.io', 'full-names@beslintu.github.io', 'clipboard@beslintu.github.io'\]\" /tmp/ks/enabled-extensions && grep -qx \"\['bestv.desktop'\]\" /tmp/ks/favorite-apps"
 GSC=/usr/share/gnome-shell/extensions/gsconnect@andyholmes.github.io
 if [ ! -e $GSC ]; then
   mkdir -p $GSC; printf "%s" "['x@y']" > /tmp/ks/enabled-extensions; look
@@ -617,7 +630,7 @@ rm -f /tmp/ks/lowriter /tmp/ks/localc /tmp/ks/loimpress
 CARD=/usr/share/gnome-shell/extensions/status-card@beslintu.github.io
 check "status card installed system-wide" bash -c "test -s $CARD/extension.js && test -s $CARD/card.js && test -s $CARD/stylesheet.css"
 check "status card supports GNOME Shell 50" python3 -c "import json,sys; m=json.load(open('$CARD/metadata.json')); sys.exit(not (m['uuid']=='status-card@beslintu.github.io' and '50' in m['shell-version']))"
-check "status card, keyboard and Volume boost on by default" bash -c "grep -qx \"enabled-extensions = \[ 'dash-to-panel@jderose9.github.com', 'status-card@beslintu.github.io', 'gjsosk@vishram1123.com', 'volume-boost@beslintu.github.io', 'full-names@beslintu.github.io' \]\" $LOOK_OVR"
+check "status card, keyboard, Volume boost and clipboard history on by default" bash -c "grep -qx \"enabled-extensions = \[ 'dash-to-panel@jderose9.github.com', 'status-card@beslintu.github.io', 'gjsosk@vishram1123.com', 'volume-boost@beslintu.github.io', 'full-names@beslintu.github.io', 'clipboard@beslintu.github.io' \]\" $LOOK_OVR"
 apt-get install -y -qq gjs >/dev/null 2>&1
 OUT=$(gjs -m /tests/status-card.js $CARD 2>&1); RC=$?
 if [ $RC -eq 0 ]; then pass "status card logic: $(grep -c '^PASS' <<<"$OUT") gjs tests"

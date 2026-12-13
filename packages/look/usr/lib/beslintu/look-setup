@@ -46,6 +46,35 @@ enable_once look-setup-3 gjsosk@vishram1123.com
 enable_once look-setup-7 volume-boost@beslintu.github.io
 # 9: full app names in Show Apps.
 enable_once look-setup-9 full-names@beslintu.github.io
+# 11: clipboard history on Super+V.
+enable_once look-setup-11 clipboard@beslintu.github.io
+
+# 10: Ctrl+Shift+Esc opens the Task Manager (Resources), as on Windows. A custom
+# shortcut, added once; skipped where the user already uses those keys.
+K=org.gnome.settings-daemon.plugins.media-keys
+if [ ! -e "$STATE/look-setup-10" ] && list=$(gsettings get $K custom-keybindings 2>/dev/null); then
+  D=/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/beslintu-task-manager/
+  taken=
+  for p in $(printf '%s' "$list" | grep -o "'[^']*'" | tr -d "'"); do
+    [ "$p" = "$D" ] && continue
+    case "$(gsettings get $K.custom-keybinding:$p binding 2>/dev/null)" in
+      *"<Primary><Shift>Escape"*|*"<Control><Shift>Escape"*|*"<Shift><Control>Escape"*) taken=1 ;;
+    esac
+  done
+  if [ -z "$taken" ]; then
+    case "$list" in
+      *"'$D'"*) ;;
+      "[]"|"@as []") list="['$D']" ;;
+      *) list=$(printf '%s' "$list" | sed "s|]\$|, '$D']|") ;;
+    esac
+    gsettings set $K.custom-keybinding:$D name 'Task Manager' &&
+      gsettings set $K.custom-keybinding:$D command 'resources' &&
+      gsettings set $K.custom-keybinding:$D binding '<Primary><Shift>Escape' &&
+      gsettings set $K custom-keybindings "$list" && : > "$STATE/look-setup-10"
+  else
+    : > "$STATE/look-setup-10"
+  fi
+fi
 
 # 8: the System Tools folder in Show Apps, instead of GNOME's System and
 # Utilities. Other folders stay; the folder list is set last, so it never
