@@ -69,3 +69,8 @@
 - Goals: G10, G8, G1, G2
 - Done when: every Armoury Crate feature on the ROG Ally has an equal or better match in Beslintu, in this order: performance modes, TDP and fans; controller and buttons; lighting and battery; quick menu and firmware updates (one spec each).
 - Status: planned
+
+## M15: Living wallpaper
+- Goals: G3, G2
+- Done when: the eclipse wallpaper's corona turns, its stars twinkle and rare events show on every Beslintu PC, it stops whenever the desktop is hidden, and on this laptop it costs at most 0.3 W (spec 020), on stable.
+- Status: planned
