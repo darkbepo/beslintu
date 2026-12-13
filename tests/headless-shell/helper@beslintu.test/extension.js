@@ -39,6 +39,11 @@ export default class X {
             return;
         }
 
+        if (GLib.getenv('SCENARIO') === 'lock') {
+            at(2000, () => this._lock(at, shot));
+            return;
+        }
+
         if (GLib.getenv('SCENARIO') === 'names') {
             at(2000, () => this._names(at, shot));
             return;
@@ -81,6 +86,58 @@ export default class X {
             at(12900 + i * 50, () => dev.notify_absolute_motion(t(), 640 - i * 20, 580 - i * 35));
         at(13600, () => dev.notify_button(t(), Clutter.BUTTON_PRIMARY, Clutter.ButtonState.RELEASED));
         at(14200, () => shot('after'));
+    }
+
+    // The floating keyboard through three locks and unlocks, driven by a
+    // virtual touchscreen: on the lock screen a tap on the password field
+    // opens it; back in the session a tap on the overview's search field does.
+    _lock(at, shot) {
+        const UUID = 'gjsosk@vishram1123.com';
+        const ext = () => Main.extensionManager.lookup(UUID);
+        const kb = () => ext()?.stateObj?.Keyboard ?? null;
+        const touch = Clutter.get_default_backend().get_default_seat()
+            .create_virtual_device(Clutter.InputDeviceType.TOUCHSCREEN_DEVICE);
+        const t = () => GLib.get_monotonic_time();
+        const tap = (x, y) => {
+            touch.notify_touch_down(t(), 0, x, y);
+            at(80, () => touch.notify_touch_up(t(), 0));
+        };
+        const centre = a => {
+            const [x, y] = a.get_transformed_position(), [w, h] = a.get_transformed_size();
+            return [Math.round(x + w / 2), Math.round(y + h / 2)];
+        };
+        const state = where => note(`${where}: active=${ext()?.state === 1} keyboard=${!!kb()} opened=${!!kb()?.opened}`);
+        const dbg = where => note(`  dbg ${where}: lastInput=${ext()?.stateObj?.lastInputMethod} imFocus=${Main.inputMethod.currentFocus} focused=${Main.inputMethod.currentFocus?.is_focused?.()} keyFocus=${global.stage.key_focus} touchMode=${Clutter.get_default_backend().get_default_seat().get_touch_mode()}`);
+        const round = r => {
+            const base = (r - 1) * 14000;
+            at(base + 0, () => { state(`round ${r} before lock`); Main.screenShield.lock(false); });
+            at(base + 2500, () => { state(`round ${r} locked`); tap(640, 400); });
+            at(base + 4500, () => {
+                const entry = Main.screenShield._dialog?._authPrompt?._entry;
+                note(`round ${r} password field: ${entry?.is_mapped() ? 'shown' : 'NOT SHOWN'}`);
+                if (entry?.is_mapped())
+                    tap(...centre(entry));
+            });
+            at(base + 6400, () => dbg('lock'));
+            at(base + 6500, () => { state(`round ${r} after tapping the password field`); shot(`lock${r}`); });
+            at(base + 6700, () => {
+                const walk = x => (x instanceof St.Button && x.label === 'q' && x.is_mapped()) ? x
+                    : x.get_children().reduce((r, c) => r ?? walk(c), null);
+                const key = kb() ? walk(kb()) : null;
+                note(`round ${r} q key: ${key ? 'found' : 'NOT FOUND'}`);
+                if (key)
+                    tap(...centre(key));
+            });
+            at(base + 7300, () => note(`round ${r} password typed: ${Main.screenShield._dialog?._authPrompt?._entry?.get_text()?.length ?? 0} characters`));
+            at(base + 7500, () => Main.screenShield.deactivate(false));
+            at(base + 9500, () => { state(`round ${r} unlocked`); Main.overview.show(); });
+            at(base + 11000, () => tap(...centre(Main.overview.searchEntry)));
+            at(base + 12400, () => dbg('session'));
+            at(base + 12500, () => { state(`round ${r} after tapping the search field`); shot(`session${r}`); Main.overview.hide(); });
+        };
+        for (let r = 1; r <= 3; r++)
+            round(r);
+        at(3 * 14000 + 500, () => shot('after'));
     }
 
     _ssh(at, click, shot, isDesk) {

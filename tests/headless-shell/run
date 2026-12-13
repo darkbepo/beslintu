@@ -1,11 +1,15 @@
 #!/bin/bash
-# tests/headless-shell/run [keyboard|ssh|rename|fans|fans-bios|volume|names|clipboard] [OUTDIR]: starts a throwaway
+# tests/headless-shell/run [keyboard|lock|ssh|rename|fans|fans-bios|volume|names|clipboard] [OUTDIR]: starts a throwaway
 # headless GNOME Shell (1280x800) with Beslintu's extensions and settings
 # straight from packages/, drives it with a helper extension and saves
 # before.png / after.png (and helper.txt) in OUTDIR. Needs gnome-shell on
 # this machine (the dev disk); runs in about 30 s.
 #   keyboard: opens the floating keyboard through the Show Apps launcher and
 #             drags it by its move bar.
+#   lock:     the floating keyboard through three locks and unlocks, by a
+#             virtual touchscreen: a tap on the lock screen's password field
+#             opens it, and so does a tap on a text field after unlocking; no
+#             JS errors from it (spec 019).
 #   ssh:      status card + SSH card with Ubuntu's desktop icons (DING)
 #             running; clicks the first host (the terminal command is a stub
 #             that only records what it was asked to run), copies it, hides
@@ -84,6 +88,11 @@ if [ "${BESLINTU_INNER:-}" != 1 ]; then
   grep -h "JS ERROR" -A2 "$OUT/shell.log" | grep -i "beslintu\|ssh-card\|status-card\|gjsosk\|fans@\|volume-boost\|full-names\|clipboard@" || true
   case $SCENARIO in
     keyboard) grep -q "keyboard-visible=true" "$OUT/result.txt" ;;
+    lock) ! { grep -h "JS ERROR" -A3 "$OUT/shell.log" | grep -q gjsosk; } &&
+          [ "$(grep -c "^round [0-9] locked: active=true keyboard=true" "$OUT/helper.txt")" = 3 ] &&
+          [ "$(grep -c "after tapping the password field: active=true keyboard=true opened=true" "$OUT/helper.txt")" = 3 ] &&
+          [ "$(grep -c "password typed: [1-9]" "$OUT/helper.txt")" = 3 ] &&
+          [ "$(grep -c "after tapping the search field: active=true keyboard=true opened=true" "$OUT/helper.txt")" = 3 ] ;;
     ssh) grep -q "card above desktop window: true" "$OUT/helper.txt" && grep -q "^ssh " "$OUT/terminal.txt" &&
          grep -q "^clipboard=ssh " "$OUT/helper.txt" &&
          grep -q "hidden ok: true" "$OUT/helper.txt" && grep -q "shown again: true" "$OUT/helper.txt" ;;
@@ -123,7 +132,7 @@ fi
 # Inside the throwaway session.
 SCENARIO=$1 OUT=$2
 case $SCENARIO in
-  keyboard) EXT="'gjsosk@vishram1123.com'" ;;
+  keyboard|lock) EXT="'gjsosk@vishram1123.com'" ;;
   ssh|rename) EXT="'status-card@beslintu.github.io','ssh-card@beslintu.github.io','ding@rastersoft.com'" ;;
   fans|fans-bios) EXT="'fans@beslintu.github.io'" ;;
   clipboard) EXT="'clipboard@beslintu.github.io'" ;;
@@ -156,7 +165,8 @@ if [ "$SCENARIO" = keyboard ]; then
   echo "keyboard-visible=$(gsettings get org.gnome.shell.extensions.gjsosk.indicator keyboard-visible)" > "$OUT/result.txt"
   sleep 6
 else
-  for i in $(seq 60); do [ -s "$OUT/after.png" ] && { [ "$SCENARIO" = keyboard ] || [ -s "$OUT/done.png" ]; } && break; sleep 1; done; sleep 1
+  N=60; [ "$SCENARIO" = lock ] && N=75
+  for i in $(seq $N); do [ -s "$OUT/after.png" ] && { [ "$SCENARIO" = keyboard ] || [ -s "$OUT/done.png" ]; } && break; sleep 1; done; sleep 1
 fi
 kill $P; wait $P || true
 [ -z "${SND:-}" ] || kill $SND 2>/dev/null || true

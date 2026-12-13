@@ -326,3 +326,11 @@ Super+V moves from notifications to clipboard history; Super+M stays.
 Windows users expect Win+V (spec 018). The extensions on offer keep history on
 disk or need settings; ours keeps 25 items in memory only and skips
 password-manager copies, so nothing secret outlives the session.
+
+## 0048: Patch GJS OSK for touch and the lock screen instead of replacing it
+On the ROG Ally (no keyboard) tapping a field never opened the floating
+keyboard on Shell 50 and it was switched off on the lock screen, so the Ally
+couldn't be unlocked after sleep (spec 019). GNOME's own keyboard would only
+appear in touch mode, which a plugged-in dongle turns off, so we keep GJS OSK
+and patch it (last input device from the backend; user, lock and login screen
+modes) rather than switch keyboards.

@@ -91,9 +91,17 @@ work stopped). `README.md` covers the packages and the release commands;
 - `packages/look/usr/share/gnome-shell/extensions/dash-to-panel@jderose9.github.com`:
   unmodified.
 - `.../gjsosk@vishram1123.com` (GJS OSK v53, from extensions.gnome.org):
-  patched in one place, a grip on the move bar (`grip.svg`, a `.moveHandle`
-  rule at the end of `stylesheet.css`, `2 *` background-size on the two
-  `moveHandle*.set_style` lines in `extension.js`). Reapply when updating.
+  patched in two places (reapply when updating):
+  1. a grip on the move bar (`grip.svg`, a `.moveHandle` rule at the end of
+     `stylesheet.css`, `2 *` background-size on the two `moveHandle*.set_style`
+     lines in `extension.js`);
+  2. touch and lock screen (spec 019, comments marked `Beslintu:`):
+     `session-modes` user, unlock-dialog and gdm in `metadata.json`; the last
+     input device from `global.backend` "last-device-changed" instead of the
+     stage's "event" signal (gone in Shell 50, so tapping a field never opened
+     it); guards for a missing keyboard or event actor and the doubly
+     destroyed quick-settings toggle. Checked by `tests/headless-shell/run lock`
+     and `greeter`.
   Its schemas live in `/usr/share/glib-2.0/schemas`, not in the extension,
   so `91_beslintu-look.gschema.override` can set defaults.
 - The Show Apps launcher `/usr/lib/beslintu/keyboard-toggle` opens and closes

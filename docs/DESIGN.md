@@ -190,7 +190,9 @@ receives them as ordinary system updates.
   Show Apps and a keyboard button in the panel open and close it; it can be
   dragged anywhere by the grip bar along its top and types into every app on
   Wayland. On a touch screen it
-  also opens when a text field is tapped. It takes over from GNOME's built-in
+  also opens when a text field is tapped (the last input device, as GNOME's
+  own keyboard tracks it), also on the lock and login screens, and stays on
+  through lock and unlock (spec 019). It takes over from GNOME's built-in
   keyboard while it is on. Its keys use the red accent.
   TV colour (`/usr/lib/beslintu/tv-colour`, a gjs service started at login,
   spec 007): Intel sends TVs limited-range colour by default and doesn't

@@ -113,6 +113,9 @@ export default class GjsOskExtension extends Extension {
     }
 
     _toggleKeyboard(instant = false) {
+        // Beslintu: the keyboard is rebuilt asynchronously; ignore toggles until it exists.
+        if (!this.Keyboard)
+            return;
         if (!this.Keyboard.opened) {
             this._openKeyboard(instant);
             this.Keyboard.openedFromButton = true;
@@ -146,8 +149,7 @@ export default class GjsOskExtension extends Extension {
     }
 
     open_interval() {
-        if (this.tapConnect && GObject.signal_handler_is_connected(global.stage, this.tapConnect))
-            global.stage.disconnect(this.tapConnect)
+        this._disconnectLastDevice();
         if (this.openInterval !== null) {
             clearInterval(this.openInterval);
             this.openInterval = null;
@@ -171,11 +173,21 @@ export default class GjsOskExtension extends Extension {
                 }
             }
         }, 300);
-        this.tapConnect = global.stage.connect("event", (_actor, event) => {
-            if (event.type() !== 4 && event.type() !== 5) {
-                this.lastInputMethod = [false, event.type() >= 9 && event.type() <= 12, true][this.settings.get_boolean("indicator-enabled") ? this.settings.get_int("enable-tap-gesture") : 0]
-            }
+        // Beslintu: Shell 50 no longer emits the stage's "event" signal, so the
+        // last input device comes from the backend, as GNOME's own keyboard does.
+        // Keyboards are ignored: the on-screen keyboard types through one.
+        this.tapConnect = global.backend.connect("last-device-changed", (_backend, device) => {
+            if (device.device_type === Clutter.InputDeviceType.KEYBOARD_DEVICE || this.settings == null)
+                return;
+            const touch = device.device_type === Clutter.InputDeviceType.TOUCHSCREEN_DEVICE;
+            this.lastInputMethod = [false, touch, true][this.settings.get_boolean("indicator-enabled") ? this.settings.get_int("enable-tap-gesture") : 0]
         })
+    }
+
+    _disconnectLastDevice() {
+        if (this.tapConnect && GObject.signal_handler_is_connected(global.backend, this.tapConnect))
+            global.backend.disconnect(this.tapConnect)
+        this.tapConnect = null
     }
 
     fail(error, method = null, instance = null) {
@@ -524,7 +536,7 @@ export default class GjsOskExtension extends Extension {
                     this._indicator = null;
                 }
             }
-            global.stage.disconnect(this.tapConnect)
+            this._disconnectLastDevice()
             if (this.openInterval !== null) {
                 clearInterval(this.openInterval);
                 this.openInterval = null;
@@ -564,6 +576,7 @@ export default class GjsOskExtension extends Extension {
         this._quick_settings_indicator.quickSettingsItems.forEach(item => item.destroy());
         this._quick_settings_indicator.destroy();
         this._quick_settings_indicator = null;
+        this._toggle = null; // Beslintu: destroyed just above; don't destroy it twice.
 
         if (this._indicator !== null) {
             this._indicator.destroy();
@@ -587,7 +600,7 @@ export default class GjsOskExtension extends Extension {
             this.openFromCommandHandler = null;
         }
         this.openBit = null;
-        global.stage.disconnect(this.tapConnect)
+        this._disconnectLastDevice()
         if (this.openInterval !== null) {
             clearInterval(this.openInterval);
             this.openInterval = null;
@@ -750,6 +763,9 @@ class Keyboard extends Dialog {
         Main.keyboard.maybeHandleEvent = (e) => {
             let lastInputMethod = [e.type() == 11, e.type() == 11, e.type() == 7 || e.type() == 11][this.settings.get_boolean("indicator-enabled") ? this.settings.get_int("enable-tap-gesture") : 0]
             let ac = global.stage.get_event_actor(e)
+            // Beslintu: events without an actor (e.g. while the screen locks) are not ours.
+            if (ac == null)
+                return false
             if (this.contains(ac)) {
                 ac.event(e, true);
                 ac.event(e, false);

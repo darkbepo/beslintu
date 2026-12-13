@@ -1,5 +1,6 @@
 // Test helper for tests/headless-shell/greeter. Saves list.png (the user
-// list) and prompt.png (the password prompt for the first user), and writes
+// list), prompt.png (the password prompt for the first user) and keyboard.png
+// (the floating keyboard after a touch tap on the password field), and writes
 // each visible avatar's centre and size to helper.txt in $SHOTDIR. There is
 // no GDM behind the test greeter, so its own start-up stops before the user
 // list; the helper calls the login dialog's steps itself (its private
@@ -87,5 +88,19 @@ export default class X {
             d._authPrompt.show();
         });
         at(11000, () => { avatars('prompt'); eclipse('prompt'); shot('prompt'); });
+        // The floating keyboard (spec 019): a touch tap on the password field opens it.
+        const osk = () => Main.extensionManager.lookup('gjsosk@vishram1123.com');
+        const touch = Clutter.get_default_backend().get_default_seat()
+            .create_virtual_device(Clutter.InputDeviceType.TOUCHSCREEN_DEVICE);
+        at(12000, () => {
+            const e = dialog()._authPrompt._entry;
+            const [x, y] = e.get_transformed_position(), [w, h] = e.get_transformed_size();
+            touch.notify_touch_down(GLib.get_monotonic_time(), 0, x + w / 2, y + h / 2);
+            touch.notify_touch_up(GLib.get_monotonic_time() + 80000, 0);
+        });
+        at(14000, () => {
+            note(`login keyboard: active=${osk()?.state === 1} opened=${!!osk()?.stateObj?.Keyboard?.opened}`);
+            shot('keyboard');
+        });
     }
 }

@@ -14,5 +14,10 @@
   ],
   "url": "https://github.com/Vishram1123/gjs-osk",
   "uuid": "gjsosk@vishram1123.com",
-  "version": 53
+  "version": 53,
+  "session-modes": [
+    "user",
+    "unlock-dialog",
+    "gdm"
+  ]
 }

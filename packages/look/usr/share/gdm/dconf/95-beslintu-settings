@@ -15,8 +15,9 @@ background-size='cover'
 background-repeat='no-repeat'
 
 # The login eclipse (spec 006): keeps the eclipse behind the avatar.
+# The floating keyboard (spec 019): opens when the password field is tapped.
 [org/gnome/shell]
-enabled-extensions=['login-eclipse@beslintu.github.io']
+enabled-extensions=['login-eclipse@beslintu.github.io', 'gjsosk@vishram1123.com']
 
 [org/gnome/desktop/interface]
 accent-color='red'

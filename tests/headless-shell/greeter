@@ -3,7 +3,9 @@
 # headless greeter (GNOME Shell in a session mode whose parent is `gdm`) with
 # Beslintu's login screen settings from packages/look, once per screen size
 # (default 1280x800 1920x1080 2560x1440). For each size it saves
-# WxH-list.png (user list) and WxH-prompt.png (after clicking the first user)
+# WxH-list.png (user list), WxH-prompt.png (after clicking the first user)
+# and WxH-keyboard.png (the floating keyboard after a touch tap on the
+# password field; spec 019)
 # and prints where the avatars are. The user list is the real one from
 # AccountsService; there is no GDM behind it, so the password prompt may show
 # an error line, but its layout is the real one. Needs gnome-shell (the dev disk).
@@ -25,7 +27,7 @@ if [ "${BESLINTU_INNER:-}" = 1 ]; then
   if [ "${NO_ECLIPSE:-}" = 1 ]; then gsettings set org.gnome.shell enabled-extensions '[]'; fi
   gnome-shell --headless --wayland --no-x11 --mode=beslintu-greeter --virtual-monitor "$SIZE" > "$SHOTDIR/shell.log" 2>&1 &
   P=$!
-  for i in $(seq 25); do [ -s "$SHOTDIR/prompt.png" ] && break; sleep 1; done; sleep 1
+  for i in $(seq 28); do [ -s "$SHOTDIR/keyboard.png" ] && break; sleep 1; done; sleep 1
   kill $P; wait $P || true
   exit
 fi
@@ -48,10 +50,13 @@ for SIZE in "${SIZES[@]}"; do
       XDG_DATA_HOME="$T/dh" XDG_RUNTIME_DIR="$T/rt" GSETTINGS_SCHEMA_DIR="$T/schemas" \
       XDG_DATA_DIRS="$T/data:$REPO/packages/look/usr/share:/usr/share" \
       SHOTDIR="$T/shot" NO_ECLIPSE="$NO_ECLIPSE" BESLINTU_INNER=1 timeout 60 dbus-run-session "$0" "$SIZE" >/dev/null 2>&1 || true
-  for f in list prompt; do [ -s "$T/shot/$f.png" ] && cp "$T/shot/$f.png" "$OUT/$SIZE-$f.png" || fail=1; done
+  for f in list prompt keyboard; do [ -s "$T/shot/$f.png" ] && cp "$T/shot/$f.png" "$OUT/$SIZE-$f.png" || fail=1; done
   cp "$T/shot/shell.log" "$OUT/$SIZE-shell.log" 2>/dev/null || true
   sed "s/^/$SIZE /" "$T/shot/helper.txt" 2>/dev/null || { echo "$SIZE: no helper output" >&2; fail=1; }
-  if grep -h "JS ERROR" -A2 "$T/shot/shell.log" | grep -i "login-eclipse"; then fail=1; fi
+  if grep -h "JS ERROR" -A2 "$T/shot/shell.log" | grep -i "login-eclipse\|gjsosk"; then fail=1; fi
+  if [ -z "$NO_ECLIPSE" ]; then
+    grep -qx "login keyboard: active=true opened=true" "$T/shot/helper.txt" || { echo "$SIZE: FAIL the floating keyboard didn't open on a tap on the password field" >&2; fail=1; }
+  fi
   if [ -z "$NO_ECLIPSE" ]; then
     grep -q "^list eclipse hidden" "$T/shot/helper.txt" || { echo "$SIZE: FAIL eclipse not hidden on the user list" >&2; fail=1; }
     awk '/^prompt eclipse offset=/ { split(substr($3, 8), o, ","); r = substr($4, 8); a = substr($5, 15);

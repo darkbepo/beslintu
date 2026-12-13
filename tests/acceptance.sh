@@ -690,7 +690,7 @@ gdm_settings_ok(){
   r(){ DCONF_PROFILE=/tmp/gdmdb/profile dconf read "$1"; }
   [ "$(r /org/gnome/login-screen/logo)" = "'/usr/share/pixmaps/beslintu-logo-text-dark.png'" ] &&
   [ "$(r /com/ubuntu/login-screen/background-picture-uri)" = "'file:///usr/share/backgrounds/beslintu/beslintu-eclipse-lock.jpg'" ] &&
-  [ "$(r /org/gnome/shell/enabled-extensions)" = "['login-eclipse@beslintu.github.io']" ] &&
+  [ "$(r /org/gnome/shell/enabled-extensions)" = "['login-eclipse@beslintu.github.io', 'gjsosk@vishram1123.com']" ] &&
   [ "$(r /com/ubuntu/login-screen/background-size)" = "'cover'" ] &&
   [ "$(r /org/gnome/desktop/interface/accent-color)" = "'red'" ] &&
   [ "$(r /org/gnome/desktop/interface/color-scheme)" = "'prefer-dark'" ]
@@ -714,6 +714,8 @@ check "full app names extension installed, supports GNOME Shell 50" python3 -c "
 OSK=/usr/share/gnome-shell/extensions/gjsosk@vishram1123.com
 if [ -e $OSK ]; then
 check "floating keyboard installed system-wide, supports GNOME Shell 50" python3 -c "import json,sys; m=json.load(open('$OSK/metadata.json')); sys.exit(not (m['uuid']=='gjsosk@vishram1123.com' and '50' in m['shell-version']))"
+check "floating keyboard on the lock and login screens too (spec 019)" python3 -c "import json,sys; m=json.load(open('$OSK/metadata.json')); sys.exit(m.get('session-modes') != ['user', 'unlock-dialog', 'gdm'])"
+check "floating keyboard follows the last input device and survives lock (spec 019 patch)" bash -c "grep -q 'global.backend.connect(\"last-device-changed\"' $OSK/extension.js && ! grep -q 'global.stage.connect(\"event\"' $OSK/extension.js"
 check "floating keyboard files complete, schema in the system schemas" bash -c "for f in extension.js prefs.js stylesheet.css keycodes.tar.xz physicalLayouts.json; do test -s $OSK/\$f || exit 1; done; ! test -e $OSK/schemas && test -s /usr/share/glib-2.0/schemas/org.gnome.shell.extensions.gjsosk.gschema.xml"
 check "floating keyboard: red keys, panel button, closed by default" bash -c 'g(){ GSETTINGS_SCHEMA_DIR=/tmp/schemas GSETTINGS_BACKEND=memory gsettings get "$@"; }; [ "$(g org.gnome.shell.extensions.gjsosk system-accent-col)" = true ] && [ "$(g org.gnome.shell.extensions.gjsosk indicator-enabled)" = true ] && [ "$(g org.gnome.shell.extensions.gjsosk.indicator keyboard-visible)" = false ]'
 check "floating keyboard: grip on the move bar (Beslintu patch)" bash -c "test -s $OSK/ui/icons/hicolor/scalable/actions/grip.svg && grep -q 'actions/grip.svg' $OSK/stylesheet.css"
