@@ -1,8 +1,7 @@
 # 07: Power check and release
 
-Status: in-progress
-Blocked by: None
-Claimed by: Claude Code · manly-nvme · 2026-12-13 22:31
+Status: ready-for-agent
+Blocked by: 08, 09, 10
 Milestone: M15
 Goals: G3, G2
 
@@ -14,7 +13,8 @@ DESIGN.md and DECISIONS.md get the living wallpaper. Released to testing,
 seen on this laptop, then promoted to stable.
 
 ## Done when
-- [x] The difference is at most 0.3 W on this laptop (numbers in Comments).
+- [ ] The difference is at most 0.3 W on this laptop (numbers in Comments;
+      measure again after round 2).
 - [x] ~~Measured on the desktop PC too (numbers in Comments).~~ Skipped by the
       owner (the PC was off); see BACKLOG.md.
 - [x] ~~A full-screen game on the desktop PC: no frames drawn by the extension
@@ -33,3 +33,5 @@ seen on this laptop, then promoted to stable.
   reading's 0.1 W steps); cpu_w 1.58 W on vs 1.67 W off. Within 0.3 W.
 - 2026-12-13: The owner skipped the desktop PC (power and the full-screen
   game check); left in BACKLOG.md.
+- 2026-12-13: Held on testing: the owner found it too still. Round 2
+  (tickets 08-10) first; then measure the laptop again, release, look, promote.

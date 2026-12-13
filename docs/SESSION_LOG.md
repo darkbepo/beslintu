@@ -12,9 +12,9 @@ Newest at the top.
 ## 2026-12-13: Living wallpaper: prototype, spec 020, tickets 01-06
 - By: Claude Code · manly-nvme
 - Done: A throwaway browser prototype settled the look with the owner (swirling corona, stars twinkling in place, rare ship, shooting star, nova and Interstellar-like black hole); kept on the local branch `claude/wallpaper-prototype`. Spec 020 and tickets 01-07 written and approved, milestone M15 added. Ticket 01 done: the living wallpaper extension turns and breathes the corona on the eclipse wallpaper, on by default, with gjs and headless Shell tests; it also runs on the owner's own copy of the picture (recognised by a fingerprint). Ticket 02 done: it stops behind maximized or full-screen windows, in the overview, on the lock screen, on a blanked screen and on power saver, and runs at half speed on battery. Ticket 03 done: the picture's 300 brightest stars twinkle in place. Ticket 04 done: rare events about once a minute, so far the shooting star, with a debug hook. Ticket 05 done: the far-away ship and the nova. Ticket 06 done: the black hole, its star bending a small shader over a clone of GNOME's background.
-- Next: Ticket 07: measure the power cost on this laptop and the desktop PC, release to testing, look at it on the laptop, promote to stable.
+- Next: Round 2 of the living wallpaper (owner picked "Middle" in the prototype): tickets 08 (livelier corona, events every ~25 s), 09 (drifting stars that set and rise), 10 (stars react to events), then 07 again (measure, release, look, promote). 2026.12.13.3 is on testing, not stable.
 - Blockers: None.
-- Spec status: 020 in progress (01-06 done, 07 ready).
+- Spec status: 020 in progress (01-06 done, 07 waits for 08-10, 08-09 ready, 10 after 09).
 
 ## 2026-12-13: Feels familiar (M12 done), new ISO, Toolbench for friends
 - By: Claude Code · manly-nvme
