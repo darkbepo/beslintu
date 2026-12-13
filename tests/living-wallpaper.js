@@ -2,6 +2,8 @@
 //   gjs -m tests/living-wallpaper.js [DIR]   DIR holds motion.js; default: the source tree
 // Prints PASS/FAIL lines and exits 1 on any failure.
 import system from 'system';
+import GLib from 'gi://GLib';
+import GdkPixbuf from 'gi://GdkPixbuf';
 
 const here = import.meta.url.replace(/\/[^/]*$/, '');
 const dir = system.programArgs[0] ??
@@ -81,6 +83,37 @@ check('first copy breathes between about 70 and 145', [Math.abs(lo - 70) <= 2, M
 check('second copy is fainter', M.corona(1234).every((c, i, a) => i === 0 || c.opacity < a[0].opacity), true);
 check('breath repeats every 7 s', M.corona(8750)[0].opacity === M.corona(15750)[0].opacity, true);
 check('frame rate is 10', M.FPS, 10);
+
+// the same picture in another file (the owner's own version with a name on it)
+check('local path from a file URI', M.localPath('file:///home/me/My%20Pictures/a.png'), '/home/me/My Pictures/a.png');
+check('local path from a plain path', M.localPath('/home/me/a.png'), '/home/me/a.png');
+check('no local path for other URIs', [M.localPath('resource:///x.png'), M.localPath(''), M.localPath(null)], [null, null, null]);
+check('a lookalike runs', M.mode({wallpaper: OTHER, options: 'zoom', lookalike: true}), 'full');
+check('a lookalike but turned off stops', M.mode({enabled: false, wallpaper: OTHER, options: 'zoom', lookalike: true}), 'stopped');
+check('a lookalike but centred stops', M.mode({wallpaper: OTHER, options: 'centered', lookalike: true}), 'stopped');
+check('same size', [M.sameSize([6880, 2880], IMG), M.sameSize([3840, 2160], IMG), M.sameSize(null, IMG)], [true, false, false]);
+// grey of a 2x1 box in a 3-pixel RGBA row: white, pure red, pure green
+const row = [0, 0, 0, 255, 255, 255, 255, 255, 255, 0, 0, 255, 0, 255, 0, 255];
+check('grey as Pillow computes it', M.greyBox(row, 16, 4, [1, 0, 3, 1]), [255, 76, 149]);
+const [okJson, jsonBytes] = GLib.file_get_contents(`${dir}/corona.json`);
+const fp = JSON.parse(new TextDecoder().decode(jsonBytes)).fingerprint;
+check('fingerprint is a 64x64 grey square', [fp.grey.length, fp.box[2], fp.box[3]], [4096, 64, 64]);
+check('the fingerprint matches itself', M.matchesFingerprint(fp.grey, fp), true);
+check('slightly off (JPEG noise) still matches', M.matchesFingerprint(fp.grey.map((v, i) => v + (i % 2 ? 2 : -2)), fp), true);
+check('a different picture does not', M.matchesFingerprint(fp.grey.map(v => 255 - v), fp), false);
+check('the wrong number of pixels does not', M.matchesFingerprint(fp.grey.slice(1), fp), false);
+// the real wallpaper, decoded the way the extension does it
+const jpg = [`${dir}/../../../backgrounds/beslintu/beslintu-eclipse.jpg`, '/usr/share/backgrounds/beslintu/beslintu-eclipse.jpg']
+    .find(p => GLib.file_test(p, GLib.FileTest.EXISTS));
+if (jpg) {
+    const pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(jpg, fp.scale[0], fp.scale[1], false);
+    const px = pb.read_pixel_bytes().toArray(), grab = box => M.greyBox(px, pb.get_rowstride(), pb.get_n_channels(), box);
+    check('the real eclipse wallpaper, decoded at 1/20, matches', M.matchesFingerprint(grab(fp.box), fp), true);
+    const [x, y, w, h] = fp.box;
+    check('the same picture with the sun 6 px (120 px full size) off does not', M.matchesFingerprint(grab([x + 6, y, w, h]), fp), false);
+} else {
+    check('eclipse wallpaper found for the decode test', jpg, 'a path');
+}
 
 if (failed) {
     print(`${failed} failed`);

@@ -41,8 +41,9 @@ with the owner in a throwaway prototype (variant B, "swirling corona"):
   lock screen, a blanked screen) and when the user turns it off. On battery it
   runs at its slow rate only and rare events are fewer; with the power saver
   profile it stops.
-- It only runs on Beslintu's eclipse wallpaper. A user who chose another
-  wallpaper sees no change.
+- It only runs on Beslintu's eclipse wallpaper, or on another file holding
+  the same picture (such as the owner's own version with his name on it). A
+  user who chose another wallpaper sees no change.
 
 ## User Stories
 1. As a Beslintu user, I want the corona to turn and breathe slowly, so that the desktop feels alive.
@@ -110,8 +111,11 @@ with the owner in a throwaway prototype (variant B, "swirling corona"):
   profile come from UPower and power-profiles-daemon over D-Bus, read
   asynchronously.
 - **Wallpaper check:** runs only while `picture-uri` (or `picture-uri-dark`)
-  is Beslintu's eclipse wallpaper; it stops and removes its layer as soon as
-  the user picks another.
+  is Beslintu's eclipse wallpaper, or a file of the same size whose area
+  around the sun, decoded at 1/20 size off the main thread once per file,
+  matches a grey fingerprint of Beslintu's (mean difference at most 5; the
+  same picture scores 1-3, the owner's older eclipses with another corona 10
+  or more). It stops and removes its layer as soon as the user picks another.
 - **Failure:** any error in the Shell part logs, removes the layer and leaves
   the still wallpaper; nothing runs in GDM (`session-modes: user` only).
 - **A debug hook** (a D-Bus method on the extension, or a call the headless
@@ -150,7 +154,8 @@ with the owner in a throwaway prototype (variant B, "swirling corona"):
   is); possible later.
 - User settings for speeds, events or frame rate beyond on/off.
 - Sound, and reacting to the mouse or to music.
-- Other wallpapers than the eclipse.
+- Other wallpapers than the eclipse (other pictures, even with the sun in the
+  same place, are not animated: the corona copies would not line up).
 
 ## Further Notes
 - Risk to G2: a Shell extension runs in the compositor. Kept small: no
@@ -167,3 +172,5 @@ with the owner in a throwaway prototype (variant B, "swirling corona"):
   the owner's approval of this spec and its test seams.
 - 2026-12-13: Approved by the owner, with the 0.3 W limit. Split into
   tickets 01-07.
+- 2026-12-13: The owner wants his own version (the same picture with his name)
+  animated too: recognised by a fingerprint of the sun's area, not by name.

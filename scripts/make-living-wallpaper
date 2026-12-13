@@ -12,7 +12,10 @@ Needs only Pillow.
                part the animation turns and faded out towards its edge, so a
                turned copy drawn over the wallpaper has no seam.
   corona.json  where it goes: the disc's centre and the copy's size in the
-               wallpaper's own pixels, and the wallpaper's size.
+               wallpaper's own pixels, and the wallpaper's size; and a
+               fingerprint, the area around the sun at 1/20 size in grey, so
+               the extension can tell a copy of the same picture elsewhere
+               (an owner's own version with a name on it) from any other.
 """
 import json
 import os
@@ -25,6 +28,8 @@ LOCK = os.path.join(ROOT, 'backgrounds', 'beslintu', 'beslintu-eclipse-lock.jpg'
 SPRITE = os.path.join(ROOT, 'gnome-shell', 'extensions', 'login-eclipse@beslintu.github.io')
 OUT = os.path.join(ROOT, 'gnome-shell', 'extensions', 'living-wallpaper@beslintu.github.io')
 
+FP_SCALE = 20    # fingerprint: the wallpaper at 1/20 size ...
+FP_HALF = 32     # ... a 64 x 64 square around the sun
 REACH = 0.62     # share of the sprite's radius that is turned (from the prototype)
 FADE = [(0.0, 1.0), (0.5, 0.85), (1.0, 0.0)]   # alpha by distance, prototype's gradient
 
@@ -78,11 +83,16 @@ def main():
     out = Image.merge('RGBA', (r, g, b, ImageChops.multiply(a, mask)))
     os.makedirs(OUT, exist_ok=True)
     out.save(os.path.join(OUT, 'corona.png'), optimize=True)
-    info = {'image': [w, h], 'disc': [cx, cy, dr], 'size': round(n * scale, 2)}
+    small = Image.open(LOCK).convert('L').resize((w // FP_SCALE, h // FP_SCALE), Image.BOX)
+    fx, fy = round(cx / FP_SCALE) - FP_HALF, round(cy / FP_SCALE) - FP_HALF
+    grey = list(small.crop((fx, fy, fx + 2 * FP_HALF, fy + 2 * FP_HALF)).tobytes())
+    info = {'image': [w, h], 'disc': [cx, cy, dr], 'size': round(n * scale, 2),
+            'fingerprint': {'scale': [w // FP_SCALE, h // FP_SCALE], 'box': [fx, fy, 2 * FP_HALF, 2 * FP_HALF],
+                            'grey': grey}}
     with open(os.path.join(OUT, 'corona.json'), 'w') as f:
         json.dump(info, f)
         f.write('\n')
-    print(f'corona.png {n}x{n}, {info}')
+    print(f"corona.png {n}x{n}, disc {info['disc']}, size {info['size']}, fingerprint {len(grey)} px")
 
 
 if __name__ == '__main__':

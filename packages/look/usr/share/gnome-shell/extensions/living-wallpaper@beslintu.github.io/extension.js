@@ -9,6 +9,7 @@
 // actors and moves them. Any error removes the layer and leaves the still
 // wallpaper.
 import Clutter from 'gi://Clutter';
+import GdkPixbuf from 'gi://GdkPixbuf';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Graphene from 'gi://Graphene';
@@ -18,12 +19,17 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Motion from './motion.js';
 
+Gio._promisify(Gio.File.prototype, 'read_async');
+Gio._promisify(GdkPixbuf.Pixbuf, 'new_from_stream_at_scale_async', 'new_from_stream_finish');
+
 export default class LivingWallpaper extends Extension {
     enable() {
         this._info = null;
         this._layers = [];
         this._timer = 0;
         this._signals = [];
+        this._lookalike = new Map();   // file path -> true/false, this session only
+        this._cancel = new Gio.Cancellable();
         try {
             const [ok, bytes] = GLib.file_get_contents(`${this.path}/corona.json`);
             this._info = ok ? JSON.parse(new TextDecoder().decode(bytes)) : null;
@@ -55,10 +61,47 @@ export default class LivingWallpaper extends Extension {
             uri: this._bg.get_string('picture-uri'),
             uriDark: this._bg.get_string('picture-uri-dark'),
         });
-        return Motion.mode({wallpaper, options: this._bg.get_string('picture-options')});
+        const path = Motion.localPath(wallpaper);
+        if (path && !Motion.isEclipse(wallpaper) && !this._lookalike.has(path))
+            this._check(path);
+        return Motion.mode({
+            wallpaper,
+            options: this._bg.get_string('picture-options'),
+            lookalike: this._lookalike.get(path) === true,
+        });
+    }
+
+    // Is this other file the same picture? Its size comes from the header;
+    // only an eclipse-sized file is decoded, at 1/20 size and off the main
+    // thread, once per file this session. The answer arrives later: _sync again.
+    _check(path) {
+        this._lookalike.set(path, false);
+        const fp = this._info.fingerprint;
+        let size = null;
+        try {
+            const [, w, h] = GdkPixbuf.Pixbuf.get_file_info(path);
+            size = [w, h];
+        } catch (e) {
+            return;
+        }
+        if (!fp || !Motion.sameSize(size, this._info.image))
+            return;
+        (async () => {
+            const stream = await Gio.File.new_for_path(path).read_async(GLib.PRIORITY_LOW, this._cancel);
+            const pb = await GdkPixbuf.Pixbuf.new_from_stream_at_scale_async(stream, fp.scale[0], fp.scale[1], false, this._cancel);
+            stream.close(null);
+            const grey = Motion.greyBox(pb.read_pixel_bytes().toArray(), pb.get_rowstride(), pb.get_n_channels(), fp.box);
+            this._lookalike.set(path, Motion.matchesFingerprint(grey, fp));
+            this._sync();
+        })().catch(e => {
+            if (!e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                console.warn(`living-wallpaper: can't read ${path}: ${e}`);
+        });
     }
 
     _sync() {
+        if (!this._bg)
+            return;   // a late answer after disable()
         this._guard(() => {
             if (this._mode() === 'stopped') {
                 this._stop();
@@ -171,6 +214,9 @@ export default class LivingWallpaper extends Extension {
     }
 
     disable() {
+        this._cancel?.cancel();
+        this._cancel = null;
+        this._lookalike = null;
         this._stop();
         this._clear();
         for (const [obj, id] of this._signals)

@@ -271,8 +271,11 @@ receives them as ordinary system updates.
   corona and breathe, 10 times a second. They sit in a layer per screen just
   above GNOME's background actors, below DING and the cards; the GPU only
   turns and fades them, so only the square around the sun is redrawn. The
-  copies fade in over 3 s, so the first frame is the still picture. Another
-  wallpaper or layout removes the layer; any error does too. Desktop session
+  copies fade in over 3 s, so the first frame is the still picture. It also
+  runs on another file holding the same picture (the owner's own copy with a
+  name on it): same size, and the sun's area at 1/20 size, decoded off the
+  main thread once per file, matches a grey fingerprint in `corona.json`.
+  Another wallpaper or layout removes the layer; any error does too. Desktop session
   only. Decisions in a pure `motion.js` tested with gjs; on by default, turned
   on once per user by the look login script. `tests/headless-shell/run
   wallpaper` tests it in a real Shell.
