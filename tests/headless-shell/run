@@ -33,8 +33,8 @@
 #             the secret, Down + Enter puts the second back on the clipboard,
 #             Delete, "Clear all", Escape; turned off, Super+V is free again.
 #   wallpaper: the living wallpaper (spec 020) on the eclipse: the first frame
-#             matches the still picture, the corona moves, nothing outside the
-#             sun changes, the black disc stays black; another wallpaper
+#             matches the still picture, the corona moves, the stars twinkle
+#             without moving, nothing else changes, the black disc stays black; another wallpaper
 #             removes the layer, a copy of the eclipse in another file and
 #             the eclipse itself bring it back. A maximized window, the
 #             overview and the lock screen stop it (no timer, nothing moves);
@@ -141,12 +141,12 @@ if [ "${BESLINTU_INNER:-}" != 1 ]; then
                grep -qx "off: shortcut released: true" "$OUT/helper.txt" ;;
     wallpaper) grep -qx "extension loaded: true" "$OUT/helper.txt" && grep -qx "layer just above the background: true" "$OUT/helper.txt" &&
                grep -qx "start matches the still picture: true" "$OUT/helper.txt" && grep -qx "corona moves: true" "$OUT/helper.txt" &&
-               grep -qx "outside the sun unchanged: true" "$OUT/helper.txt" && grep -qx "disc stays black: true" "$OUT/helper.txt" &&
+               grep -qx "outside the sun and the stars unchanged: true" "$OUT/helper.txt" && grep -qx "disc stays black: true" "$OUT/helper.txt" &&
                grep -qx "other wallpaper, layers: 0" "$OUT/helper.txt" && grep -qx "eclipse again, layers: [1-9]" "$OUT/helper.txt" &&
                grep -qx "same picture in another file, layers: [1-9]" "$OUT/helper.txt" &&
                ( for w in "empty desktop: runs" "cover window: true" "normal-size window: runs" "maximized window: stopped" \
                  "resumes without a jump: true" "window back to normal size: runs" "overview: stopped" "overview closed: runs" \
-                 "lock screen: stopped" "unlocked: runs"; do grep -qx "$w" "$OUT/helper.txt" || exit 1; done ) &&
+                 "lock screen: stopped" "unlocked: runs" "stars twinkle: true" "stars stay in place: true"; do grep -qx "$w" "$OUT/helper.txt" || exit 1; done ) &&
                ! grep -q "JS ERROR" "$OUT/shell.log" ;;
   esac && test -s "$OUT/after.png" && echo "PASS: screenshots in $OUT"
   exit

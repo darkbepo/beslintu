@@ -639,7 +639,7 @@ export default class X {
                 }
             return n;
         };
-        let sun = null;
+        let sun = null, starBoxes = [];
         note(`extension loaded: ${!!ext}`);
         note(`layers: ${layers().length} for ${Main.layoutManager.monitors.length} screen(s)`);
         const group = Main.layoutManager._backgroundGroup.get_children();
@@ -650,7 +650,11 @@ export default class X {
         at(1500, () => shot('still'));
         at(2500, () => ext.enable());
         at(2600, () => {
-            const copy = layers()[0]?.get_children()[0];
+            const copy = ext._layers[0]?.copies[0];
+            starBoxes = (ext._layers[0]?.stars ?? []).map(({bright}) => {
+                const [x, y] = bright.get_transformed_position(), [w] = bright.get_transformed_size();
+                return {x: Math.floor(x), y: Math.floor(y), w: Math.ceil(w) + 1, h: Math.ceil(w) + 1};
+            });
             if (copy) {
                 const [x, y] = copy.get_transformed_position(), [w] = copy.get_transformed_size();
                 sun = {cx: x + w / 2, cy: y + w / 2, r: w * ext._info.disc[2] / ext._info.size,
@@ -659,13 +663,53 @@ export default class X {
             shot('start');
         });
         at(7000, () => shot('a'));
-        at(9500, () => shot('b'));
+        at(10000, () => shot('b'));
         at(10500, () => {
             const still = read('still'), start = read('start'), a = read('a'), b = read('b');
             const all = {x: 0, y: 0, w: still.w, h: still.h};
             note(`start matches the still picture: ${diff(still, start, all, 3) === 0}`);
             note(`corona moves: ${diff(a, b, sun.box) > 300}`);
-            note(`outside the sun unchanged: ${diff(still, b, {x: 0, y: sun.box.y + sun.box.h + 2, w: still.w, h: still.h}, 3) === 0}`);
+            // nothing changes outside the sun's square and the stars' squares
+            // (below the top bar, whose clock may tick over meanwhile)
+            const inside = (x, y, bx) => x >= bx.x && y >= bx.y && x < bx.x + bx.w && y < bx.y + bx.h;
+            let outside = 0;
+            for (let y = Main.panel.height + 1; y < still.h; y++)
+                for (let x = 0; x < still.w; x++) {
+                    if (inside(x, y, sun.box) || starBoxes.some(bx => inside(x, y, bx)))
+                        continue;
+                    const p = at_(still, x, y), q = at_(b, x, y);
+                    if (Math.max(Math.abs(p[0] - q[0]), Math.abs(p[1] - q[1]), Math.abs(p[2] - q[2])) > 3) {
+                        if (outside < 8)
+                            note(`  changed at ${x},${y}: ${p} -> ${q}`);
+                        outside++;
+                    }
+                }
+            note(`outside the sun and the stars unchanged: ${outside === 0}${outside ? ` (${outside} px)` : ''}`);
+            // the stars twinkle in place: their brightness changes over 3 s,
+            // their brightest point stays where it is
+            const peak = (im, bx) => {
+                let best = [-1, 0, 0];
+                for (let y = bx.y + bx.h * 0.3; y < bx.y + bx.h * 0.7; y++)
+                    for (let x = bx.x + bx.w * 0.3; x < bx.x + bx.w * 0.7; x++) {
+                        const [r, g, b_] = at_(im, x, y), v = r + g + b_;
+                        if (v > best[0])
+                            best = [v, Math.round(x), Math.round(y)];
+                    }
+                return best;
+            };
+            const visible = starBoxes.filter(bx => bx.x >= 0 && bx.y >= 0 && bx.x + bx.w < still.w && bx.y + bx.h < still.h &&
+                !(bx.x + bx.w > sun.box.x && bx.x < sun.box.x + sun.box.w && bx.y + bx.h > sun.box.y && bx.y < sun.box.y + sun.box.h));
+            let changed = 0, moved = 0;
+            for (const bx of visible) {
+                const p0 = peak(a, bx), p1 = peak(b, bx), ps = peak(still, bx);
+                if (Math.abs(p0[0] - p1[0]) > 18)
+                    changed++;
+                if (Math.hypot(p1[1] - ps[1], p1[2] - ps[2]) > 1.5 || Math.hypot(p0[1] - ps[1], p0[2] - ps[2]) > 1.5)
+                    moved++;
+            }
+            note(`stars: ${visible.length} on screen, ${changed} changed brightness, ${moved} moved`);
+            note(`stars twinkle: ${visible.length > 50 && changed > visible.length / 5}`);
+            note(`stars stay in place: ${moved === 0}`);
             let black = true;
             for (const im of [a, b])
                 for (let y = sun.cy - sun.r * 0.9; y < sun.cy + sun.r * 0.9; y += 2)
@@ -695,7 +739,7 @@ export default class X {
         // stop it (no timer, the corona stands still); afterwards it runs again,
         // carrying on from where it stopped.
         const live = () => Main.extensionManager.lookup(UUID)?.stateObj;
-        const angle = () => layers()[0]?.get_child_at_index(0)?.rotation_angle_z ?? null;
+        const angle = () => live()?._layers[0]?.copies[0]?.rotation_angle_z ?? null;
         const check = (what, wantRunning, extra = '') => {
             const a0 = angle();
             at(700, () => {
