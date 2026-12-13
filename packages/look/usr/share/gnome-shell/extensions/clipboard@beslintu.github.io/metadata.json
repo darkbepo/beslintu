@@ -1,0 +1,7 @@
+{
+  "uuid": "clipboard@beslintu.github.io",
+  "name": "Beslintu clipboard history",
+  "description": "Super+V shows the last 25 copied texts and pictures; choose one to paste it again. Kept in memory only; password-manager copies are never kept.",
+  "shell-version": ["50"],
+  "url": "https://github.com/darkbepo/beslintu"
+}

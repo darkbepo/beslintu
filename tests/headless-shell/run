@@ -1,5 +1,5 @@
 #!/bin/bash
-# tests/headless-shell/run [keyboard|ssh|rename|fans|fans-bios|volume|names] [OUTDIR]: starts a throwaway
+# tests/headless-shell/run [keyboard|ssh|rename|fans|fans-bios|volume|names|clipboard] [OUTDIR]: starts a throwaway
 # headless GNOME Shell (1280x800) with Beslintu's extensions and settings
 # straight from packages/, drives it with a helper extension and saves
 # before.png / after.png (and helper.txt) in OUTDIR. Needs gnome-shell on
@@ -20,6 +20,10 @@
 #   names:    Show Apps with Beslintu's names (SCREEN=1366x768, TEXT=1.25 and
 #             LANGUAGE=da change screen, text size and language): no name may be cut off or run into the next row,
 #             in the grid, the System Tools folder and search.
+#   clipboard: clipboard history: copies a picture, three texts and a
+#             password manager's copy; Super+V lists them newest first without
+#             the secret, Down + Enter puts the second back on the clipboard,
+#             Delete, "Clear all", Escape; turned off, Super+V is free again.
 #
 # Isolation: every XDG dir and the runtime dir are temporary, and they are set
 # BEFORE dbus-run-session, so the test's own dconf service writes to the temp
@@ -77,7 +81,7 @@ if [ "${BESLINTU_INNER:-}" != 1 ]; then
   [ "$SCENARIO" = rename ] && cp "$T/home/.ssh/config" "$OUT/config.after" && ls "$T/home/.ssh" > "$OUT/ssh-dir.txt"
   cp "$T/fans/status.json" "$OUT/fans-status.after"
   cat "$OUT"/result.txt "$OUT"/helper.txt "$OUT"/terminal.txt "$OUT"/fans-calls.txt 2>/dev/null || true
-  grep -h "JS ERROR" -A2 "$OUT/shell.log" | grep -i "beslintu\|ssh-card\|status-card\|gjsosk\|fans@\|volume-boost\|full-names" || true
+  grep -h "JS ERROR" -A2 "$OUT/shell.log" | grep -i "beslintu\|ssh-card\|status-card\|gjsosk\|fans@\|volume-boost\|full-names\|clipboard@" || true
   case $SCENARIO in
     keyboard) grep -q "keyboard-visible=true" "$OUT/result.txt" ;;
     ssh) grep -q "card above desktop window: true" "$OUT/helper.txt" && grep -q "^ssh " "$OUT/terminal.txt" &&
@@ -104,6 +108,15 @@ if [ "${BESLINTU_INNER:-}" != 1 ]; then
            grep -qx "folder: [1-9][0-9]* names, cut: none, overlapping: none" "$OUT/helper.txt" &&
            grep -qx "search: [1-9][0-9]* names, cut: none, overlapping: none" "$OUT/helper.txt" &&
            grep -qx "off: GNOME's one-line names back: true" "$OUT/helper.txt" ;;
+    clipboard) grep -qx "shortcut while taken: false" "$OUT/helper.txt" && grep -qx "shortcut once free: true" "$OUT/helper.txt" &&
+               grep -qx "secret on clipboard: true" "$OUT/helper.txt" &&
+               grep -qxE "popup: third copy \| second copy with two lines \| first copy \| (Picture|Billede)" "$OUT/helper.txt" &&
+               grep -qx "secret listed: false" "$OUT/helper.txt" &&
+               grep -qx "popup after pick: closed" "$OUT/helper.txt" &&
+               grep -qx 'clipboard="second copy\\nwith two lines"' "$OUT/helper.txt" &&
+               grep -qxE "after delete: third copy \| first copy \| (Picture|Billede)" "$OUT/helper.txt" &&
+               grep -qx "after clear: empty" "$OUT/helper.txt" && grep -qx "escape closes: true" "$OUT/helper.txt" &&
+               grep -qx "off: shortcut released: true" "$OUT/helper.txt" ;;
   esac && test -s "$OUT/after.png" && echo "PASS: screenshots in $OUT"
   exit
 fi
@@ -113,6 +126,7 @@ case $SCENARIO in
   keyboard) EXT="'gjsosk@vishram1123.com'" ;;
   ssh|rename) EXT="'status-card@beslintu.github.io','ssh-card@beslintu.github.io','ding@rastersoft.com'" ;;
   fans|fans-bios) EXT="'fans@beslintu.github.io'" ;;
+  clipboard) EXT="'clipboard@beslintu.github.io'" ;;
   names) EXT="'full-names@beslintu.github.io'"
     "$REPO/packages/look/usr/lib/beslintu/look-setup"
     gsettings set org.gnome.desktop.interface text-scaling-factor "${TEXT:-1.0}" ;;

@@ -1,0 +1,18 @@
+.beslintu-clipboard { width: 32em; }
+.beslintu-clipboard .bcl-title { font-weight: bold; font-size: 13pt; text-align: center; }
+.beslintu-clipboard .bcl-hint { color: rgba(255, 255, 255, 0.6); font-size: 9pt; text-align: center; padding-bottom: 8px; }
+.beslintu-clipboard .bcl-scroll { max-height: 26em; }
+.beslintu-clipboard .bcl-list { spacing: 4px; }
+.beslintu-clipboard .bcl-row {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background-color: rgba(255, 255, 255, 0.06);
+  text-align: left;
+}
+.beslintu-clipboard .bcl-row:hover { background-color: rgba(255, 255, 255, 0.12); }
+.beslintu-clipboard .bcl-row:focus { background-color: rgba(255, 255, 255, 0.18); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.35); }
+.beslintu-clipboard .bcl-row:active { background-color: rgba(255, 255, 255, 0.24); }
+.beslintu-clipboard .bcl-row-box { spacing: 12px; }
+.beslintu-clipboard .bcl-thumb { border-radius: 4px; }
+.beslintu-clipboard .bcl-picture { color: rgba(255, 255, 255, 0.7); font-style: italic; }
+.beslintu-clipboard .bcl-empty { color: rgba(255, 255, 255, 0.6); padding: 24px 0; }

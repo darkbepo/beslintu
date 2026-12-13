@@ -6,6 +6,7 @@ import Shell from 'gi://Shell';
 import Clutter from 'gi://Clutter';
 import Meta from 'gi://Meta';
 import St from 'gi://St';
+import GdkPixbuf from 'gi://GdkPixbuf';
 import {getMixerControl} from 'resource:///org/gnome/shell/ui/status/volume.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
@@ -40,6 +41,11 @@ export default class X {
 
         if (GLib.getenv('SCENARIO') === 'names') {
             at(2000, () => this._names(at, shot));
+            return;
+        }
+
+        if (GLib.getenv('SCENARIO') === 'clipboard') {
+            at(2000, () => this._clipboard(at, shot));
             return;
         }
 
@@ -259,6 +265,121 @@ export default class X {
         at(5400, () => { describe('off'); shot('off'); });
         at(5800, () => settings.set_boolean(KEY, true));
         at(6600, () => { describe('from Settings'); shot('done'); });
+    }
+
+    // Clipboard history: a picture and three texts copied, then a password
+    // manager's copy; Super+V must list the four newest first without the
+    // secret. Down + Enter picks the second; Delete and "Clear all" empty it.
+    _clipboard(at, shot) {
+        const UUID = 'clipboard@beslintu.github.io';
+        const clip = St.Clipboard.get_default();
+        const CB = St.ClipboardType.CLIPBOARD;
+        const kb = Clutter.get_default_backend().get_default_seat()
+            .create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+        const keys = (...names) => {
+            const syms = names.map(n => Clutter[`KEY_${n}`]);
+            for (const k of syms)
+                kb.notify_keyval(GLib.get_monotonic_time(), k, Clutter.KeyState.PRESSED);
+            for (const k of syms.reverse())
+                kb.notify_keyval(GLib.get_monotonic_time(), k, Clutter.KeyState.RELEASED);
+        };
+        const all = (a, test, out = []) => {
+            if (test(a) && a.is_mapped())
+                out.push(a);
+            for (const c of a.get_children())
+                all(c, test, out);
+            return out;
+        };
+        const dialog = () => all(Main.layoutManager.modalDialogGroup,
+            a => a.has_style_class_name?.('beslintu-clipboard'))[0];
+        const rows = () => {
+            const d = dialog();
+            return d ? all(d, a => a.has_style_class_name?.('bcl-row')).map(r =>
+                all(r, a => a instanceof St.Label).map(l => l.text).join(' ')) : null;
+        };
+        const SECRET = 'hunter2-not-for-history';   // what paste-target.js copies
+        const appDone = () => GLib.file_test(`${OUT}/app.txt`, GLib.FileTest.EXISTS);
+        const pasted = () => {
+            try {
+                return new TextDecoder().decode(GLib.file_get_contents(`${OUT}/pasted.txt`)[1]);
+            } catch {
+                return '';
+            }
+        };
+        const pb = GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB, true, 8, 120, 80);
+        pb.fill(0x3584e4ff);
+        const [, png] = pb.save_to_bufferv('png', [], []);
+
+        // Super+V still on GNOME's notifications: the grab waits; once they
+        // give it up (Beslintu's default does), it is taken.
+        const keybindings = new Gio.Settings({schema_id: 'org.gnome.shell.keybindings'});
+        const grabbed = () => (Main.extensionManager.lookup(UUID)?.stateObj?._action ?? 0) !== Meta.KeyBindingAction.NONE;
+        at(0, () => {
+            Main.extensionManager.disableExtension(UUID);
+            keybindings.set_strv('toggle-message-tray', ['<Super>v', '<Super>m']);
+        });
+        at(300, () => Main.extensionManager.enableExtension(UUID));
+        at(800, () => note(`shortcut while taken: ${grabbed()}`));
+        at(900, () => keybindings.set_strv('toggle-message-tray', ['<Super>m']));
+        at(1400, () => note(`shortcut once free: ${grabbed()}`));
+        at(1500, () => clip.set_content(CB, 'image/png', new GLib.Bytes(png)));
+        at(2000, () => clip.set_text(CB, 'first copy'));
+        at(2500, () => clip.set_text(CB, 'second copy\nwith two lines'));
+        at(3000, () => clip.set_text(CB, 'third copy'));
+        // A password manager's copy, from a real app window that keeps focus.
+        at(3300, () => Gio.Subprocess.new(['gjs', '-m',
+            `${import.meta.url.replace('file://', '').replace(/[^/]*$/, '')}paste-target.js`],
+        Gio.SubprocessFlags.NONE));
+        const started = Date.now();
+        GLib.timeout_add(GLib.PRIORITY_DEFAULT, 200, () => {
+            if (!appDone() && Date.now() - started < 15000)
+                return true;
+            this._clipboardPopup(at, shot, keys, dialog, rows, all, clip, CB, SECRET, pasted, UUID);
+            return false;
+        });
+    }
+
+    _clipboardPopup(at, shot, keys, dialog, rows, all, clip, CB, SECRET, pasted, UUID) {
+        note(`app copied: ${GLib.file_test(`${OUT}/app.txt`, GLib.FileTest.EXISTS)}, ` +
+            `focus: ${global.display.focus_window?.get_title()}`);
+        at(300, () => clip.get_text(CB, (_c, text) => note(`secret on clipboard: ${text === SECRET}`)));
+        at(600, () => { shot('before'); keys('Super_L', 'v'); });
+        at(1600, () => {
+            const r = rows();
+            note(`popup: ${r ? r.join(' | ') : 'NOT SHOWN'}`);
+            note(`secret listed: ${!!r?.some(t => t.includes('hunter2'))}`);
+            shot('after');
+        });
+        at(1900, () => keys('Down'));
+        at(2200, () => keys('Return'));
+        at(3200, () => {
+            note(`popup after pick: ${dialog() ? 'open' : 'closed'}`);
+            clip.get_text(CB, (_c, text) => note(`clipboard=${JSON.stringify(text)}`));
+            note(`pasted into the app: ${JSON.stringify(pasted())}`);
+        });
+        at(3600, () => keys('Super_L', 'v'));
+        at(4600, () => note(`reopened: ${rows()?.join(' | ')}`));
+        at(4800, () => keys('Delete'));
+        at(5400, () => note(`after delete: ${rows()?.join(' | ')}`));
+        at(5600, () => {
+            const b = all(dialog(), a => a instanceof St.Button && ['Clear all', 'Ryd alle'].includes(a.label))[0];
+            note(`clear button: ${b ? 'found' : 'NOT FOUND'}`);
+            b?.emit('clicked', 1);
+        });
+        at(6200, () => { note(`after clear: ${rows()?.join(' | ') || 'empty'}`); shot('cleared'); });
+        at(6400, () => keys('Escape'));
+        at(7200, () => {
+            note(`escape closes: ${!dialog()}`);
+            Main.extensionManager.disableExtension(UUID);
+        });
+        at(8000, () => {
+            // Off: Super+V is free again (a grab succeeds).
+            const action = global.display.grab_accelerator('<Super>v', Meta.KeyBindingFlags.NONE);
+            note(`off: shortcut released: ${action !== Meta.KeyBindingAction.NONE}`);
+            if (action !== Meta.KeyBindingAction.NONE)
+                global.display.ungrab_accelerator(action);
+            shot('done');
+        });
     }
 
     _names(at, shot) {

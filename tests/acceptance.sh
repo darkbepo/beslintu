@@ -635,6 +635,13 @@ apt-get install -y -qq gjs >/dev/null 2>&1
 OUT=$(gjs -m /tests/status-card.js $CARD 2>&1); RC=$?
 if [ $RC -eq 0 ]; then pass "status card logic: $(grep -c '^PASS' <<<"$OUT") gjs tests"
 else fail "status card logic"; grep -A2 '^FAIL' <<<"$OUT"; tail -3 <<<"$OUT"; fi
+# Clipboard history (spec 018): our own extension, on by default; logic tested with gjs.
+CLIP=/usr/share/gnome-shell/extensions/clipboard@beslintu.github.io
+check "clipboard history installed for GNOME Shell 50" python3 -c "import json,os,sys; m=json.load(open('$CLIP/metadata.json')); sys.exit(not (m['uuid']=='clipboard@beslintu.github.io' and '50' in m['shell-version'] and os.path.getsize('$CLIP/extension.js') and os.path.getsize('$CLIP/history.js')))"
+check "clipboard history keeps nothing on disk" bash -c "! grep -qE 'Gio.File|replace_contents|GLib.file_set' $CLIP/*.js"
+OUT=$(gjs -m /tests/clipboard.js $CLIP 2>&1); RC=$?
+if [ $RC -eq 0 ]; then pass "clipboard history logic: $(grep -c '^PASS' <<<"$OUT") gjs tests"
+else fail "clipboard history logic"; grep -A2 '^FAIL' <<<"$OUT"; tail -3 <<<"$OUT"; fi
 # Power use on the card (spec 012): the root meter service, tested on fake /sys trees.
 check "power meter starts at boot, writes for the card" bash -c "test -x /usr/lib/beslintu/power && test -L /etc/systemd/system/multi-user.target.wants/beslintu-power.service && grep -qx 'RuntimeDirectory=beslintu-power' /usr/lib/systemd/system/beslintu-power.service"
 OUT=$(timeout 120 bash /tests/power-meter.sh /usr/lib/beslintu/power 2>&1); RC=$?
