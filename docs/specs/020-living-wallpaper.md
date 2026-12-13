@@ -15,14 +15,28 @@ nothing that flashes or begs for attention.
 ## Solution
 A Beslintu GNOME Shell extension in `beslintu-look`, the living wallpaper,
 that animates the default eclipse wallpaper in place. The look was settled
-with the owner in a throwaway prototype (variant B, "swirling corona"):
-- **Corona:** two faint copies of the corona's rays turn slowly in opposite
-  directions (60°/min and 36°/min), so the streamers slide over each other,
-  and the corona breathes gently (±35 % over 7 s). The black disc stays black.
-- **Stars:** the picture's own bright stars stay where they are and twinkle
-  (each its own slow rhythm). Faint stars stay still. Stars don't move:
-  the owner tried drifting and swirling stars and rejected them.
-- **Rare events,** one at a time, on average every 60 s (random, 30–90 s), by weight:
+with the owner in a throwaway prototype (variant B, "swirling corona"), then
+made livelier after the first release (round 2, example "Middle"):
+- **Corona:** two copies of the corona's rays turn in opposite directions
+  (150°/min and 90°/min, at full strength), so the streamers clearly slide
+  over each other, and the corona breathes (±55 % over 5 s). The black disc
+  stays black.
+- **Stars:** the picture's own bright stars twinkle (each its own slow
+  rhythm) and drift very slowly round the sun, clockwise, as if the sky
+  turned: a star 600 picture px from the sun goes once round in 3 hours (on
+  screen well under 1 px a second). They pass behind the black disc and fade
+  in the corona's glare. Stars sinking behind the hills on the right rise
+  again from the hills on the left, at the same distance from the sun, like
+  the real night sky, so the sky never empties. Faint stars stay still.
+- **Stars react to the events:**
+  - Black hole: the stars round it are slowly drawn into a swirl, pulled
+    inward and turned round it (the nearer, the more), brightening a little;
+    a few vanish behind the shadow. As it fades they return to their paths.
+  - Nova: its flash spreads outward at about 70 px/s and lights up the
+    stars round it as it reaches them, nudging them outward a little.
+  - Shooting star: the stars it passes flare up and fade over about a second.
+  - Ship: stars seen through its exhaust wake shimmer briefly.
+- **Events,** one at a time, on average every 25 s (random, 12.5–37.5 s), by weight:
   - Shooting star (3): a short streak, about 1 s, flying away from the sun.
   - Far-away ship (3): a small, dim craft (tapered hull, fins, lit faintly
     red on the sun's side, steady window lights, soft blue engine and faint
@@ -47,7 +61,7 @@ with the owner in a throwaway prototype (variant B, "swirling corona"):
 
 ## User Stories
 1. As a Beslintu user, I want the corona to turn and breathe slowly, so that the desktop feels alive.
-2. As a Beslintu user, I want the stars I know from the wallpaper to twinkle where they are, so that the picture stays the same picture.
+2. As a Beslintu user, I want the wallpaper's own stars to twinkle and drift very slowly, so that the sky feels alive without looking busy.
 3. As a Beslintu user, I want the black disc to stay pure black, so that the eclipse still looks like an eclipse.
 4. As a Beslintu user, I want something rare to happen now and then, so that I sometimes notice a small surprise.
 5. As a Beslintu user, I want only one event at a time, so that the sky never gets busy.
@@ -70,6 +84,9 @@ with the owner in a throwaway prototype (variant B, "swirling corona"):
 22. As a user on a HiDPI or scaled screen, I want it sharp and lined up with the picture, so that nothing looks shifted or blurry.
 23. As the owner, I want an update that breaks the extension to leave the still wallpaper, never a broken session, so that G2 holds.
 24. As the owner, I want to be able to trigger each event on purpose for testing, so that I can check them without waiting.
+25. As a Beslintu user, I want the corona to move enough that I see it, so that the sun in the middle feels alive.
+26. As a Beslintu user, I want the stars to answer what happens near them, so that the events feel part of the sky.
+27. As a Beslintu user, I want the sky never to empty or bunch up as the stars drift, so that it looks right after hours.
 
 ## Implementation Decisions
 - **One extension, our own code,** following the status card's pattern: the
@@ -85,11 +102,18 @@ with the owner in a throwaway prototype (variant B, "swirling corona"):
     moving, back to 10 after. Slow mode (battery): corona and twinkle at 5
     fps, events at half the rate. Never 60 fps.
   - Event scheduler with an injectable random source: one at a time, weights
-    3/3/2/1, interval 0.5–1.5 × 60 s; durations and timelines (open/hold/close
+    3/3/2/1, interval 0.5–1.5 × 25 s; durations and timelines (open/hold/close
     curves) for each event as plain functions of time.
   - Placement: given the screen's mapping of the picture, the sun's centre
     and radius and the hills' ridge line, returns a spot or path in the sky
     clear of the sun and above the hills, or none.
+  - Star drift: a star's place at time t (its angle round the sun advanced,
+    wrapped from where it sets behind the hills to where it rises at its
+    distance), whether it is hidden (behind the disc, below the ridge) and
+    how much the glare dims it.
+  - Star reactions: for each event, a plain function of the event's time
+    and a star's place giving its offset, extra brightness and whether it
+    is hidden.
 - **Pictures, made once by a script and committed** (like
   `scripts/make-login-eclipse`): the sky with the bright stars lifted out,
   the lifted stars as small sprites with their positions, the corona sprite
@@ -97,6 +121,10 @@ with the owner in a throwaway prototype (variant B, "swirling corona"):
   the same lock image as the login eclipse, so desktop, lock screen and login
   match. The prototype's star-lifting step (median filter, local maxima above
   the ridge, the brightest ~1200) is the starting point.
+- **Drifting stars in the Shell:** each star's dark cell, which hides the
+  star in the picture, stays where it is; only its bright cell moves. A
+  bright cell near the ridge fades out over a few pixels instead of being
+  clipped.
 - **Drawing in the Shell:** a layer above each monitor's background actor
   and below DING and the cards, scaled like GNOME's "zoom" background.
   Corona copies, stars and events are plain actors with prebaked images,
@@ -122,8 +150,10 @@ with the owner in a throwaway prototype (variant B, "swirling corona"):
   test's helper extension can make) starts a chosen event now; not in any UI.
 - Prototype reference values (from the throwaway preview, branch
   `claude/wallpaper-prototype`, `prototypes/animated-wallpaper/`): ray swirl
-  60°/min at strength 0.7 (two copies, the second at -0.6× speed and 0.7×
-  strength), breath 0.35 over 7 s, twinkle 0.6, events every ~60 s.
+  150°/min at strength 1 (two copies, the second at -0.6× speed and 0.7×
+  strength), breath 0.55 over 5 s, twinkle 0.6, a star lap of 180 min at
+  600 px, reactions at strength 1, events every ~25 s (round 2, example
+  "Middle"; round 1 had 60°/min, 0.7, 0.35 over 7 s, still stars, 60 s).
 
 ## Testing Decisions
 - Good tests check what a user would see or what it costs, not how the
@@ -134,12 +164,20 @@ with the owner in a throwaway prototype (variant B, "swirling corona"):
   frame rate per mode and event; scheduler order, weights over many draws
   with a seeded random source, one at a time, intervals; placement never on
   the sun or below the ridge for many random tries on several screen sizes
-  (16:9, 16:10, 21:9, 3:2) and scales.
+  (16:9, 16:10, 21:9, 3:2) and scales; drift: speed on screen under 1 px/s,
+  no star visible on the disc or below the ridge, the number of visible
+  stars and their spread over the sky about the same after 1, 3 and 12
+  simulated hours as at the start; reactions: zero far from an event and
+  at its start and end, never a jump between frames, nothing pulled onto
+  the sun or below the ridge.
 - **Headless GNOME Shell** (`tests/headless-shell/run wallpaper`, prior art:
   the `clipboard` and `greeter` runs): on the eclipse wallpaper, frames change
   over 2 s on an empty desktop; opening a maximized window, the overview or
   the lock screen stops all redraws; another wallpaper shows no layer; each
   event started through the debug hook shows up in a screenshot in the sky;
+  stars move between screenshots a minute apart (a few px, not more) and
+  stay in the sky; stars near a black hole are moved from their paths in
+  its middle and back on them after it;
   no JS errors; the black disc's pixels stay black throughout.
 - **Container test:** installed with `beslintu-look`, on by default, turned
   off by the user stays off after the login script runs again.
@@ -149,7 +187,8 @@ with the owner in a throwaway prototype (variant B, "swirling corona"):
   0.3 W. Also checked on the desktop PC with NVIDIA.
 
 ## Out of Scope
-- Moving or swirling stars (tried in the prototype and rejected).
+- Fast or swirling star motion (round 1 rejected it as too fast; the
+  drift is a slow turn of the whole sky).
 - Animating the lock screen or the login screen (the login eclipse stays as
   is); possible later.
 - User settings for speeds, events or frame rate beyond on/off.
@@ -174,3 +213,10 @@ with the owner in a throwaway prototype (variant B, "swirling corona"):
   tickets 01-07.
 - 2026-12-13: The owner wants their own version (the same picture with their name)
   animated too: recognised by a fingerprint of the sun's area, not by name.
+- 2026-12-13: After the first release (ticket 07, on testing) the owner
+  found it too still: the corona hardly seen moving, stars too static,
+  events too rare. Round 2 of the prototype showed four examples (Now, Calm,
+  Middle, Lively); the owner picked Middle. This spec is updated to it:
+  livelier corona, slowly drifting stars that rise and set behind the hills,
+  stars reacting to events, events every ~25 s. Ticket 07 waits for it.
+  Waiting for the owner's approval of these changes and their tests.
