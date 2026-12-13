@@ -29,7 +29,9 @@ updates. See `docs/DESIGN.md` and `docs/MILESTONES.md`; taking over the work:
   right-click > New Document in Files (text, Word, Excel, PowerPoint), and
   Copy path, Open as administrator and Make picture smaller; Windows' shortcuts
   (Super+E Files, Super+I Settings, Super+Shift+S screenshot, Ctrl+Shift+Esc
-  Task Manager) and clipboard history on Super+V.
+  Task Manager) and clipboard history on Super+V; on touch screens the keyboard
+  opens when a field is tapped (also on the lock and login screens), and small
+  built-in screens such as a handheld's start at 150 %.
 - `beslintu-games`: Steam (Valve's repo), Heroic for Epic, GOG and Amazon games,
   and Windows games and installers that open with Proton by double-click (their
   games then appear in the app menu); GameMode, and the 32-bit NVIDIA libraries

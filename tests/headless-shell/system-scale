@@ -1,0 +1,44 @@
+#!/bin/bash
+# tests/headless-shell/system-scale: does Mutter (GNOME Shell on this PC) use
+# the system-wide layout that /usr/lib/beslintu/display-scale writes (spec
+# 019)? Starts a throwaway headless shell three times with the layout for its
+# virtual monitor in a temporary system config dir: without it the scale is
+# 1; with it 1.5 and no "needs updating" warning; with a user layout of its
+# own at 1.25, the user's wins. Isolation as in ./run. Needs gnome-shell.
+set -euo pipefail
+REPO=$(cd "$(dirname "$0")/../.." && pwd)
+if [ "${BESLINTU_INNER:-}" = 1 ]; then
+  gnome-shell --headless --wayland --no-x11 --virtual-monitor 1920x1080 > "$T/shell.log" 2>&1 & P=$!
+  for i in $(seq 20); do
+    gdbus call --session -d org.gnome.Mutter.DisplayConfig -o /org/gnome/Mutter/DisplayConfig \
+      -m org.gnome.Mutter.DisplayConfig.GetCurrentState > "$T/state.txt" 2>/dev/null && break; sleep 1
+  done
+  sleep 1; kill $P; wait $P || true
+  exit
+fi
+T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+mkdir -p "$T"/{cfg,sys,rt}; chmod 700 "$T/rt"
+dconf dump / > "$T/before.ini"
+shell(){ env T="$T" XDG_CONFIG_HOME="$T/cfg" XDG_CONFIG_DIRS="$T/sys:/etc/xdg" XDG_RUNTIME_DIR="$T/rt" \
+  XDG_STATE_HOME="$T/st" XDG_CACHE_HOME="$T/ca" XDG_DATA_HOME="$T/dh" BESLINTU_INNER=1 \
+  timeout 60 dbus-run-session "$0" >/dev/null 2>&1 || true; }
+scale(){ grep -oE '\[\([0-9-]+, [0-9-]+, [0-9.]+,' "$T/state.txt" | head -1 | grep -oE '[0-9.]+,$' | tr -d ,; }
+fail=0
+shell; S0=$(scale); echo "no layout: scale $S0"; [ "$S0" = 1.0 ] || fail=1
+python3 - "$REPO/packages/look/usr/lib/beslintu/display-scale" "$T" <<'PY'
+import importlib.machinery, importlib.util, re, sys
+l = importlib.machinery.SourceFileLoader("d", sys.argv[1]); s = importlib.util.spec_from_loader("d", l)
+D = importlib.util.module_from_spec(s); l.exec_module(D)
+st = open(sys.argv[2] + "/state.txt").read()
+conn, vendor, product, serial = re.search(r"\(\('([^']*)', '([^']*)', '([^']*)', '([^']*)'\)", st).groups()
+w, h, rate = re.search(r"\('\d+x\d+@[0-9.]+', (\d+), (\d+), ([0-9.]+)", st).groups()
+panel = {"vendor": vendor, "product": product, "serial": serial, "width": int(w), "height": int(h), "rate": float(rate)}
+open(sys.argv[2] + "/sys/monitors.xml", "w").write(D.monitors_xml(conn, panel, 1.5))
+PY
+shell; S1=$(scale); echo "system layout: scale $S1"; [ "$S1" = 1.5 ] || fail=1
+if grep -q "needs updating" "$T/shell.log"; then echo "FAIL: Mutter says the system layout needs updating"; fail=1; fi
+sed '1d; s#<scale>1.5</scale>#<scale>1.25</scale>#' "$T/sys/monitors.xml" > "$T/cfg/monitors.xml"
+shell; S2=$(scale); echo "user layout at 1.25 too: scale $S2"; [ "$S2" = 1.25 ] || fail=1
+dconf dump / > "$T/after.ini"
+cmp -s "$T/before.ini" "$T/after.ini" || { echo "FAIL: the real user's settings changed"; fail=1; }
+[ $fail = 0 ] && echo "PASS: Mutter uses the system layout; the user's own wins"

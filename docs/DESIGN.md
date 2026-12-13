@@ -194,6 +194,14 @@ receives them as ordinary system updates.
   own keyboard tracks it), also on the lock and login screens, and stays on
   through lock and unlock (spec 019). It takes over from GNOME's built-in
   keyboard while it is on. Its keys use the red accent.
+  Small built-in screens start at 150 % (`/usr/lib/beslintu/display-scale`,
+  spec 019): at boot, before the login screen, a PC whose only built-in panel
+  is landscape, at least 1920x1080 and under 8" (EDID size) gets a
+  system-wide default layout, `/etc/xdg/monitors.xml`, with that panel at
+  1.5. Mutter uses it for the login screen and every user without a layout
+  of their own; a scale picked in Settings is saved in the user's file and
+  wins. The script only replaces or removes a file it wrote (first-line
+  mark), removes it when no panel qualifies, and skips portrait-native panels.
   TV colour (`/usr/lib/beslintu/tv-colour`, a gjs service started at login,
   spec 007): Intel sends TVs limited-range colour by default and doesn't
   dither, so videos show bands. For an external display on automatic range

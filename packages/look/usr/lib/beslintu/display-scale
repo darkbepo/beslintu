@@ -1,0 +1,170 @@
+#!/usr/bin/python3
+"""display-scale: small built-in screens start at 150 % (spec 019).
+
+Run at boot (beslintu-display-scale.service, before the login screen). When
+the PC's only built-in panel is landscape, at least 1920x1080 and under 8"
+across (a handheld such as the ROG Ally), it writes a system-wide default
+display layout, /etc/xdg/monitors.xml, with that panel at scale 1.5. Mutter
+uses it for the login screen and for every user who has no layout of their
+own for it; a scale picked in Settings goes into the user's own
+~/.config/monitors.xml, which wins, so an update never changes a choice.
+
+Only a file this script wrote (it carries MARK) is ever replaced or removed;
+when no panel qualifies any more, that file is removed. Portrait-native
+panels are left alone (their layout would also need a rotation).
+`display-scale --remove` takes the file away (package removal).
+"""
+import math
+import os
+import sys
+
+ROOT = os.environ.get("BESLINTU_ROOT", "")  # tests only
+DRM = ROOT + "/sys/class/drm"
+OUT = ROOT + "/etc/xdg/monitors.xml"
+MARK = "<!-- Beslintu display-scale (spec 019): replaced at boot; your own scale lives in ~/.config/monitors.xml -->"
+BUILTIN = ("eDP-", "LVDS-", "DSI-")
+SCALE = 1.5
+MAX_DIAGONAL_MM = 8 * 25.4
+
+
+def parse_edid(b):
+    """The parts of a panel's EDID that Mutter and the rule need, or None."""
+    if len(b) < 128 or b[:8] != bytes.fromhex("00ffffffffffff00"):
+        return None
+    v = (b[8] << 8) | b[9]
+    vendor = "".join(chr(64 + ((v >> s) & 31)) for s in (10, 5, 0))
+    code = b[10] | (b[11] << 8)
+    number = int.from_bytes(b[12:16], "little")
+    name = serial = None
+    mode = None
+    for off in (54, 72, 90, 108):
+        d = b[off:off + 18]
+        clock = d[0] | (d[1] << 8)
+        if clock:
+            if mode is None:   # the first timing is the panel's preferred mode
+                ha, hb = d[2] | ((d[4] >> 4) << 8), d[3] | ((d[4] & 15) << 8)
+                va, vb = d[5] | ((d[7] >> 4) << 8), d[6] | ((d[7] & 15) << 8)
+                mode = {"width": ha, "height": va,
+                        "rate": clock * 10000 / ((ha + hb) * (va + vb)),
+                        "width_mm": d[12] | ((d[14] >> 4) << 8),
+                        "height_mm": d[13] | ((d[14] & 15) << 8)}
+            continue
+        text = d[5:18].split(b"\n")[0].decode("ascii", "replace").strip()
+        if d[3] == 0xFC:
+            name = text
+        elif d[3] == 0xFF:
+            serial = text
+    if mode is None:
+        return None
+    if not mode["width_mm"]:   # no size in the timing: the basic size, in cm
+        mode["width_mm"], mode["height_mm"] = b[21] * 10, b[22] * 10
+    return {"vendor": vendor, "product": name or f"0x{code:04x}",
+            "serial": serial or f"0x{number:08x}", **mode}
+
+
+def scale_for(connector, panel):
+    """1.5 for a small, sharp, landscape built-in panel; otherwise None."""
+    if not connector.startswith(BUILTIN) or panel is None:
+        return None
+    w, h = panel["width"], panel["height"]
+    diagonal = math.hypot(panel["width_mm"], panel["height_mm"])
+    if w >= 1920 and h >= 1080 and w > h and 0 < diagonal < MAX_DIAGONAL_MM:
+        return SCALE
+    return None
+
+
+def monitors_xml(connector, panel, scale):
+    """A Mutter monitors.xml (version 2) with one logical monitor."""
+    esc = lambda s: s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    return f"""{MARK}
+<monitors version="2">
+  <configuration>
+    <layoutmode>logical</layoutmode>
+    <logicalmonitor>
+      <x>0</x>
+      <y>0</y>
+      <scale>{scale:g}</scale>
+      <primary>yes</primary>
+      <monitor>
+        <monitorspec>
+          <connector>{esc(connector)}</connector>
+          <vendor>{esc(panel["vendor"])}</vendor>
+          <product>{esc(panel["product"])}</product>
+          <serial>{esc(panel["serial"])}</serial>
+        </monitorspec>
+        <mode>
+          <width>{panel["width"]}</width>
+          <height>{panel["height"]}</height>
+          <rate>{panel["rate"]:.3f}</rate>
+        </mode>
+      </monitor>
+    </logicalmonitor>
+  </configuration>
+</monitors>
+"""
+
+
+def panels():
+    """(connector, parsed EDID) for each connected built-in panel."""
+    out = []
+    try:
+        names = sorted(os.listdir(DRM))
+    except OSError:
+        return out
+    for n in names:
+        conn = n.split("-", 1)[1] if n.startswith("card") and "-" in n else None
+        if not conn or not conn.startswith(BUILTIN):
+            continue
+        try:
+            with open(f"{DRM}/{n}/status") as f:
+                if f.read().strip() != "connected":
+                    continue
+            with open(f"{DRM}/{n}/edid", "rb") as f:
+                out.append((conn, parse_edid(f.read())))
+        except OSError:
+            continue
+    return out
+
+
+def ours():
+    try:
+        with open(OUT) as f:
+            return f.readline().rstrip("\n") == MARK
+    except OSError:
+        return False
+
+
+def main():
+    if sys.argv[1:] == ["--remove"]:
+        if ours():
+            os.remove(OUT)
+        return
+    if os.path.exists(OUT) and not ours():
+        return   # someone else's system layout: never touched
+    found = panels()
+    want = None
+    if len(found) == 1:
+        conn, panel = found[0]
+        scale = scale_for(conn, panel)
+        if scale:
+            want = monitors_xml(conn, panel, scale)
+    if want is None:
+        if ours():
+            os.remove(OUT)
+        return
+    try:
+        with open(OUT) as f:
+            if f.read() == want:
+                return
+    except OSError:
+        pass
+    os.makedirs(os.path.dirname(OUT), exist_ok=True)
+    tmp = OUT + ".beslintu-new"
+    with open(tmp, "w") as f:
+        f.write(want)
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, OUT)
+
+
+if __name__ == "__main__":
+    main()

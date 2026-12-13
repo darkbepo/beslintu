@@ -334,3 +334,9 @@ couldn't be unlocked after sleep (spec 019). GNOME's own keyboard would only
 appear in touch mode, which a plugged-in dongle turns off, so we keep GJS OSK
 and patch it (last input device from the backend; user, lock and login screen
 modes) rather than switch keyboards.
+
+## 0049: Small screens' scale as a system default layout, written at boot
+The ROG Ally's 7" 1080p screen started at 100 % (spec 019). A boot step
+writes Mutter's system-wide `/etc/xdg/monitors.xml` for a small built-in panel
+rather than changing each user's settings: it also covers the login screen,
+and a user's own layout always wins, so an update never overrides a choice.

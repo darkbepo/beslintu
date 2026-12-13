@@ -1,0 +1,10 @@
+[Unit]
+Description=Beslintu: small built-in screens start at 150 %
+Before=display-manager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/beslintu/display-scale
+
+[Install]
+WantedBy=graphical.target

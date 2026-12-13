@@ -7,6 +7,8 @@ fi
 # The menu entries get their own names back.
 if [ "$1" = remove ]; then
   /usr/lib/beslintu/app-names --remove || true
+  # Small screens' default layout (spec 019); a user's own stays.
+  /usr/lib/beslintu/display-scale --remove || true
 fi
 #DEBHELPER#
 exit 0
