@@ -15,6 +15,8 @@ seen on this laptop, then promoted to stable.
 ## Done when
 - [ ] The difference is at most 0.3 W on this laptop (numbers in Comments).
 - [ ] Measured on the desktop PC too (numbers in Comments).
+- [ ] A full-screen game on the desktop PC: no frames drawn by the extension
+      (checked once by hand; moved here from ticket 02).
 - [ ] DESIGN.md and DECISIONS.md updated.
 - [ ] On stable and running on this laptop.
 
