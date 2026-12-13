@@ -1,7 +1,8 @@
 # 07: Power check and release
 
-Status: ready-for-agent
-Blocked by: 02, 03, 05, 06
+Status: in-progress
+Blocked by: None
+Claimed by: Claude Code · manly-nvme · 2026-12-13 22:31
 Milestone: M15
 Goals: G3, G2
 
