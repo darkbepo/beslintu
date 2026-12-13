@@ -1,8 +1,7 @@
 # 018: Clipboard history on Super+V
 
-Status: in-progress
+Status: done
 Blocked by: None
-Claimed by: Claude Code · manly-nvme · 2026-12-13 01:32
 Milestone: M12
 Goals: G6, G2
 
@@ -38,10 +37,11 @@ Pinned items, sync between PCs, search.
 - Container test: installed, on by default, Super+V no longer on notifications.
 
 ## Acceptance
-- [ ] Super+V shows the last copies and pastes the one chosen.
-- [ ] Password-manager copies never show; nothing is written to disk.
-- [ ] Notifications open on Super+M.
-- [ ] Container tests pass on testing and stable.
+- [x] Super+V shows the last copies and pastes the one chosen.
+- [x] Password-manager copies never show; nothing is written to disk.
+- [x] Notifications open on Super+M.
+- [x] Container tests pass on testing and stable.
 
 ## Comments
 - 2026-12-13: Approved by the owner.
+- 2026-12-13: Done in 2026.12.13.2 (testing and stable). 35 gjs tests, and `tests/headless-shell/run clipboard` (English and Danish) presses Super+V in a real Shell, pastes into a GTK window and checks a password-manager copy is skipped.

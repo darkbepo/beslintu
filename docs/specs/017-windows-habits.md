@@ -1,8 +1,7 @@
 # 017: Windows shortcuts, Files actions and a clean wallpaper
 
-Status: in-progress
+Status: done
 Blocked by: None
-Claimed by: Claude Code · manly-nvme · 2026-12-13 01:32
 Milestone: M12
 Goals: G6, G3, G2
 
@@ -51,10 +50,11 @@ Clipboard history (spec 018), new wallpaper art, Windows' other shortcuts.
 - Files menu shown on this laptop with a screenshot.
 
 ## Acceptance
-- [ ] The four shortcuts open what the table says.
-- [ ] The three Files actions work in English and Danish.
-- [ ] New installs and the ISO's live session show the wallpaper without a name.
-- [ ] Container tests pass on testing and stable.
+- [x] The four shortcuts open what the table says.
+- [x] The three Files actions work in English and Danish.
+- [x] New installs and the ISO's live session show the wallpaper without a name.
+- [x] Container tests pass on testing and stable.
 
 ## Comments
 - 2026-12-13: Approved by the owner.
+- 2026-12-13: Done in 2026.12.13.2 (testing and stable). Container checks read the shortcut defaults and the Task Manager key back; the Files menus (English and Danish) and Make picture smaller were clicked in a headless GNOME session; the ISO (6.5 GB, checked by tests/iso-check) is live on beslintu.polisi.dk with the clean wallpaper.
