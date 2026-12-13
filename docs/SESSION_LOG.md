@@ -2,6 +2,13 @@
 
 Newest at the top.
 
+## 2026-12-13: Feels familiar (M12 done), new ISO, Toolbench for friends
+- By: Claude Code · manly-nvme
+- Done: 2026.12.13.2 on testing and stable, all container tests passed. It brings Windows shortcuts (Super+E, Super+I, Super+Shift+S, Ctrl+Shift+Esc), Copy path / Open as administrator / Make picture smaller in Files, clipboard history on Super+V, and the wallpaper without a name. The ISO is rebuilt on it and live on beslintu.polisi.dk. Toolbench's friends page and code check run on the Mac mini (private repo, `web/`).
+- Next: Add the DNS record toolbench → polisi.dk so Caddy gets its certificate, then make friends' codes with `web/friend-code add NAME` in USB-Diagnostics. When home, try the new shortcuts and Super+V on the desktop.
+- Blockers: toolbench.polisi.dk has no DNS record yet (the owner adds it at the DNS host).
+- Spec status: 017 and 018 done. 013 and 014 in-progress (waiting for the desktop check).
+
 ## 2026-12-13: Universal Edit on every PC (M11 done)
 - By: Claude Code · manly-nvme
 - Done: Universal Edit now installs on stable PCs too (2026.12.13.1, released and promoted; all container tests passed on both channels). Family PCs get it with their next daily update, if they have 4 GB free.
