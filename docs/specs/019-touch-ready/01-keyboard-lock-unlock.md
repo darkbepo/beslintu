@@ -1,7 +1,8 @@
 # 01: Keyboard survives lock and unlock, and is on the lock and login screens
 
-Status: ready-for-agent
+Status: in-progress
 Blocked by: None
+Claimed by: Claude Code · manly-nvme · 2026-12-13 21:20
 Milestone: M13
 Goals: G9, G2
 
