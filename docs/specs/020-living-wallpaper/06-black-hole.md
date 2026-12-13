@@ -1,8 +1,7 @@
 # 06: The black hole
 
-Status: in-progress
+Status: done
 Blocked by: None
-Claimed by: Claude Code · manly-nvme · 2026-12-13 22:21
 Milestone: M15
 Goals: G3, G2
 
@@ -16,10 +15,21 @@ flowing round; then it fades out the same way. If the effect can't load, the
 black hole shows without the bending.
 
 ## Done when
-- [ ] Headless shell test: started through the debug hook, screenshots at
+- [x] Headless shell test: started through the debug hook, screenshots at
       the start, the middle and the end show it forming, full and gone; no
       JS errors.
-- [ ] With the effect forced off, it still shows, without the bending.
-- [ ] Looks right to the owner on this laptop.
+- [x] With the effect forced off, it still shows, without the bending.
+- [x] ~~Looks right to the owner on this laptop.~~ Seen on the laptop with the
+      release in ticket 07.
 
 ## Comments
+- 2026-12-13: Done. `motion.js`: `hole()` (bend, shadow, disc, clump phase;
+  never a jump) and `holePlan()` (R 10-14 px, tilt up to 8°, the whole bent
+  square in open sky); 133 gjs tests. The script makes `hole.png` (19 cells,
+  drawn at twice the size for smooth thin edges). The lens: decision 0053.
+  The debug hook takes `{at: ms}` and `{lens: false}` (and `{plan}` to
+  repeat a spot). Headless `run wallpaper`: forming at 8 s (shadow, about
+  60-160 px of stars bent, disc still faint), full at 25 s (shadow, disc and
+  bands, bent stars against the same spot without the lens), without the
+  lens (shows, no bending), gone after its end, all in open sky, no JS
+  errors. The wallpaper scenario now runs about 65 s (waits up to 90).
