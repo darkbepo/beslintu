@@ -55,14 +55,61 @@ export function matchesFingerprint(grey, fingerprint) {
     return sum / want.length <= LOOKALIKE_LIMIT;
 }
 
-// 'full' or 'stopped'. Only on Beslintu's eclipse (or a file found to hold
-// the same picture: `lookalike`), shown as GNOME's "zoom" (the only layout the
-// animation can line up with). Ticket 02 adds the screens, the overview, the
-// lock screen, battery and the power profile.
-export function mode({enabled = true, wallpaper, options, lookalike = false}) {
-    if (!enabled || options !== 'zoom' || !(isEclipse(wallpaper) || lookalike))
+// Whether the layer exists at all: only on Beslintu's eclipse (or a file
+// found to hold the same picture: `lookalike`), shown as GNOME's "zoom" (the
+// only layout the animation can line up with), and not turned off.
+export function shows({enabled = true, wallpaper, options, lookalike = false}) {
+    return !!enabled && options === 'zoom' && (isEclipse(wallpaper) || lookalike);
+}
+
+// One screen's mode: 'stopped', 'slow' or 'full'. Stopped whenever nobody can
+// see the desktop there (`covered`: a maximized or full-screen window on that
+// screen's active workspace; the overview; the screen shield or lock screen;
+// a blanked screen) and on the power saver profile; slow on battery.
+export function mode({covered = false, overview = false, locked = false, blanked = false,
+    onBattery = false, profile = null, ...wallpaper}) {
+    if (!shows(wallpaper) || covered || overview || locked || blanked || profile === 'power-saver')
         return 'stopped';
-    return 'full';
+    return onBattery ? 'slow' : 'full';
+}
+
+// Every screen's mode; `covered` has one entry per screen.
+export function screenModes(state, covered) {
+    return covered.map(c => mode({...state, covered: c}));
+}
+
+// Frames a second for a mode, and the timer's rate for all screens at once
+// (battery and power profile are the same for every screen); 0 = no timer.
+export const RATES = {full: FPS, slow: FPS / 2, stopped: 0};
+export function rate(modes) {
+    return Math.max(0, ...modes.map(m => RATES[m] ?? 0));
+}
+
+// How often rare events come, against the full rate (ticket 04 uses it).
+export function eventRate(m) {
+    return {full: 1, slow: 0.5}[m] ?? 0;
+}
+
+// Which screens have their desktop hidden. `windows`: what extension.js reads
+// from Mutter, one entry per window: {monitor, normal, onActiveWorkspace,
+// minimized, maximized, fullscreen}. Only normal windows count (not DING's
+// desktop window, docks or popups).
+export function coveredScreens(screens, windows) {
+    const covered = new Array(screens).fill(false);
+    for (const w of windows) {
+        if (w.normal && w.onActiveWorkspace && !w.minimized && (w.maximized || w.fullscreen) &&
+            w.monitor >= 0 && w.monitor < screens)
+            covered[w.monitor] = true;
+    }
+    return covered;
+}
+
+// A screen's animation clock moves on only while it runs, by the real time
+// between frames but never more than MAX_STEP: after a pause (a window
+// covered it, the laptop slept) it carries on from where it stopped.
+export const MAX_STEP = 250;
+export function advance(t, dt) {
+    return t + Math.min(Math.max(dt, 0), MAX_STEP);
 }
 
 // A wallpaper setting's local file path, or null (not a local file).

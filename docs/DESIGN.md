@@ -271,7 +271,13 @@ receives them as ordinary system updates.
   corona and breathe, 10 times a second. They sit in a layer per screen just
   above GNOME's background actors, below DING and the cards; the GPU only
   turns and fades them, so only the square around the sun is redrawn. The
-  copies fade in over 3 s, so the first frame is the still picture. It also
+  copies fade in over 3 s, so the first frame is the still picture. A screen
+  whose desktop a maximized or full-screen window hides stops; the overview,
+  the screen shield, a blanked screen (Mutter's PowerSaveMode) and the power
+  saver profile stop every screen; on battery (UPower) it runs at 5 frames a
+  second. All stopped means no timer at all; each screen's clock moves only
+  while it runs, so it carries on without a jump. Changes are read from Shell
+  signals and D-Bus properties, coalesced into one check when idle. It also
   runs on another file holding the same picture (the owner's own copy with a
   name on it): same size, and the sun's area at 1/20 size, decoded off the
   main thread once per file, matches a grey fingerprint in `corona.json`.

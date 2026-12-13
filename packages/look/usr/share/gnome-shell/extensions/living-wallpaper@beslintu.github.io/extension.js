@@ -3,7 +3,13 @@
 // background (below desktop icons and the cards) holds two copies of the
 // corona, cut by scripts/make-living-wallpaper, which turn opposite ways over
 // the picture's own corona. The GPU only turns and fades them, so Mutter
-// redraws just the square around the sun, 10 times a second.
+// redraws just the square around the sun, 10 times a second (5 on battery).
+//
+// It costs nothing while nobody can see it: a screen whose desktop is hidden
+// by a maximized or full-screen window stops; the overview, the screen
+// shield, a blanked screen and the power saver profile stop every screen.
+// With every screen stopped there is no timer at all. Each screen's clock
+// only moves while it runs, so it carries on from where it stopped.
 //
 // Decisions live in motion.js; this file reads settings and screens, places
 // actors and moves them. Any error removes the layer and leaves the still
@@ -27,6 +33,10 @@ export default class LivingWallpaper extends Extension {
         this._info = null;
         this._layers = [];
         this._timer = 0;
+        this._rate = 0;
+        this._idle = 0;
+        this._power = {onBattery: null, profile: null, blanked: false};
+        this._proxies = [];
         this._signals = [];
         this._lookalike = new Map();   // file path -> true/false, this session only
         this._cancel = new Gio.Cancellable();
@@ -45,6 +55,29 @@ export default class LivingWallpaper extends Extension {
         for (const key of ['picture-uri', 'picture-uri-dark', 'picture-options'])
             on(this._bg, `changed::${key}`, () => this._sync());
         on(this._iface, 'changed::color-scheme', () => this._sync());
+        // Whether anyone can see the desktop. Every change only queues one
+        // check for when the Shell is idle.
+        const later = () => this._queue();
+        for (const sig of ['restacked', 'in-fullscreen-changed', 'window-entered-monitor', 'window-left-monitor'])
+            on(global.display, sig, later);
+        on(global.workspace_manager, 'active-workspace-changed', later);
+        for (const sig of ['size-changed', 'minimize', 'unminimize', 'map', 'destroy'])
+            on(global.window_manager, sig, later);
+        on(Main.overview, 'showing', later);
+        on(Main.overview, 'hidden', later);
+        if (Main.screenShield) {
+            on(Main.screenShield, 'active-changed', later);
+            on(Main.screenShield, 'locked-changed', later);
+        }
+        on(Main.sessionMode, 'updated', later);
+        // Battery, power profile and a blanked screen, over D-Bus, read
+        // asynchronously; no answer (no such service) counts as "no".
+        this._watch(Gio.DBus.system, 'org.freedesktop.UPower', '/org/freedesktop/UPower',
+            'org.freedesktop.UPower', 'OnBattery', v => (this._power.onBattery = v));
+        this._watch(Gio.DBus.system, 'org.freedesktop.UPower.PowerProfiles', '/org/freedesktop/UPower/PowerProfiles',
+            'org.freedesktop.UPower.PowerProfiles', 'ActiveProfile', v => (this._power.profile = v));
+        this._watch(Gio.DBus.session, 'org.gnome.Mutter.DisplayConfig', '/org/gnome/Mutter/DisplayConfig',
+            'org.gnome.Mutter.DisplayConfig', 'PowerSaveMode', v => (this._power.blanked = v !== null && v > 0));
         on(Main.layoutManager, 'monitors-changed', () => this._rebuild());
         // GNOME puts a new background actor on top when it reloads one: keep
         // the layer above every background.
@@ -55,7 +88,51 @@ export default class LivingWallpaper extends Extension {
         this._sync();
     }
 
-    _mode() {
+    _watch(bus, name, path, iface, prop, set) {
+        Gio.DBusProxy.new(bus, Gio.DBusProxyFlags.DO_NOT_CONNECT_SIGNALS | Gio.DBusProxyFlags.DO_NOT_AUTO_START,
+            null, name, path, iface, this._cancel, (src, res) => {
+                let proxy;
+                try {
+                    proxy = Gio.DBusProxy.new_finish(res);
+                } catch (e) {
+                    return;   // cancelled, or no such service: stays "no"
+                }
+                if (!this._cancel)
+                    return;
+                const read = () => {
+                    set(proxy.get_cached_property(prop)?.unpack() ?? null);
+                    this._queue();
+                };
+                this._proxies.push([proxy, proxy.connect('g-properties-changed', read)]);
+                read();
+            });
+    }
+
+    // One check, when the Shell is next idle, however many signals came.
+    _queue() {
+        if (this._idle || !this._bg)
+            return;
+        this._idle = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            this._idle = 0;
+            this._sync();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _covered() {
+        const ws = global.workspace_manager.get_active_workspace();
+        const windows = global.get_window_actors().map(a => a.meta_window).filter(w => w).map(w => ({
+            monitor: w.get_monitor(),
+            normal: w.get_window_type() === Meta.WindowType.NORMAL,
+            onActiveWorkspace: w.is_on_all_workspaces() || w.located_on_workspace(ws),
+            minimized: w.minimized || !w.showing_on_its_workspace(),
+            maximized: w.is_maximized(),
+            fullscreen: w.is_fullscreen(),
+        }));
+        return Motion.coveredScreens(Main.layoutManager.monitors.length, windows);
+    }
+
+    _state() {
         const wallpaper = Motion.wallpaperInEffect({
             colorScheme: this._iface.get_string('color-scheme'),
             uri: this._bg.get_string('picture-uri'),
@@ -64,11 +141,14 @@ export default class LivingWallpaper extends Extension {
         const path = Motion.localPath(wallpaper);
         if (path && !Motion.isEclipse(wallpaper) && !this._lookalike.has(path))
             this._check(path);
-        return Motion.mode({
+        return {
             wallpaper,
             options: this._bg.get_string('picture-options'),
             lookalike: this._lookalike.get(path) === true,
-        });
+            overview: Main.overview.visible,
+            locked: Main.sessionMode.isLocked || !!Main.screenShield?.active || !!Main.screenShield?.locked,
+            ...this._power,
+        };
     }
 
     // Is this other file the same picture? Its size comes from the header;
@@ -103,14 +183,17 @@ export default class LivingWallpaper extends Extension {
         if (!this._bg)
             return;   // a late answer after disable()
         this._guard(() => {
-            if (this._mode() === 'stopped') {
+            const state = this._state();
+            if (!Motion.shows(state)) {
                 this._stop();
                 this._clear();
-            } else {
-                if (!this._layers.length)
-                    this._build();
-                this._start();
+                return;
             }
+            if (!this._layers.length)
+                this._build();
+            const modes = Motion.screenModes(state, this._covered());
+            this._layers.forEach((l, i) => (l.mode = modes[i] ?? 'stopped'));
+            this._setRate(Motion.rate(modes));
         });
     }
 
@@ -144,11 +227,11 @@ export default class LivingWallpaper extends Extension {
                 return copy;
             });
             group.add_child(layer);
-            this._layers.push({layer, copies});
+            this._layers.push({layer, copies, t: 0, mode: 'stopped'});
         }
         this._raise();
-        this._t0 = GLib.get_monotonic_time() / 1000;
-        this._frame();
+        this._last = GLib.get_monotonic_time() / 1000;
+        this._draw();
     }
 
     // Just above the topmost background actor, so the status card and the
@@ -163,20 +246,39 @@ export default class LivingWallpaper extends Extension {
             group.set_child_above_sibling(layer, top);
     }
 
+    // Move each running screen's clock on and show it; a stopped screen keeps
+    // its picture and its clock, so nothing there is redrawn.
     _frame() {
-        const now = Motion.corona(GLib.get_monotonic_time() / 1000 - this._t0);
-        for (const {copies} of this._layers) {
-            copies.forEach((copy, i) => {
+        const now = GLib.get_monotonic_time() / 1000, dt = now - this._last;
+        this._last = now;
+        for (const l of this._layers) {
+            if (l.mode !== 'stopped')
+                l.t = Motion.advance(l.t, dt);
+        }
+        this._draw(true);
+    }
+
+    _draw(runningOnly = false) {
+        for (const l of this._layers) {
+            if (runningOnly && l.mode === 'stopped')
+                continue;
+            const now = Motion.corona(l.t);
+            l.copies.forEach((copy, i) => {
                 copy.rotation_angle_z = now[i].angle;
                 copy.opacity = now[i].opacity;
             });
         }
     }
 
-    _start() {
-        if (this._timer)
+    _setRate(fps) {
+        if (fps === this._rate && (this._timer || !fps))
             return;
-        this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, Math.round(1000 / Motion.FPS), () => {
+        this._stop();
+        this._rate = fps;
+        if (!fps)
+            return;
+        this._last = GLib.get_monotonic_time() / 1000;
+        this._timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, Math.round(1000 / fps), () => {
             try {
                 this._frame();
                 return GLib.SOURCE_CONTINUE;
@@ -194,6 +296,7 @@ export default class LivingWallpaper extends Extension {
         if (this._timer)
             GLib.source_remove(this._timer);
         this._timer = 0;
+        this._rate = 0;
     }
 
     _clear() {
@@ -217,6 +320,12 @@ export default class LivingWallpaper extends Extension {
         this._cancel?.cancel();
         this._cancel = null;
         this._lookalike = null;
+        if (this._idle)
+            GLib.source_remove(this._idle);
+        this._idle = 0;
+        for (const [proxy, id] of this._proxies)
+            proxy.disconnect(id);
+        this._proxies = [];
         this._stop();
         this._clear();
         for (const [obj, id] of this._signals)

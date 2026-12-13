@@ -47,6 +47,37 @@ check('other wallpaper: stops', M.mode({wallpaper: OTHER, options: 'zoom'}), 'st
 check('eclipse but centred: stops', M.mode({wallpaper: ECL, options: 'centered'}), 'stopped');
 check('eclipse but spanned: stops', M.mode({wallpaper: ECL, options: 'spanned'}), 'stopped');
 
+// nobody can see it: stopped; battery: slow; power saver: stopped (spec 020, ticket 02)
+const ON = {wallpaper: ECL, options: 'zoom'};
+check('layer shows on the eclipse', M.shows(ON), true);
+check('no layer when off or on another wallpaper', [M.shows({...ON, enabled: false}), M.shows({...ON, wallpaper: OTHER})], [false, false]);
+check('a covered screen stops', M.mode({...ON, covered: true}), 'stopped');
+check('the overview stops', M.mode({...ON, overview: true}), 'stopped');
+check('the screen shield / lock screen stops', M.mode({...ON, locked: true}), 'stopped');
+check('a blanked screen stops', M.mode({...ON, blanked: true}), 'stopped');
+check('on battery: slow', M.mode({...ON, onBattery: true}), 'slow');
+check('power saver stops, on AC too', [M.mode({...ON, profile: 'power-saver'}), M.mode({...ON, onBattery: true, profile: 'power-saver'})], ['stopped', 'stopped']);
+check('balanced and performance run', [M.mode({...ON, profile: 'balanced'}), M.mode({...ON, profile: 'performance'})], ['full', 'full']);
+check('no power service (null) runs', M.mode({...ON, onBattery: null, profile: null}), 'full');
+check('off beats battery', M.mode({...ON, enabled: false, onBattery: true}), 'stopped');
+check('maximized on one of two screens stops only that one', M.screenModes(ON, [true, false]), ['stopped', 'full']);
+check('the overview stops both screens', M.screenModes({...ON, overview: true}, [false, false]), ['stopped', 'stopped']);
+check('battery slows both screens', M.screenModes({...ON, onBattery: true}, [false, true]), ['slow', 'stopped']);
+check('timer rate: full 10, slow 5', [M.rate(['full', 'stopped']), M.rate(['slow', 'slow'])], [10, 5]);
+check('no timer when every screen is stopped (or none)', [M.rate(['stopped', 'stopped']), M.rate([])], [0, 0]);
+check('events at half the rate on battery, none when stopped', [M.eventRate('full'), M.eventRate('slow'), M.eventRate('stopped')], [1, 0.5, 0]);
+const win = o => ({monitor: 0, normal: true, onActiveWorkspace: true, minimized: false, maximized: false, fullscreen: false, ...o});
+check('an empty desktop is not covered', M.coveredScreens(2, []), [false, false]);
+check('a maximized window covers its screen only', M.coveredScreens(2, [win({monitor: 1, maximized: true})]), [false, true]);
+check('a full-screen window covers its screen', M.coveredScreens(2, [win({fullscreen: true})]), [true, false]);
+check('a normal-size window does not', M.coveredScreens(1, [win({})]), [false]);
+check('minimized, other workspace or not normal (DING, docks) do not',
+    M.coveredScreens(1, [win({maximized: true, minimized: true}), win({maximized: true, onActiveWorkspace: false}), win({fullscreen: true, normal: false})]), [false]);
+check('a window on no screen (-1) is ignored', M.coveredScreens(1, [win({monitor: -1, maximized: true})]), [false]);
+check('the clock moves by the frame time', M.advance(1000, 100), 1100);
+check('after a pause it carries on, no jump', M.advance(1000, 60000), 1000 + M.MAX_STEP);
+check('the clock never runs back', M.advance(1000, -5), 1000);
+
 // cover: like GNOME's zoom, on several screen shapes
 const IMG = [6880, 2880];
 for (const [w, h] of [[1920, 1080], [1920, 1200], [3440, 1440], [2880, 1920], [1280, 800], [1080, 1920]]) {
