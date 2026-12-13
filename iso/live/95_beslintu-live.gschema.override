@@ -12,12 +12,12 @@ icon-theme = 'Yaru-red-dark'
 
 [org.gnome.desktop.background]
 picture-options = 'zoom'
-picture-uri = 'file:///usr/share/backgrounds/beslintu/beslintu-eclipse.jpg'
-picture-uri-dark = 'file:///usr/share/backgrounds/beslintu/beslintu-eclipse.jpg'
+picture-uri = 'file:///usr/share/backgrounds/beslintu/beslintu-eclipse-lock.jpg'
+picture-uri-dark = 'file:///usr/share/backgrounds/beslintu/beslintu-eclipse-lock.jpg'
 
 [org.gnome.desktop.background:ubuntu]
-picture-uri = 'file:///usr/share/backgrounds/beslintu/beslintu-eclipse.jpg'
-picture-uri-dark = 'file:///usr/share/backgrounds/beslintu/beslintu-eclipse.jpg'
+picture-uri = 'file:///usr/share/backgrounds/beslintu/beslintu-eclipse-lock.jpg'
+picture-uri-dark = 'file:///usr/share/backgrounds/beslintu/beslintu-eclipse-lock.jpg'
 
 [org.gnome.desktop.screensaver]
 picture-uri = 'file:///usr/share/backgrounds/beslintu/beslintu-eclipse-lock.jpg'

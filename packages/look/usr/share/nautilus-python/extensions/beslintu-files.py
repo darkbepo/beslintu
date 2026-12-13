@@ -6,10 +6,15 @@ import subprocess
 
 import gi
 
-gi.require_version("Nautilus", "4.0")
+for _v in ("4.1", "4.0"):  # Files 50 loads 4.1; asking for another version fails
+    try:
+        gi.require_version("Nautilus", _v)
+        break
+    except ValueError:
+        continue
 from gi.repository import GObject, Nautilus  # noqa: E402
 
-SHRINK = "/usr/lib/beslintu/shrink-picture"
+SHRINK = os.environ.get("BESLINTU_SHRINK_PICTURE", "/usr/lib/beslintu/shrink-picture")  # tests point elsewhere
 PICTURES = (".jpg", ".jpeg", ".png", ".webp")
 _lang = (os.environ.get("LANGUAGE") or os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES")
          or os.environ.get("LANG") or "")
