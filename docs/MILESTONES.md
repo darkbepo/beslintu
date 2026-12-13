@@ -59,3 +59,13 @@
 - Goals: G6, G3
 - Done when: Windows' everyday shortcuts, Files' right-click actions and clipboard history work on every Beslintu PC, and the installer ISO's wallpaper has no name on it (specs 017, 018).
 - Status: done
+
+## M13: Touch-ready
+- Goals: G9, G6, G4, G2
+- Done when: on the ROG Ally, with no keyboard attached, the installer, login, unlock after three sleeps, Brave and GNOME apps can all be typed into by touch, and the screen starts at 150% (spec 019), on stable.
+- Status: planned
+
+## M14: Ally Control Center
+- Goals: G10, G8, G1, G2
+- Done when: every Armoury Crate feature on the ROG Ally has an equal or better match in Beslintu, in this order: performance modes, TDP and fans; controller and buttons; lighting and battery; quick menu and firmware updates (one spec each).
+- Status: planned
