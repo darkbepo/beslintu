@@ -24,7 +24,7 @@ made livelier after the first release (round 2, example "Middle"):
 - **Stars:** the picture's own bright stars twinkle (each its own slow
   rhythm) and drift very slowly round the sun, clockwise, as if the sky
   turned: a star 600 picture px from the sun goes once round in 3 hours (on
-  screen well under 1 px a second). They pass behind the black disc and fade
+  screen at most about 1 px a second, the outermost stars on a large screen). They pass behind the black disc and fade
   in the corona's glare. Stars sinking behind the hills on the right rise
   again from the hills on the left, at the same distance from the sun, like
   the real night sky, so the sky never empties. Faint stars stay still.
@@ -164,7 +164,7 @@ made livelier after the first release (round 2, example "Middle"):
   frame rate per mode and event; scheduler order, weights over many draws
   with a seeded random source, one at a time, intervals; placement never on
   the sun or below the ridge for many random tries on several screen sizes
-  (16:9, 16:10, 21:9, 3:2) and scales; drift: speed on screen under 1 px/s,
+  (16:9, 16:10, 21:9, 3:2) and scales; drift: speed on screen about 1 px/s at most,
   no star visible on the disc or below the ridge, the number of visible
   stars and their spread over the sky about the same after 1, 3 and 12
   simulated hours as at the start; reactions: zero far from an event and
@@ -175,7 +175,7 @@ made livelier after the first release (round 2, example "Middle"):
   over 2 s on an empty desktop; opening a maximized window, the overview or
   the lock screen stops all redraws; another wallpaper shows no layer; each
   event started through the debug hook shows up in a screenshot in the sky;
-  stars move between screenshots a minute apart (a few px, not more) and
+  stars move between screenshots a minute apart (some px, under 40) and
   stay in the sky; stars near a black hole are moved from their paths in
   its middle and back on them after it;
   no JS errors; the black disc's pixels stay black throughout.
