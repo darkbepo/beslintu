@@ -425,3 +425,9 @@ Halving the stars' work did not lower the power on the laptop (0.8 W at 20 fps):
 what costs is how often the screen is redrawn, about 0.04 W per frame a second.
 On battery the wallpaper now draws 12 frames a second, the stars moving with
 each, to stay under the owner's 0.5 W; on power it stays at 20.
+
+## 0060: Desktop items are hidden, not turned off
+Hiding the desktop icons and cards (spec 022) leaves DING and the cards
+running and only makes them see-through and unclickable: turning DING off
+is slow to undo and changes the user's extension list, and the cards
+already show and hide themselves by what they have to show.

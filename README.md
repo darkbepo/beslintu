@@ -29,7 +29,9 @@ updates. See `docs/DESIGN.md` and `docs/MILESTONES.md`; taking over the work:
   right-click > New Document in Files (text, Word, Excel, PowerPoint), and
   Copy path, Open as administrator and Make picture smaller; Windows' shortcuts
   (Super+E Files, Super+I Settings, Super+Shift+S screenshot, Ctrl+Shift+Esc
-  Task Manager) and clipboard history on Super+V; on touch screens the keyboard
+  Task Manager) and clipboard history on Super+V; Super+Shift+D (or Desktop
+  Items in the system menu) hides the desktop icons and cards to show only the
+  wallpaper; on touch screens the keyboard
   opens when a field is tapped (also on the lock and login screens), and small
   built-in screens such as a handheld's start at 150 %.
 - `beslintu-games`: Steam (Valve's repo), Heroic for Epic, GOG and Amazon games,

@@ -265,6 +265,20 @@ receives them as ordinary system updates.
   waits for it if GNOME still has it. On by default; the look login script
   turns it on once for existing users. `tests/headless-shell/run clipboard`
   tests it in a real Shell.
+- Desktop items (spec 022, `desktop-items@beslintu.github.io`,
+  `beslintu-look`): Super+Shift+D, or the Desktop Items tile in the system
+  menu, hides Ubuntu's desktop icons (DING's windows) and Beslintu's desktop
+  cards (any top actor with a `beslintu-<name>-card` style class), so only
+  the wallpaper shows; again brings them back. Hidden items fade to opacity 0
+  over 200 ms and are then clipped to nothing, so clicks reach the desktop;
+  their own `visible` logic is untouched, and DING keeps running. While
+  hidden, a right-click on the desktop opens GNOME's background menu, which
+  gets Show Desktop Items at the top. The state (`items-hidden`) and the
+  shortcut (`toggle-items`) are in the schema
+  `org.gnome.shell.extensions.beslintu-desktop`; hidden stays hidden across
+  logins. A window or card that appears while hidden is hidden 0.2 s and 2 s
+  later. On by default; the look login script turns it on once for existing
+  users. `tests/headless-shell/run desktop` tests it in a real Shell.
 - Living wallpaper (spec 020, `living-wallpaper@beslintu.github.io`,
   `beslintu-look`): on Beslintu's eclipse wallpaper (shown as "zoom"), two
   copies of the corona, cut from the lock image by

@@ -42,11 +42,13 @@ with one on/off state, "desktop items shown":
   its desktop windows' actors are hidden, also any it opens later (a new
   screen, a restart of its helper). Turning DING off was rejected: it is slow
   to come back and would change the user's extension list.
-- Cards: the status card and SSH card are left alone in what they show; they
-  only give their top actor a known name (`beslintu-desktop-card`). Desktop
-  items fades those out with opacity and stops them taking clicks, without
-  touching their own `visible` logic (both cards already show and hide
-  themselves by content). A card added later while hidden starts hidden.
+- Cards: the status card and SSH card are left alone in what they show and
+  are found by the top style class they already have (`beslintu-status-card`,
+  `beslintu-ssh-card`; any later `beslintu-<name>-card` too), so the cards'
+  code doesn't change. Desktop items fades them out with opacity and then
+  clips them to nothing, so they take no clicks, without touching their own
+  `visible` logic (both cards already show and hide themselves by content).
+  A card added later while hidden starts hidden.
 - Logic (state, which actors count as desktop items) in a plain JS module
   with gjs tests, a thin Shell part, as for the cards and clipboard.
 - On by default through the look override's `enabled-extensions`, and for
@@ -75,3 +77,6 @@ right-click menu (needs patching Ubuntu's code); hiding items per screen.
 - [ ] Container tests pass on testing and stable.
 
 ## Comments
+- 2026-12-14, build: the cards are recognised by their existing style
+  classes instead of a new actor name, so the status card and SSH card
+  needed no change.
