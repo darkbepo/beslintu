@@ -1,6 +1,6 @@
 # 021: Ally performance, fans and its two buttons
 
-Status: ready-for-agent
+Status: in-progress
 Blocked by: None
 Milestone: M14
 Goals: G10, G2, G8, G1

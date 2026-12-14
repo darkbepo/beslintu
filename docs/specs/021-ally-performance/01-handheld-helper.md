@@ -1,7 +1,8 @@
 # 01: The handheld helper on a fake driver
 
-Status: ready-for-agent
+Status: in-progress
 Blocked by: None
+Claimed by: Claude Code · manly-nvme · 2026-12-14 14:14
 Milestone: M14
 Goals: G10, G2
 
