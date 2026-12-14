@@ -9,6 +9,8 @@ if [ "$1" = remove ]; then
   /usr/lib/beslintu/app-names --remove || true
   # Small screens' default layout (spec 019); a user's own stays.
   /usr/lib/beslintu/display-scale --remove || true
+  # Ubuntu's desktop icons as Ubuntu shipped them (spec 023).
+  /usr/lib/beslintu/ding-touch --remove || true
 fi
 #DEBHELPER#
 exit 0

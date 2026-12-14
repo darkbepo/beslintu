@@ -39,5 +39,10 @@ fi
 if [ "$1" = configure ] || [ "$1" = triggered ]; then
   /usr/lib/beslintu/app-names || true
 fi
+# Ubuntu's desktop icons: a finger held still opens the menu (spec 023). At
+# install, and by trigger after each update of them; only if the patch fits.
+if [ "$1" = configure ] || [ "$1" = triggered ]; then
+  /usr/lib/beslintu/ding-touch || true
+fi
 #DEBHELPER#
 exit 0

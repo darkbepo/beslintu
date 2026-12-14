@@ -437,3 +437,6 @@ Spec 021 named a gschema override for both buttons, but custom shortcuts live at
 
 ## 0062: A Beslintu icon theme on top of Yaru, for the desktop Trash
 Ubuntu's desktop icons offer delete only in a right-click menu, which touch can't open on the ROG Ally; their Trash icon, which Ubuntu hides, takes drops by touch. Beslintu shows it, and gives it its own bin through a small `Beslintu` icon theme that inherits Yaru-red-dark, rather than changing Yaru's files; Settings' accent choices still switch to plain Yaru.
+
+## 0063: Beslintu patches Ubuntu's desktop icons for touch, only when the patch fits
+DING (GTK 3) opens its menus only on the right mouse button, so by touch nothing could be renamed or deleted on the desktop. Beslintu adds a long press with a patch applied at install and after each Ubuntu update of DING, only when `patch --dry-run` succeeds, keeping Ubuntu's files to put back; an update it doesn't fit leaves DING as Ubuntu shipped it, so an update can never break the desktop (G2), at worst the long press is missing until Beslintu catches up.

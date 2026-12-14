@@ -162,6 +162,15 @@ receives them as ordinary system updates.
   desktop icons can be dragged onto it, also by touch, where Ubuntu's desktop
   icons have no long-press menu. Picking another accent or the light style in
   Settings switches to plain Yaru again, with Yaru's bin.
+  On a touchscreen PC (spec 023) one tap opens things: look-setup sets Files'
+  click-policy to single once per user where udev reports a touchscreen, and
+  Ubuntu's desktop icons (DING) follow it. A finger held still for 500 ms on
+  a desktop icon or the empty desktop opens its menu: `/usr/lib/beslintu/ding-touch`
+  adds `beslintuLongPress.js` and a small patch (`/usr/share/beslintu/ding-touch`)
+  to DING, from beslintu-look's postinst and its dpkg trigger on DING's folder,
+  only when the patch fits; Ubuntu's files stay as `*.beslintu-orig` and
+  come back on removal. It watches the presses DING already gets (touch
+  arrives as button 1), so tapping and dragging are unchanged.
   It also ships Beslintu's own GNOME Shell extension, the status card
   (`status-card@beslintu.github.io`, spec 003): free space per disk and CPU
   and GPU temperature on the desktop, top left, amber/red near the limits,

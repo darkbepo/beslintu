@@ -1,0 +1,72 @@
+#!/bin/sh
+# ding-touch (spec 023): a finger held still on Ubuntu's desktop icons
+# (ding@rastersoft.com) opens their menu, as the right button does.
+#
+# Adds /usr/share/beslintu/ding-touch/beslintuLongPress.js to DING and patches
+# two of its files to use it, only when the patch fits the DING installed:
+# after an Ubuntu update that it doesn't fit, DING stays exactly as Ubuntu
+# shipped it (hold-for-menu missing) until Beslintu updates the patch. Run by
+# beslintu-look's postinst at install and by its dpkg trigger whenever DING's
+# folder changes. Ubuntu's files are kept as *.beslintu-orig.
+#   ding-touch            apply (or check it is still applied)
+#   ding-touch --remove   put Ubuntu's files back (beslintu-look prerm)
+set -u
+EXT=${BESLINTU_DING:-/usr/share/gnome-shell/extensions/ding@rastersoft.com}
+SRC=${BESLINTU_DING_TOUCH:-/usr/share/beslintu/ding-touch}
+FILES="app/desktopIconItem.js app/desktopGrid.js"
+MODULE=app/beslintuLongPress.js
+MARK=beslintuLongPress
+
+say() { echo "ding-touch: $*"; }
+ours() { grep -q "$MARK" "$EXT/$1" 2>/dev/null; }
+
+# Ubuntu's files back where ours are in place; drop copies left from an
+# older DING (an update replaced the files, so the copies are stale).
+unpatch() {
+  for f in $FILES; do
+    if [ -e "$EXT/$f.beslintu-orig" ]; then
+      if ours "$f"; then
+        mv -f "$EXT/$f.beslintu-orig" "$EXT/$f"
+      else
+        rm -f "$EXT/$f.beslintu-orig"
+      fi
+    fi
+  done
+  rm -f "$EXT/$MODULE"
+}
+
+if [ "${1:-}" = --remove ]; then
+  unpatch
+  exit 0
+fi
+[ -d "$EXT/app" ] || exit 0   # no Ubuntu desktop icons on this PC
+
+# DING removed (its files gone, ours left behind): clean up.
+for f in $FILES; do
+  if [ ! -e "$EXT/$f" ]; then
+    rm -f "$EXT/$MODULE" "$EXT"/app/*.beslintu-orig
+    exit 0
+  fi
+done
+
+# Already in place: only make sure the module is the current one.
+all=yes
+for f in $FILES; do ours "$f" || all=no; done
+if [ $all = yes ]; then
+  cmp -s "$SRC/beslintuLongPress.js" "$EXT/$MODULE" || cp "$SRC/beslintuLongPress.js" "$EXT/$MODULE"
+  exit 0
+fi
+
+unpatch
+if ! patch -d "$EXT" -p0 --dry-run -s -f < "$SRC/ding-touch.patch" >/dev/null 2>&1; then
+  say "the patch doesn't fit this version of Ubuntu's desktop icons; left as they are (no hold-for-menu)"
+  exit 0
+fi
+for f in $FILES; do cp -p "$EXT/$f" "$EXT/$f.beslintu-orig"; done
+cp "$SRC/beslintuLongPress.js" "$EXT/$MODULE"
+if ! patch -d "$EXT" -p0 -s -f --no-backup-if-mismatch < "$SRC/ding-touch.patch" >/dev/null 2>&1; then
+  for f in $FILES; do mv -f "$EXT/$f.beslintu-orig" "$EXT/$f"; done   # half-patched: back as a whole
+  rm -f "$EXT/$MODULE"
+  say "patching failed; Ubuntu's desktop icons put back as they were"
+fi
+exit 0
