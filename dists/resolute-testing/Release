@@ -2,19 +2,19 @@ Origin: Beslintu
 Label: Beslintu
 Suite: resolute-testing
 Codename: resolute-testing
-Date: Mon, 14 Dec 2026 12:35:58 UTC
+Date: Mon, 14 Dec 2026 14:05:20 UTC
 Architectures: amd64
 Components: main
 Description: Beslintu packages for Ubuntu 26.04, testing channel
 MD5Sum:
- 01321ef6b9f0bef501e48f673100d6a6 7934 main/binary-amd64/Packages
- ef31e23a1bc037af81898e5d3c541d57 3118 main/binary-amd64/Packages.gz
+ 274f6177af0e809048d60514ac8c24d7 8997 main/binary-amd64/Packages
+ e79bb8d9850528bbad4ed9eaeaca414b 3450 main/binary-amd64/Packages.gz
  e75efb88bce2108844b8abbc755afec0 160 main/binary-amd64/Release
 SHA1:
- 29adf5996cc0ec2d4569dca43d2274449a02c464 7934 main/binary-amd64/Packages
- b28fe5ef6b9e1d1d208a3fdd5be0f388241b2216 3118 main/binary-amd64/Packages.gz
+ fcd79283775617e0d1f456f4a7f77c145e8bbc64 8997 main/binary-amd64/Packages
+ 48c1dbbc9d7baea172338ed0902681f97a14e5b9 3450 main/binary-amd64/Packages.gz
  8a99f0e02931799f266964d81a6f6e3422d14338 160 main/binary-amd64/Release
 SHA256:
- 88365cbc217188c96562ed12344f35777a2490d19c1d45576ed1425636f9549a 7934 main/binary-amd64/Packages
- e014b56081f9aa59bf19c0de462a4e5adae5894141769501dc8edf4afe9654b5 3118 main/binary-amd64/Packages.gz
+ 4a7100e3c31fdd5d02d34d5feed0d656b628107cb9e20a8d0277ca15f15e53fb 8997 main/binary-amd64/Packages
+ d92cf88cbd975eb02824592b02aa767b2741203d1e6794fff20878f7d3f4d2db 3450 main/binary-amd64/Packages.gz
  0c971b1bef2846f5e8952325d9b9c33893662bbf071178bb25b43b17791ba479 160 main/binary-amd64/Release
