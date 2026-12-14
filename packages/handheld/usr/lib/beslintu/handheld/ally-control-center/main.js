@@ -1,9 +1,12 @@
 // Ally Control Center (beslintu-handheld, spec 021): one window with a
-// sidebar of pages; this version has Performance. Manual on or off, Manual's
-// power limit on battery and plugged in, its fan curve, CPU boost and the
-// memory given to the graphics (used after a restart, with a Restart button).
+// sidebar of pages. Performance: Manual on or off, Manual's power limit on
+// battery and plugged in, its fan curve, CPU boost and the memory given to the
+// graphics (used after a restart, with a Restart button). Controller (spec
+// 024): Automatic, Desktop or Game (the setting org.beslintu.handheld
+// controller-mode, which the controller helper follows) and what the buttons
+// do in desktop mode.
 //
-// It keeps no settings of its own: it reads the handheld helper's
+// Performance keeps no settings of its own: it reads the handheld helper's
 // /run/beslintu-handheld/status.json (on change and every 5 s) and runs
 // `pkexec /usr/lib/beslintu/handheld/handheld ...` for every change (polkit
 // lets the active local user do that without a password). What to show lives
@@ -310,6 +313,50 @@ class PerformancePage {
     }
 }
 
+class ControllerPage {
+    constructor() {
+        this.widget = new Adw.PreferencesPage();
+        const group = new Adw.PreferencesGroup({title: 'Controller',
+            description: 'The built-in controller can work the desktop like a mouse and keyboard, ' +
+                'and is a plain Xbox controller for games.'});
+        const modes = new Gtk.StringList();
+        for (const [, label] of M.CONTROLLER_MODES)
+            modes.append(label);
+        this._mode = new Adw.ComboRow({title: 'Mode', model: modes, name: 'controller-mode'});
+        group.add(this._mode);
+        this.widget.add(group);
+
+        const src = Gio.SettingsSchemaSource.get_default();
+        this._settings = src?.lookup('org.beslintu.handheld', true)
+            ? new Gio.Settings({schema_id: 'org.beslintu.handheld'}) : null;
+        if (this._settings) {
+            const sync = () => {
+                const i = M.controllerIndex(this._settings.get_string('controller-mode'));
+                this._mode.selected = i;
+                this._mode.subtitle = M.CONTROLLER_MODES[i][2];
+            };
+            this._settings.connect('changed::controller-mode', sync);
+            sync();
+            this._mode.connect('notify::selected', () => {
+                const nick = M.CONTROLLER_MODES[this._mode.selected][0];
+                if (this._settings.get_string('controller-mode') !== nick) {
+                    this._settings.set_string('controller-mode', nick);
+                    report(`controller-mode: ${nick}`);
+                }
+            });
+        } else {
+            this._mode.sensitive = false;
+        }
+
+        const map = new Adw.PreferencesGroup({title: 'In desktop mode'});
+        for (const [control, does] of M.DESKTOP_MAP) {
+            const row = new Adw.ActionRow({title: control, subtitle: does, css_classes: ['property']});
+            map.add(row);
+        }
+        this.widget.add(map);
+    }
+}
+
 class Window {
     constructor(app) {
         this._statusPath = GLib.getenv('BESLINTU_HANDHELD_STATUS') || M.STATUS_PATH;
@@ -318,23 +365,38 @@ class Window {
             default_width: 960, default_height: 700, width_request: 360, height_request: 300});
 
         this._perf = new PerformancePage(this);
+        this._controller = new ControllerPage();
+        const pages = new Gtk.Stack();
+        pages.add_named(this._perf.widget, 'performance');
+        pages.add_named(this._controller.widget, 'controller');
         const sideList = new Gtk.ListBox({css_classes: ['navigation-sidebar']});
-        const item = new Adw.ActionRow({title: 'Performance'});
-        item.add_prefix(new Gtk.Image({icon_name: 'speedometer-symbolic'}));
-        sideList.append(item);
+        const PAGES = [['performance', 'Performance', 'speedometer-symbolic'],
+            ['controller', 'Controller', 'input-gaming-symbolic']];
+        for (const [name, title, icon] of PAGES) {
+            const item = new Adw.ActionRow({title, name: `page-${name}`});
+            item.add_prefix(new Gtk.Image({icon_name: icon}));
+            sideList.append(item);
+        }
         sideList.select_row(sideList.get_row_at_index(0));
 
         const sideView = new Adw.ToolbarView({content: new Gtk.ScrolledWindow({child: sideList,
             hscrollbar_policy: Gtk.PolicyType.NEVER})});
         sideView.add_top_bar(new Adw.HeaderBar());
-        this._toasts = new Adw.ToastOverlay({child: this._perf.widget});
+        this._toasts = new Adw.ToastOverlay({child: pages});
         const contentView = new Adw.ToolbarView({content: this._toasts});
         contentView.add_top_bar(new Adw.HeaderBar());
 
+        const content = new Adw.NavigationPage({title: 'Performance', child: contentView});
         const split = new Adw.NavigationSplitView({
             sidebar: new Adw.NavigationPage({title: 'Ally Control Center', child: sideView}),
-            content: new Adw.NavigationPage({title: 'Performance', child: contentView}),
-            min_sidebar_width: 200, max_sidebar_width: 260,
+            content, min_sidebar_width: 200, max_sidebar_width: 260,
+        });
+        sideList.connect('row-selected', (_l, row) => {
+            if (!row)
+                return;
+            const [name, title] = PAGES[row.get_index()];
+            pages.visible_child_name = name;
+            content.title = title;
         });
         sideList.connect('row-activated', () => split.set_show_content(true));
         const narrow = new Adw.Breakpoint({condition: Adw.BreakpointCondition.parse('max-width: 600sp')});

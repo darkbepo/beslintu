@@ -74,5 +74,13 @@ check('toggle: in front: close', M.toggleAction(true, true), 'close');
 // What the page shows, in one line (the headless test reads it).
 check('summary', M.summary(s), 'manual=off battery=15 plugged=25 range=7-30 boost=on gpu=3 GB pending=none curve=8 points');
 
+// Controller page (spec 024): the modes in order, an unknown value as Automatic.
+check('controller: modes in order', M.CONTROLLER_MODES.map(m => m[0]), ['auto', 'desktop', 'game']);
+check('controller: index of each', ['auto', 'desktop', 'game'].map(M.controllerIndex), [0, 1, 2]);
+check('controller: unknown shows as Automatic', M.controllerIndex('odd'), 0);
+check('controller: the desktop table has every control',
+    M.DESKTOP_MAP.map(r => r[0]), ['Right stick', 'Left stick', 'A or right trigger', 'B or left trigger',
+        'X', 'Y', 'D-pad', 'View', 'Menu', 'Bumpers']);
+
 print(failed ? `${failed} FAILED` : 'ALL PASSED');
 system.exit(failed ? 1 : 0);

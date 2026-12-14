@@ -49,13 +49,21 @@ export default class X {
                 .find(w => w.get_title() === 'plain window');
             const settings = new Gio.Settings({schema_id: 'org.beslintu.handheld'});
             at(12000, () => { const w = plain(); note(`plain window: ${!!w}`); w?.activate(global.get_current_time()); });
-            at(13000, () => note(`plain window in front: game=${ext()?._game}`));
+            const tile = () => ext()?._ctlToggle;
+            const tileState = what => note(`tile ${what}: "${tile()?.subtitle}" lit=${tile()?.checked} setting=${settings.get_string('controller-mode')}`);
+            at(13000, () => { note(`plain window in front: game=${ext()?._game}`); tileState('with a plain window'); });
             at(14000, () => plain()?.make_fullscreen());
-            at(15500, () => { note(`fullscreen: game=${ext()?._game}`); shot('fullscreen'); });
+            at(15500, () => { note(`fullscreen: game=${ext()?._game}`); tileState('with it fullscreen'); shot('fullscreen'); });
             at(16000, () => plain()?.unmake_fullscreen());
             at(17500, () => note(`back in a window: game=${ext()?._game}`));
-            at(18000, () => settings.set_string('controller-mode', 'game'));
-            at(20000, () => settings.set_string('controller-mode', 'auto'));
+            at(18000, () => tile()?.emit('clicked', 0));
+            at(19000, () => tileState('after a tap'));
+            at(20000, () => {
+                Main.panel.statusArea.quickSettings.menu.open();
+                tile()?.menu.open();
+            });
+            at(20800, () => { shot('tile-menu'); tile()?._items.get('auto')?.activate(Clutter.get_current_event()); });
+            at(21500, () => { tileState('after Automatic in its menu'); Main.panel.statusArea.quickSettings.menu.close(); });
             at(22000, () => { shot('after'); shot('done'); });
             return;
         }

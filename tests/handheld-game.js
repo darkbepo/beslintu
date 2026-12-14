@@ -30,5 +30,19 @@ for (const [name, win, want] of [
     print(`${got === want ? 'PASS' : 'FAIL'}  ${name}: ${want ? 'game' : 'desktop'}`);
     failed += got !== want;
 }
+// The Controller tile.
+for (const [setting, game, sub, tap] of [
+    ['auto', false, 'Auto · Desktop', 'game'],
+    ['auto', true, 'Auto · Game', 'desktop'],
+    ['desktop', true, 'Desktop', 'game'],
+    ['game', false, 'Game', 'auto'],
+    ['game', true, 'Game', 'desktop'],
+]) {
+    const got = [G.subtitle(setting, game), G.tapSetting(setting, game)];
+    const ok = got[0] === sub && got[1] === tap;
+    print(`${ok ? 'PASS' : 'FAIL'}  tile: ${setting}, ${game ? 'a game' : 'no game'} in front: "${sub}", a tap sets ${tap}${ok ? '' : ` (got ${got})`}`);
+    failed += !ok;
+}
+
 print(failed ? `${failed} FAILED` : 'ALL PASSED');
 system.exit(failed ? 1 : 0);

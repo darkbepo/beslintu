@@ -98,3 +98,23 @@ export function summary(m) {
         `range=${m.limit.min}-${m.limit.max} boost=${b} gpu=${m.gpu.current === null ? 'none' : gpuLabel(m.gpu.current)} ` +
         `pending=${m.gpu.pending === null ? 'none' : gpuLabel(m.gpu.pending)} curve=${m.curve ? `${m.curve.length} points` : 'none'}`;
 }
+
+// Controller page (spec 024): controller-mode's values in the order shown,
+// with their labels; an unknown value shows as Auto.
+export const CONTROLLER_MODES = [
+    ['auto', 'Automatic', 'Works the desktop; a plain Xbox controller while a game is in front'],
+    ['desktop', 'Desktop', 'Always works the desktop, also in games'],
+    ['game', 'Game', 'Always a plain Xbox controller'],
+];
+
+export function controllerIndex(nick) {
+    return Math.max(0, CONTROLLER_MODES.findIndex(([n]) => n === nick));
+}
+
+// What the controller does in desktop mode, as the page lists it.
+export const DESKTOP_MAP = [
+    ['Right stick', 'Moves the pointer'], ['Left stick', 'Scrolls'],
+    ['A or right trigger', 'Click'], ['B or left trigger', 'Right-click'],
+    ['X', 'On-screen keyboard'], ['Y', 'Enter'], ['D-pad', 'Arrow keys'],
+    ['View', 'Escape'], ['Menu', 'App overview'], ['Bumpers', 'Switch windows'],
+];

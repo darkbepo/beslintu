@@ -18,3 +18,25 @@ export function isGame(win) {
     const app = (win.appId ?? '').toLowerCase();
     return GAME_CLASS.some(r => r.test(cls)) || GAME_APP.some(r => r.test(app));
 }
+
+// The Controller tile in Quick Settings: what controller-mode and a game in
+// front make of the pad ('desktop' or 'game'), the tile's subtitle, and what
+// a tap on the tile sets. The tile is lit while the controller works the
+// desktop; a tap flips that: off forces Game, on goes back to Automatic (or
+// forces Desktop while a game is in front).
+export function effective(setting, game) {
+    return setting === 'game' || (setting === 'auto' && game) ? 'game' : 'desktop';
+}
+
+export function subtitle(setting, game) {
+    const now = effective(setting, game) === 'game' ? 'Game' : 'Desktop';
+    return setting === 'auto' ? `Auto · ${now}` : now;
+}
+
+export function tapSetting(setting, game) {
+    if (effective(setting, game) === 'desktop')
+        return 'game';
+    return game ? 'desktop' : 'auto';
+}
+
+export const MODES = [['auto', 'Automatic'], ['desktop', 'Desktop'], ['game', 'Game']];

@@ -13,12 +13,14 @@
 // BESLINTU_HANDHELD_APP replace the path and commands in tests only.
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
+import GObject from 'gi://GObject';
 import Shell from 'gi://Shell';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+import {QuickMenuToggle, SystemIndicator} from 'resource:///org/gnome/shell/ui/quickSettings.js';
 import {Extension, InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as M from './menu.js';
-import {isGame} from './game.js';
+import * as G from './game.js';
 
 Gio._promisify(Gio.File.prototype, 'load_contents_async');
 Gio._promisify(Gio.Subprocess.prototype, 'wait_async');
@@ -37,6 +39,37 @@ const IFACE = `<node><interface name="org.beslintu.Handheld">
 </interface></node>`;
 const isCancel = e => e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED);
 
+// Spec 024: the Controller tile. Lit while the Ally's controller works the
+// desktop; a tap flips that, the menu picks Automatic, Desktop or Game
+// (controller-mode, which the controller helper follows).
+const ControllerToggle = GObject.registerClass(
+class ControllerToggle extends QuickMenuToggle {
+    _init(settings, gameInFront) {
+        super._init({title: 'Controller', iconName: 'input-gaming-symbolic', toggleMode: false});
+        this._settings = settings;
+        this._gameInFront = gameInFront;
+        this.menu.setHeader('input-gaming-symbolic', 'Controller');
+        this._items = new Map();
+        for (const [nick, label] of G.MODES) {
+            const item = this.menu.addAction(label, () => settings.set_string('controller-mode', nick));
+            this._items.set(nick, item);
+        }
+        this.connect('clicked', () => settings.set_string('controller-mode',
+            G.tapSetting(settings.get_string('controller-mode'), this._gameInFront())));
+        settings.connectObject('changed::controller-mode', () => this.sync(), this);
+        this.sync();
+    }
+
+    sync() {
+        const setting = this._settings.get_string('controller-mode');
+        const game = this._gameInFront();
+        this.checked = G.effective(setting, game) === 'desktop';
+        this.subtitle = G.subtitle(setting, game);
+        for (const [nick, item] of this._items)
+            item.setOrnament(nick === setting ? PopupMenu.Ornament.CHECK : PopupMenu.Ornament.NONE);
+    }
+});
+
 export default class HandheldExtension extends Extension {
     // Quick Settings builds GNOME's toggles after some async imports, maybe
     // after this runs: wait for the Power Mode one (give up after 30 s).
@@ -49,6 +82,13 @@ export default class HandheldExtension extends Extension {
         this._game = false;
         this._focusId = global.display.connect('notify::focus-window', () => this._watchFocus());
         this._watchFocus();
+        const src = Gio.SettingsSchemaSource.get_default();
+        if (src?.lookup('org.beslintu.handheld', true)) {
+            this._ctlToggle = new ControllerToggle(new Gio.Settings({schema_id: 'org.beslintu.handheld'}), () => this._game);
+            this._ctlIndicator = new SystemIndicator();
+            this._ctlIndicator.quickSettingsItems.push(this._ctlToggle);
+            Main.panel.statusArea.quickSettings.addExternalIndicator(this._ctlIndicator);
+        }
         let tries = 300;
         const find = () => Main.panel.statusArea.quickSettings._powerProfiles?._powerProfilesToggle;
         if (find()) {
@@ -121,6 +161,10 @@ export default class HandheldExtension extends Extension {
     }
 
     disable() {
+        this._ctlToggle?._settings.disconnectObject(this._ctlToggle);
+        this._ctlIndicator?.quickSettingsItems.forEach(i => i.destroy());
+        this._ctlIndicator?.destroy();
+        this._ctlToggle = this._ctlIndicator = null;
         global.display.disconnect(this._focusId);
         this._focused?.disconnectObject(this);
         this._focused = null;
@@ -167,12 +211,13 @@ export default class HandheldExtension extends Extension {
     _syncGame() {
         const w = this._focused;
         const app = w ? Shell.WindowTracker.get_default().get_window_app(w) : null;
-        const game = isGame(w && {
+        const game = G.isGame(w && {
             wmClass: w.get_wm_class(), appId: app?.get_id() ?? null, fullscreen: w.is_fullscreen(),
         });
         if (game === this._game)
             return;
         this._game = game;
+        this._ctlToggle?.sync();
         this._dbus?.emit_signal('GameInFrontChanged', new GLib.Variant('(b)', [game]));
     }
 

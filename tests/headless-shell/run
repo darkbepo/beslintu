@@ -51,8 +51,8 @@
 #             it forward from behind a game and when minimized.
 #   controller: the Ally's controller modes (spec 024): a fake Ally pad
 #             (uinput) and /sys, the real controller helper on them, a plain
-#             GTK window made fullscreen and back, controller-mode set to game
-#             and auto; the helper must follow. Needs python3-evdev (PYTHONPATH
+#             GTK window made fullscreen and back, the Controller tile tapped
+#             (Game) and its menu's Automatic; the helper and tile must follow. Needs python3-evdev (PYTHONPATH
 #             to an unpacked one works) and access to /dev/uinput.
 #   buttons:  the Ally's Armoury Crate (XF86Launch1) and Command Center (XF86Launch7)
 #             buttons (spec 021), with look-setup's shortcut and GNOME's
@@ -228,7 +228,12 @@ EOS
            sed -n 4p "$OUT/controller.txt" | grep -q "^controller: game mode (game, game in front: no" &&
            sed -n 5p "$OUT/controller.txt" | grep -q "^controller: desktop mode (auto, game in front: no" &&
            grep -qx "plain window in front: game=false" "$OUT/helper.txt" &&
-           grep -qx "fullscreen: game=true" "$OUT/helper.txt" && ! grep -q "JS ERROR" "$OUT/shell.log" ;;
+           grep -qx "fullscreen: game=true" "$OUT/helper.txt" &&
+           grep -qx 'tile with a plain window: "Auto · Desktop" lit=true setting=auto' "$OUT/helper.txt" &&
+           grep -qx 'tile with it fullscreen: "Auto · Game" lit=false setting=auto' "$OUT/helper.txt" &&
+           grep -qx 'tile after a tap: "Game" lit=false setting=game' "$OUT/helper.txt" &&
+           grep -qx 'tile after Automatic in its menu: "Auto · Desktop" lit=true setting=auto' "$OUT/helper.txt" &&
+           ! grep -q "JS ERROR" "$OUT/shell.log" ;;
     quick) grep -q "^Quick Settings: .* on screen: true" "$OUT/helper.txt" &&
            grep -q "^with the power menu: .* on screen: true" "$OUT/helper.txt" &&
            grep -qx "Power Off on screen: true" "$OUT/helper.txt" && ! grep -q "JS ERROR" "$OUT/shell.log" ;;

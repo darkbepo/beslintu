@@ -483,12 +483,21 @@ receives them as ordinary system updates.
   d-pad arrows, View Escape, Menu Super, RB/LB Alt+Tab forward and back
   (Alt held 0.8 s after the last bumper, A picks at once). In game mode it
   lets go and sends nothing. `controller-mode` (`org.beslintu.handheld`:
-  auto, desktop, game) picks; in auto, a game window in front means game.
+  auto, desktop, game) picks; in auto, a game window in front means game:
+  the handheld extension follows the focused window (Steam, `steam_app_*`,
+  Proton, umu, `*.exe`, Wine, gamescope, or anything fullscreen; `game.js`)
+  and says so on the shell's bus (`GameInFront`, `GameInFrontChanged` at
+  `/org/beslintu/Handheld`), which the helper asks at start and follows. A
+  **Controller** tile in Quick Settings is lit while the controller works the
+  desktop (subtitle "Auto · Desktop", "Desktop", "Game"); a tap flips that,
+  its menu picks Automatic, Desktop or Game. Ally Control Center has a
+  Controller page with the same choice and the desktop table.
   The pad is the user's through systemd's joystick rule and uinput through
   the package's own Ally-only udev rule (uaccess; Steam has one too), so no
   root part. A pad plugged into the Ally
   is removable and left alone. The rules are a pure core tested with
-  recorded events (`tests/controller.py`).
+  recorded events (`tests/controller.py`); `tests/headless-shell/run
+  controller` runs the extension and the real helper on a fake Ally pad.
 - Quiet boot (`beslintu-base`, every machine): kernel options in
   `/etc/default/grub.d/80-beslintu-quiet.cfg`, appended after Ubuntu's and
   the owner's own, hide the text the splash doesn't cover (`loglevel=3`,
