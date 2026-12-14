@@ -269,11 +269,14 @@ receives them as ordinary system updates.
   `beslintu-look`): on Beslintu's eclipse wallpaper (shown as "zoom"), two
   copies of the corona, cut from the lock image by
   `scripts/make-living-wallpaper`, turn opposite ways over the picture's own
-  corona (150°/min and 90°/min) and breathe (±55 % over 5 s), 10 times a
-  second (round 2 of the prototype, "Middle"). The picture's 300 brightest stars
-  (above the hills, clear of the glare) twinkle, each with its own rhythm,
-  and drift: the sky turns clockwise round the sun once in 3 hours (at most
-  about 1 px/s on screen). Over each star's place in the picture lies the
+  corona (240°/min and 144°/min), breathe (±55 % over 5 s) and swell with
+  each breath (the first copy up to 8 %, the second 4 %; the corona picture's
+  disc is transparent, so the black disc keeps its size), 10 times a second
+  (round 3: the owner's "Middle" from the prototype, made stronger on the real
+  screen). The picture's 300 brightest stars (above the hills, clear of the
+  glare) twinkle, each with its own rhythm, and swirl clockwise round the sun,
+  every star at the same speed, 6 picture px a second (about 3 px/s on a
+  3440x1440 screen), fading out over the last 30 px of each part of its way. Over each star's place in the picture lies the
   sky behind it (from a median filter), which hides it once faded in; the
   star itself is a picture of the star alone (on transparent, made so that
   over its own sky it gives the star back) that moves along its circle,

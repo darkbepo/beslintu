@@ -16,15 +16,19 @@ nothing that flashes or begs for attention.
 A Beslintu GNOME Shell extension in `beslintu-look`, the living wallpaper,
 that animates the default eclipse wallpaper in place. The look was settled
 with the owner in a throwaway prototype (variant B, "swirling corona"), then
-made livelier after the first release (round 2, example "Middle"):
+made livelier after the first release (round 2, example "Middle") and
+stronger again after the second (round 3, tuned on the owner's own screen:
+round 2 had to be looked for to be noticed):
 - **Corona:** two copies of the corona's rays turn in opposite directions
-  (150°/min and 90°/min, at full strength), so the streamers clearly slide
-  over each other, and the corona breathes (±55 % over 5 s). The black disc
-  stays black.
+  (240°/min and 144°/min), so the streamers clearly slide over each other,
+  and the corona breathes (±55 % over 5 s), swelling by up to 8 % with each
+  breath, so it is seen from the corner of the eye. The black disc stays
+  black and the same size.
 - **Stars:** the picture's own bright stars twinkle (each its own slow
-  rhythm) and drift very slowly round the sun, clockwise, as if the sky
-  turned: a star 600 picture px from the sun goes once round in 3 hours (on
-  screen at most about 1 px a second, the outermost stars on a large screen). They pass behind the black disc and fade
+  rhythm) and swirl slowly round the sun, clockwise, every star at the same
+  speed, 6 picture px a second (about 3 px/s on a 3440x1440 screen, 1-3.4
+  px/s on others): the stars near the sun go round in a few minutes, the far
+  ones in about an hour. They pass behind the black disc and fade
   in the corona's glare. Stars sinking behind the hills on the right rise
   again from the hills on the left, at the same distance from the sun, like
   the real night sky, so the sky never empties. Faint stars stay still.
@@ -164,7 +168,7 @@ made livelier after the first release (round 2, example "Middle"):
   frame rate per mode and event; scheduler order, weights over many draws
   with a seeded random source, one at a time, intervals; placement never on
   the sun or below the ridge for many random tries on several screen sizes
-  (16:9, 16:10, 21:9, 3:2) and scales; drift: speed on screen about 1 px/s at most,
+  (16:9, 16:10, 21:9, 3:2) and scales; drift: every star at STAR_SPEED, on screen 0.8-4 px/s,
   no star visible on the disc or below the ridge, the number of visible
   stars and their spread over the sky about the same after 1, 3 and 12
   simulated hours as at the start; reactions: zero far from an event and

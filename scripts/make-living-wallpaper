@@ -8,9 +8,11 @@ image or the login eclipse's sprite; the outputs are committed.
 Needs only Pillow.
 
   corona.png   the login eclipse's sprite (the sun and its glow on a
-               transparent background, the disc solid black), cropped to the
-               part the animation turns and faded out towards its edge, so a
-               turned copy drawn over the wallpaper has no seam.
+               transparent background), cropped to the part the animation
+               turns and faded out towards its edge, so a turned copy drawn
+               over the wallpaper has no seam. The disc is transparent, so a
+               copy grown a little as the corona breathes never covers the
+               wallpaper's own black disc with a larger one.
   corona.json  where it goes: the disc's centre and the copy's size in the
                wallpaper's own pixels, and the wallpaper's size; and a
                fingerprint, the area around the sun at 1/20 size in grey, so
@@ -118,7 +120,9 @@ def main():
     for y in range(n):
         for x in range(n):
             d = ((x - c) ** 2 + (y - c) ** 2) ** 0.5 / (n / 2)
-            mp[x, y] = round(255 * max(0.0, fade_at(d)))
+            # the disc itself transparent, its edge over 2 px
+            inside = min(1.0, max(0.0, (((x - c) ** 2 + (y - c) ** 2) ** 0.5 - (meta['r'] - 2)) / 2))
+            mp[x, y] = round(255 * max(0.0, fade_at(d)) * inside)
     r, g, b, a = crop.split()
     out = Image.merge('RGBA', (r, g, b, ImageChops.multiply(a, mask)))
     os.makedirs(OUT, exist_ok=True)

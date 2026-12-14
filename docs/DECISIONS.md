@@ -384,3 +384,10 @@ same at any frame rate and are tested without a Shell. A star's move is cut
 to its distance from the sun and the ridge rather than dropped, so it never
 jumps; brightness above full shows as a slightly larger star, since an
 actor's opacity stops at 255.
+
+## 0056: The stars swirl at one speed and the corona swells, so the motion is seen without looking for it
+After round 2 was released (spec 020) the owner saw no star move and had to
+look hard to see the corona change. A rigid turn of the sky moves the stars
+near the sun slowest, where the eye is drawn, so now every star moves at
+6 picture px a second, and the turning corona also grows and shrinks with
+its breath, since a change of size is what peripheral vision notices.

@@ -664,6 +664,7 @@ export default class LivingWallpaper extends Extension {
             l.copies.forEach((copy, i) => {
                 copy.rotation_angle_z = now[i].angle;
                 copy.opacity = now[i].opacity;
+                copy.set_scale(now[i].scale, now[i].scale);
             });
             const fadeIn = Motion.starFadeIn(l.t);
             for (const s of l.stars) {

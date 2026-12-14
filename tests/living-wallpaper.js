@@ -96,16 +96,17 @@ const at = t => ST.stars.map((_, i) => M.starAt(arcs[i], SI.disc, ST.ridge, t, S
 const a0 = at(0);
 check('at t=0 every star is at its own place, fully shown', a0.every((p, i) => Math.hypot(p.x - ST.stars[i][0], p.y - ST.stars[i][1]) < 0.01 && p.fade === 1), true);
 check('stars turn clockwise: right of the sun they sink, left of it they rise',
-    ST.stars.map((st, i) => [st, M.starAt(arcs[i], SI.disc, ST.ridge, 600000, SI.image)]).filter(([st, p]) => p.fade > 0 && Math.abs(st[1] - dcy) < 200)
+    ST.stars.map((st, i) => [st, M.starAt(arcs[i], SI.disc, ST.ridge, 20000, SI.image)]).filter(([st, p]) => p.fade > 0 && Math.abs(st[1] - dcy) < 200)
         .every(([st, p]) => (st[0] > dcx) === (p.y > st[1])), true);
-let fastest = 0;
+// every star at the same speed: on screen 0.8-3.4 px/s (seen without looking for it, never a rush)
+const speeds = [];
 for (const [w, h] of [[2560, 1440], [2560, 1600], [3440, 1440], [2256, 1504], [1920, 1080], [1280, 800]])
-    for (const sc of [1, 1.25, 1.5, 2]) {
-        const c = M.cover({x: 0, y: 0, width: w / sc, height: h / sc}, SI.image);
-        fastest = Math.max(fastest, ...arcs.map(a => a.r * 2 * Math.PI / M.STAR_LAP_MS * 1000 * c.scale));
-    }
-// the outermost stars on a 2560x1600 screen at 1x reach 1.1 px/s; the rest slower
-check(`stars drift at most about 1 px a second on 24 screens (fastest ${fastest.toFixed(2)})`, fastest <= 1.15, true);
+    for (const sc of [1, 1.25, 1.5, 2])
+        speeds.push(M.STAR_SPEED * M.cover({x: 0, y: 0, width: w / sc, height: h / sc}, SI.image).scale);
+const fastest = Math.max(...speeds);
+const moved10 = Math.hypot(at(10000)[5].x - a0[5].x, at(10000)[5].y - a0[5].y);
+check(`a star moves STAR_SPEED px in a second (${(moved10 / 10).toFixed(2)})`, Math.abs(moved10 / 10 - M.STAR_SPEED) < 0.05, true);
+check(`stars drift 0.8-4 px a second on 24 screens (${Math.min(...speeds).toFixed(2)}-${fastest.toFixed(2)})`, Math.min(...speeds) >= 0.8 && fastest <= 4, true);
 let bad = 0, jumps = 0;
 for (let t = 0; t < 12 * 3600000; t += 97000) {
     const p = at(t), q = at(t + 100);
@@ -114,11 +115,11 @@ for (let t = 0; t < 12 * 3600000; t += 97000) {
             bad++;
         // where it passes from one part of its circle to the next it has
         // faded to under 1 % (less than one step of light): not shown
-        if (s.fade > 0.02 && q[i].fade > 0.02 && Math.hypot(s.x - q[i].x, s.y - q[i].y) > 0.5)
+        if (s.fade > 0.02 && q[i].fade > 0.02 && Math.hypot(s.x - q[i].x, s.y - q[i].y) > M.STAR_SPEED / 10 + 0.05)
             jumps++;
         // off the picture a star is off the screen: it may pass from 1 to 0 there
         const onPic = u => u.x >= 0 && u.y >= 0 && u.x < SI.image[0] && u.y < SI.image[1];
-        if (onPic(s) && onPic(q[i]) && Math.abs(s.fade - q[i].fade) > 0.05)
+        if (onPic(s) && onPic(q[i]) && Math.abs(s.fade - q[i].fade) > M.STAR_SPEED / 10 * 1.75 / 12 + 0.01)
             jumps++;
     });
 }
@@ -343,14 +344,16 @@ const c0 = M.corona(0), c60 = M.corona(60000);
 check('two copies', c0.length, 2);
 check('at the start, unturned and invisible: the still picture', c0.map(c => [c.angle, c.opacity]), [[0, 0], [0, 0]]);
 check('fading in after 1.5 s (half of the same breath 5 s later)', M.corona(1500).every(c => c.opacity > 0) && Math.abs(M.corona(1500)[0].opacity - M.corona(6500)[0].opacity / 2) <= 1, true);
-check('after a minute: 150° one way, 90° the other', c60.map(c => Math.round(c.angle)), [150, 270]);
+check('after a minute: 240° one way, 144° the other', c60.map(c => Math.round(c.angle)), [240, 216]);
 check('angles stay within 0..360 after a long time', M.corona(3.6e9).every(c => c.angle >= 0 && c.angle < 360), true);
 let lo = 255, hi = 0;
 for (let t = 5000; t < 10000; t += 50) {
     const o = M.corona(t)[0].opacity;
     lo = Math.min(lo, o); hi = Math.max(hi, o);
 }
-check('first copy breathes deeply, between about 69 and 237', [Math.abs(lo - 69) <= 2, Math.abs(hi - 237) <= 2], [true, true]);
+check(`first copy breathes deeply, from about 80 to fully there (${lo}-${hi})`, [Math.abs(lo - 80) <= 2, hi], [true, 255]);
+const sc = [0, 1250, 2500, 3750].map(t => M.corona(t).map(c => +c.scale.toFixed(3)));
+check('the corona swells with each breath: first copy 1-1.08, second 1-1.04', sc, [[1.04, 1.02], [1.08, 1.04], [1.04, 1.02], [1, 1]]);
 check('second copy is fainter', M.corona(1234).every((c, i, a) => i === 0 || c.opacity < a[0].opacity), true);
 check('breath repeats every 5 s', M.corona(8750)[0].opacity === M.corona(13750)[0].opacity, true);
 check('frame rate is 10', M.FPS, 10);

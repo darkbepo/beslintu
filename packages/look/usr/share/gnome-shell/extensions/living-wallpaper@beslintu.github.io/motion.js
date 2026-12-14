@@ -146,19 +146,24 @@ export function coronaBox(screen, info) {
 }
 
 // The two turning copies of the corona at time t (ms): angle in degrees,
-// opacity 0..255. From the prototype's round 2 ("Middle"): the rays turn
-// 150°/min, a second copy the other way at 0.6 x the speed and 0.7 x the
-// strength, both at full (x 0.6) strength, breathing ±55 % over 5 s.
+// opacity 0..255 and scale. Round 3 (the owner found round 2's "Middle" too
+// faint to notice without looking for it): the rays turn 240°/min, a second
+// copy the other way at 0.6 x the speed and 0.7 x the strength, breathing
+// ±55 % over 5 s (x 0.7, so the first copy is fully there at the top of
+// each breath), and growing with each breath, the first copy by up to 8 %,
+// the second by 4 %: the corona swells and settles, seen from the corner of
+// the eye. The picture's disc is transparent, so the black disc stays.
 // The copies fade in over the first 3 s, so the start looks exactly like the
 // still picture.
-const RAYS = 150, STRENGTH = 1, BREATH = 0.55, BREATH_MS = 5000, FADE_IN_MS = 3000;
-const COPIES = [[1, 1], [-0.6, 0.7]];
+const RAYS = 240, STRENGTH = 0.7, BREATH = 0.55, BREATH_MS = 5000, FADE_IN_MS = 3000;
+const COPIES = [[1, 1, 0.08], [-0.6, 0.7, 0.04]];   // speed, strength, growth
 export function corona(t) {
-    const breath = 1 + BREATH * Math.sin(2 * Math.PI * t / BREATH_MS);
+    const b = Math.sin(2 * Math.PI * t / BREATH_MS), breath = 1 + BREATH * b;
     const fade = Math.min(1, Math.max(0, t / FADE_IN_MS));
-    return COPIES.map(([speed, k]) => ({
+    return COPIES.map(([speed, k, grow]) => ({
         angle: ((speed * RAYS * t / 60000) % 360 + 360) % 360,
-        opacity: Math.round(255 * fade * Math.min(1, STRENGTH * k * breath * 0.6)),
+        opacity: Math.round(255 * fade * Math.min(1, STRENGTH * k * breath)),
+        scale: 1 + grow * (1 + b) / 2,
     }));
 }
 
@@ -181,14 +186,16 @@ export function twinkle(t, [, , near, f, ph]) {
     return {bright: Math.round(255 * Math.max(0, a)), dark: Math.round(255 * Math.max(0, -a))};
 }
 
-// The stars drift (ticket 09): the whole sky turns slowly clockwise round the
-// sun, once in 3 hours (round 2, "Middle"). A star keeps its distance from
-// the sun. Only the parts of its circle on the picture and above the hills
+// The stars drift (ticket 09): they swirl clockwise round the sun, every star
+// at the same speed, STAR_SPEED picture px a second (round 3: about 3 px/s on
+// a 3440x1440 screen, so it is seen without looking for it; the stars near
+// the sun go round in a few minutes, the far ones in about an hour). A star
+// keeps its distance from the sun. Only the parts of its circle on the picture and above the hills
 // count: where it sinks behind the hills it fades out, where it leaves the
 // picture (always off screen, since the picture covers the screen) it just
 // goes on, and it comes back where its circle next rises out of the hills or
 // comes back onto the picture, so the sky never empties. Picture px.
-export const STAR_LAP_MS = 3 * 3600000;
+export const STAR_SPEED = 6;
 const RIDGE_HIDE = 16, RIDGE_FADE = 12, ARC_STEP = 0.002;   // px above the ridge: gone / fading
 // The ridge's height at x, between its samples (every ridge.step px) a
 // straight line, so nothing following it jumps.
@@ -251,12 +258,13 @@ export function starArc([x, y], [cx, cy], ridge, [w] = [Infinity], cell = 25) {
 // near the hills, 0 off the picture).
 export function starAt(arc, [cx, cy], ridge, t, [w, h] = [Infinity, Infinity]) {
     const {r, parts, total} = arc;
-    let th = arc.th0;
+    let th = arc.th0, toEnd = Infinity;
     if (total > 0) {
-        let s = (((arc.s0 + 2 * Math.PI * t / STAR_LAP_MS) % total) + total) % total;
+        let s = (((arc.s0 + STAR_SPEED * t / 1000 / r) % total) + total) % total;
         for (const [p, q] of parts) {
             if (s <= q - p) {
                 th = p + s;
+                toEnd = arc.whole ? Infinity : Math.min(s, q - p - s) * r;
                 break;
             }
             s -= q - p;
@@ -265,7 +273,9 @@ export function starAt(arc, [cx, cy], ridge, t, [w, h] = [Infinity, Infinity]) {
     const x = cx + r * Math.cos(th), y = cy + r * Math.sin(th);
     if (x < 0 || x >= w || y < 0 || y >= h)
         return {x, y, fade: 0};
-    const fade = arc.whole ? 1 : Math.min(1, Math.max(0, (ridgeY(ridge, x) - RIDGE_HIDE - y) / RIDGE_FADE));
+    // and to nothing over the last 30 px of each part of its way, so passing on
+    // to the next part never shows (a frame's step reaches into the fade)
+    const fade = arc.whole ? 1 : Math.min(1, Math.max(0, (ridgeY(ridge, x) - RIDGE_HIDE - y) / RIDGE_FADE), toEnd / 30);
     return {x, y, fade};
 }
 
