@@ -57,6 +57,16 @@ enable_once look-setup-12 living-wallpaper@beslintu.github.io
 # 14: Super+Shift+D hides the desktop icons and cards (spec 022).
 enable_once look-setup-14 desktop-items@beslintu.github.io
 
+# 16: on a PC with a touchscreen, one tap opens things in Files and on the
+# desktop, which follows Files' setting (spec 023). Set once, so a later
+# choice in Files' preferences stays; checked at each login until then, so a
+# touchscreen added later counts too.
+if [ ! -e "$STATE/look-setup-16" ] &&
+   udevadm info --export-db 2>/dev/null | grep -q '^E: ID_INPUT_TOUCHSCREEN=1$'; then
+  gsettings set org.gnome.nautilus.preferences click-policy "'single'" &&
+    : > "$STATE/look-setup-16"
+fi
+
 # Adds custom shortcut $2 (dconf folder name) once (marker $1): name $3,
 # command $4, keys $5; skipped where the user already uses any of the keys
 # given after it ($5 included). It shows in Settings > Keyboard, where it can

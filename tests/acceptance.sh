@@ -736,6 +736,16 @@ rm -f /tmp/u/.local/state/beslintu/look-setup-8; printf "%s" "['System', 'Utilit
 check "look login script: System Tools folder instead of System and Utilities, own folders kept" bash -c "grep -qx \"\['MyOwn', 'Beslintu-System-Tools'\]\" /tmp/ks/folder-children && grep -q org.gnome.Logs.desktop /tmp/ks/apps && test -s /usr/share/desktop-directories/Beslintu-System-Tools.directory"
 printf "%s" "['MyOwn']" > /tmp/ks/folder-children; look
 check "look login script: a removed System Tools folder stays gone" grep -qx "\['MyOwn'\]" /tmp/ks/folder-children
+# Spec 023: one tap opens things (Files and the desktop) on a touchscreen PC.
+# A udevadm stub says whether there is one; container has none of its own.
+printf '#!/bin/sh\n[ -e /tmp/ks/touch ] && echo E: ID_INPUT_TOUCHSCREEN=1\necho E: ID_INPUT_KEY=1\n' > /tmp/ks/udevadm; chmod +x /tmp/ks/udevadm
+rm -f /tmp/ks/click-policy; look
+check "look login script: no touchscreen, Files' click setting untouched" test ! -e /tmp/ks/click-policy
+: > /tmp/ks/touch; look
+check "look login script: touchscreen, one tap opens things (Files and desktop)" grep -qx "'single'" /tmp/ks/click-policy
+printf "%s" "'double'" > /tmp/ks/click-policy; look
+check "look login script: double-click chosen later stays" grep -qx "'double'" /tmp/ks/click-policy
+rm -f /tmp/ks/touch /tmp/ks/udevadm
 check "look login script starts at login" grep -qx 'Exec=/usr/lib/beslintu/look-setup' /etc/xdg/autostart/beslintu-look-setup.desktop
 # TV colour (spec 007): full range on TVs that can show it; logic tested with gjs.
 TVC=/usr/lib/beslintu/tv-colour
