@@ -439,6 +439,16 @@ receives them as ordinary system updates.
   (`tests/ally-control-center.js`); `tests/headless-shell/run ally-app`
   changes a limit by keyboard and toggles it in front, closed, behind a game
   and minimized.
+  **The Ally's buttons** (Linux 7.0, the N-KEY Device): Armoury Crate sends
+  `KEY_PROG1` (XF86Launch1), Command Center `KEY_F16` (XF86Launch7 in the
+  keymap), both back paddles `KEY_F15` (XF86Launch6, the same code, so not
+  used). No hwdb is needed. Armoury Crate is a custom shortcut "Ally Control
+  Center" running `ally-control-center --toggle`, added once per user by
+  look-setup where the app is installed (changeable in Settings > Keyboard);
+  Command Center is added to GNOME's own Quick Settings shortcut by the
+  package's gschema override, next to Super+S. Neither works on the lock
+  screen. `tests/headless-shell/run buttons` presses them with GNOME's
+  shortcut daemon running.
 - Quiet boot (`beslintu-base`, every machine): kernel options in
   `/etc/default/grub.d/80-beslintu-quiet.cfg`, appended after Ubuntu's and
   the owner's own, hide the text the splash doesn't cover (`loglevel=3`,

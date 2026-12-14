@@ -431,3 +431,6 @@ Hiding the desktop icons and cards (spec 022) leaves DING and the cards
 running and only makes them see-through and unclickable: turning DING off
 is slow to undo and changes the user's extension list, and the cards
 already show and hide themselves by what they have to show.
+
+## 0060: The Armoury Crate button is a custom shortcut added by look-setup
+Spec 021 named a gschema override for both buttons, but custom shortcuts live at per-shortcut dconf paths that overrides can't set. Like Ctrl+Shift+Esc, look-setup adds it once per user (changeable or removable in Settings > Keyboard, never added back); the Command Center button joins GNOME's own Quick Settings shortcut, which an override can set.
