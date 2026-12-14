@@ -1,7 +1,8 @@
 # 04: Ally Control Center with its Performance page
 
-Status: ready-for-agent
-Blocked by: 01
+Status: in-progress
+Blocked by: None
+Claimed by: Claude Code · manly-nvme · 2026-12-14 14:25
 Milestone: M14
 Goals: G10, G2
 

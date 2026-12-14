@@ -68,7 +68,7 @@
 ## M14: Ally Control Center
 - Goals: G10, G8, G1, G2
 - Done when: every Armoury Crate feature on the ROG Ally has an equal or better match in Beslintu, in this order: performance modes, TDP and fans; controller and buttons; lighting and battery; quick menu and firmware updates (one spec each). The Armoury Crate and Command Center buttons do something useful out of the box (spec 021).
-- Status: planned
+- Status: active
 
 ## M15: Living wallpaper
 - Goals: G3, G2
