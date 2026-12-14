@@ -18,6 +18,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {Extension, InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as M from './menu.js';
+import {isGame} from './game.js';
 
 Gio._promisify(Gio.File.prototype, 'load_contents_async');
 Gio._promisify(Gio.Subprocess.prototype, 'wait_async');
@@ -27,8 +28,12 @@ const APP = 'org.beslintu.AllyControlCenter.desktop';
 
 // `ally-control-center --toggle` (the Armoury Crate button) asks the shell
 // first: Wayland lets only the shell bring a window forward over a game.
+// The controller helper (spec 024) asks GameInFront at start and follows
+// GameInFrontChanged: a game in front makes the Ally's pad a plain Xbox pad.
 const IFACE = `<node><interface name="org.beslintu.Handheld">
   <method name="ToggleApp"/>
+  <method name="GameInFront"><arg type="b" direction="out"/></method>
+  <signal name="GameInFrontChanged"><arg type="b"/></signal>
 </interface></node>`;
 const isCancel = e => e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED);
 
@@ -36,8 +41,14 @@ export default class HandheldExtension extends Extension {
     // Quick Settings builds GNOME's toggles after some async imports, maybe
     // after this runs: wait for the Power Mode one (give up after 30 s).
     enable() {
-        this._dbus = Gio.DBusExportedObject.wrapJSObject(IFACE, {ToggleApp: () => this._toggleApp()});
+        this._dbus = Gio.DBusExportedObject.wrapJSObject(IFACE, {
+            ToggleApp: () => this._toggleApp(),
+            GameInFront: () => this._game,
+        });
         this._dbus.export(Gio.DBus.session, '/org/beslintu/Handheld');
+        this._game = false;
+        this._focusId = global.display.connect('notify::focus-window', () => this._watchFocus());
+        this._watchFocus();
         let tries = 300;
         const find = () => Main.panel.statusArea.quickSettings._powerProfiles?._powerProfilesToggle;
         if (find()) {
@@ -110,6 +121,11 @@ export default class HandheldExtension extends Extension {
     }
 
     disable() {
+        global.display.disconnect(this._focusId);
+        this._focused?.disconnectObject(this);
+        this._focused = null;
+        if (this._game)
+            this._dbus?.emit_signal('GameInFrontChanged', new GLib.Variant('(b)', [false]));
         this._dbus?.unexport();
         this._dbus = null;
         if (this._waitId)
@@ -134,6 +150,30 @@ export default class HandheldExtension extends Extension {
         this._toggle = this._section = this._manualItem = this._appItem = null;
         this._signals = this._itemIds = this._injections = this._monitor = this._cancel = this._timer = null;
         toggle._sync();   // GNOME's own look back
+    }
+
+    // Spec 024: follow the focused window (and its fullscreen state and
+    // class, which can change after it maps) and tell the controller helper.
+    _watchFocus() {
+        this._focused?.disconnectObject(this);
+        this._focused = global.display.focus_window;
+        this._focused?.connectObject(
+            'notify::fullscreen', () => this._syncGame(),
+            'notify::wm-class', () => this._syncGame(),
+            'unmanaged', () => { this._focused = null; this._syncGame(); }, this);
+        this._syncGame();
+    }
+
+    _syncGame() {
+        const w = this._focused;
+        const app = w ? Shell.WindowTracker.get_default().get_window_app(w) : null;
+        const game = isGame(w && {
+            wmClass: w.get_wm_class(), appId: app?.get_id() ?? null, fullscreen: w.is_fullscreen(),
+        });
+        if (game === this._game)
+            return;
+        this._game = game;
+        this._dbus?.emit_signal('GameInFrontChanged', new GLib.Variant('(b)', [game]));
     }
 
     _profile() {

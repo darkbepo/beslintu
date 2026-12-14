@@ -526,7 +526,9 @@ check "the person at the Ally changes settings without a password (polkit)" bash
 check "Manual reapplied at boot (unit enabled, only with asus-armoury)" bash -c 'test -L /etc/systemd/system/multi-user.target.wants/beslintu-handheld.service && grep -qx "ConditionPathExists=/sys/class/firmware-attributes/asus-armoury" /usr/lib/systemd/system/beslintu-handheld.service'
 check "... on charger change (udev) and after sleep" bash -c 'grep -q "beslintu-handheld-reapply.service" /usr/lib/udev/rules.d/90-beslintu-handheld.rules && test -x /usr/lib/systemd/system-sleep/beslintu-handheld && test -e /usr/lib/systemd/system/beslintu-handheld-reapply.service'
 HHX=/usr/share/gnome-shell/extensions/handheld@beslintu.github.io
-check "Power Mode additions installed, support GNOME Shell 50" python3 -c "import json,os,sys; m=json.load(open('$HHX/metadata.json')); sys.exit(not (m['uuid']=='handheld@beslintu.github.io' and '50' in m['shell-version'] and all(os.path.getsize('$HHX/'+f) for f in ['extension.js','menu.js'])))"
+check "Power Mode additions installed, support GNOME Shell 50" python3 -c "import json,os,sys; m=json.load(open('$HHX/metadata.json')); sys.exit(not (m['uuid']=='handheld@beslintu.github.io' and '50' in m['shell-version'] and all(os.path.getsize('$HHX/'+f) for f in ['extension.js','menu.js','game.js'])))"
+OUT=$(gjs -m /tests/handheld-game.js $HHX 2>&1); RC=$?
+if [ $RC -eq 0 ]; then pass "controller: which windows count as a game (gjs)"; else fail "controller: which windows count as a game (gjs)"; grep FAIL <<<"$OUT"; fi
 OUT=$(gjs -m /tests/handheld-menu.js $HHX 2>&1); RC=$?
 if [ $RC -eq 0 ]; then pass "Power Mode additions: what the menu shows and runs (gjs)"; else fail "Power Mode additions: what the menu shows and runs (gjs)"; grep FAIL <<<"$OUT"; fi
 rm -rf /tmp/u; mkdir -p /tmp/u /tmp/ks

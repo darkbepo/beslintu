@@ -1,5 +1,5 @@
 #!/bin/bash
-# tests/headless-shell/run [keyboard|lock|brave|ssh|rename|desktop|fans|fans-bios|volume|names|clipboard|wallpaper|handheld|ally-app|buttons|quick] [OUTDIR]: starts a throwaway
+# tests/headless-shell/run [keyboard|lock|brave|ssh|rename|desktop|fans|fans-bios|volume|names|clipboard|wallpaper|handheld|ally-app|buttons|quick|controller] [OUTDIR]: starts a throwaway
 # headless GNOME Shell (1280x800) with Beslintu's extensions and settings
 # straight from packages/, drives it with a helper extension and saves
 # before.png / after.png (and helper.txt) in OUTDIR. Needs gnome-shell on
@@ -49,6 +49,11 @@
 #             helper with the new watts; --toggle (through the handheld
 #             extension) closes it in front, opens it when closed, and brings
 #             it forward from behind a game and when minimized.
+#   controller: the Ally's controller modes (spec 024): a fake Ally pad
+#             (uinput) and /sys, the real controller helper on them, a plain
+#             GTK window made fullscreen and back, controller-mode set to game
+#             and auto; the helper must follow. Needs python3-evdev (PYTHONPATH
+#             to an unpacked one works) and access to /dev/uinput.
 #   buttons:  the Ally's Armoury Crate (XF86Launch1) and Command Center (XF86Launch7)
 #             buttons (spec 021), with look-setup's shortcut and GNOME's
 #             shortcut daemon: they open and close Ally Control Center and
@@ -216,6 +221,14 @@ EOS
               grep -qx "toggle while minimized: shown focused=true attention=false" "$OUT/helper.txt" &&
               [ "$(grep -cx "toggle: by the shell" "$OUT/acc.txt")" = 4 ] &&
               ! grep -q "JS ERROR\|Gjs-CRITICAL\|Gtk-CRITICAL" "$OUT/shell.log" "$OUT/acc-app.log" ;;
+    controller) [ "$(grep -c "^controller: " "$OUT/controller.txt")" = 5 ] &&
+           grep -q "^controller: desktop mode (auto, game in front: no, pad: /dev/input/event" "$OUT/controller.txt" &&
+           sed -n 2p "$OUT/controller.txt" | grep -q "^controller: game mode (auto, game in front: yes" &&
+           sed -n 3p "$OUT/controller.txt" | grep -q "^controller: desktop mode (auto, game in front: no" &&
+           sed -n 4p "$OUT/controller.txt" | grep -q "^controller: game mode (game, game in front: no" &&
+           sed -n 5p "$OUT/controller.txt" | grep -q "^controller: desktop mode (auto, game in front: no" &&
+           grep -qx "plain window in front: game=false" "$OUT/helper.txt" &&
+           grep -qx "fullscreen: game=true" "$OUT/helper.txt" && ! grep -q "JS ERROR" "$OUT/shell.log" ;;
     quick) grep -q "^Quick Settings: .* on screen: true" "$OUT/helper.txt" &&
            grep -q "^with the power menu: .* on screen: true" "$OUT/helper.txt" &&
            grep -qx "Power Off on screen: true" "$OUT/helper.txt" && ! grep -q "JS ERROR" "$OUT/shell.log" ;;
@@ -280,6 +293,9 @@ case $SCENARIO in
   fans|fans-bios) EXT="'fans@beslintu.github.io'" ;;
   handheld) EXT="'handheld@beslintu.github.io'" ;;
   ally-app) EXT="'handheld@beslintu.github.io'" ;;
+  controller) EXT="'handheld@beslintu.github.io'"
+    python3 -c "import evdev" 2>/dev/null || { echo "controller: needs python3-evdev (PYTHONPATH=... for an unpacked one)" > "$OUT/helper.txt"; }
+    test -w /dev/uinput || echo "controller: needs access to /dev/uinput" >> "$OUT/helper.txt" ;;
   quick) EXT="'dash-to-panel@jderose9.github.com','handheld@beslintu.github.io','desktop-items@beslintu.github.io','gjsosk@vishram1123.com','volume-boost@beslintu.github.io'" ;;
   buttons) EXT="'handheld@beslintu.github.io'"
     "$REPO/packages/look/usr/lib/beslintu/look-setup" ;;
@@ -317,6 +333,15 @@ if [ "$SCENARIO" = brave ]; then
   printf '<title>field</title><input autofocus style="position:fixed;inset:0;width:100%%;height:100%%">' > "$XDG_RUNTIME_DIR/field.html"
   WAYLAND_DISPLAY=wayland-0 brave-browser --user-data-dir="$XDG_RUNTIME_DIR/brave" --no-first-run --password-store=basic \
     ${BRAVE_ARGS:-} "file://$XDG_RUNTIME_DIR/field.html" > "$OUT/brave.log" 2>&1 &
+fi
+if [ "$SCENARIO" = controller ]; then
+  # A fake Ally pad (uinput) and /sys, the real controller helper on them,
+  # and a plain GTK window for the helper extension to make fullscreen.
+  python3 "$REPO/tests/headless-shell/fake-ally-pad.py" "$XDG_RUNTIME_DIR/sys" > "$OUT/fake-pad.log" 2>&1 & SND=$!
+  for i in $(seq 50); do [ -s "$XDG_RUNTIME_DIR/sys/ready" ] && break; sleep 0.1; done
+  BESLINTU_SYS="$XDG_RUNTIME_DIR/sys" python3 "$REPO/packages/handheld/usr/lib/beslintu/handheld/controller" > "$OUT/controller.txt" 2>&1 & SND="$SND $!"
+  WAYLAND_DISPLAY=wayland-0 gjs -c "imports.gi.versions.Gtk = '4.0'; const {Gtk, GLib} = imports.gi; Gtk.init();
+    const w = new Gtk.Window({title: 'plain window'}); w.present(); new GLib.MainLoop(null, false).run();" > "$OUT/window.log" 2>&1 & SND="$SND $!"
 fi
 if [ "$SCENARIO" = keyboard ]; then
   "$REPO/packages/look/usr/lib/beslintu/keyboard-toggle"

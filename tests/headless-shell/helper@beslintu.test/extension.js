@@ -41,6 +41,25 @@ export default class X {
             return;
         }
 
+        if (GLib.getenv('SCENARIO') === 'controller') {
+            // Spec 024: the handheld extension says when a game is in front
+            // and the real controller helper (on a fake pad, see run) follows.
+            const ext = () => Main.extensionManager.lookup('handheld@beslintu.github.io')?.stateObj;
+            const plain = () => global.get_window_actors().map(a => a.meta_window)
+                .find(w => w.get_title() === 'plain window');
+            const settings = new Gio.Settings({schema_id: 'org.beslintu.handheld'});
+            at(12000, () => { const w = plain(); note(`plain window: ${!!w}`); w?.activate(global.get_current_time()); });
+            at(13000, () => note(`plain window in front: game=${ext()?._game}`));
+            at(14000, () => plain()?.make_fullscreen());
+            at(15500, () => { note(`fullscreen: game=${ext()?._game}`); shot('fullscreen'); });
+            at(16000, () => plain()?.unmake_fullscreen());
+            at(17500, () => note(`back in a window: game=${ext()?._game}`));
+            at(18000, () => settings.set_string('controller-mode', 'game'));
+            at(20000, () => settings.set_string('controller-mode', 'auto'));
+            at(22000, () => { shot('after'); shot('done'); });
+            return;
+        }
+
         if (GLib.getenv('SCENARIO') === 'quick') {
             // Quick Settings from the bottom panel at the Ally's size: the
             // menu, then its power button's submenu, must stay on screen.

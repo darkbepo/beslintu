@@ -17,7 +17,9 @@
 # Game mode: the grab is let go and nothing is sent; games get the pad as an
 # Xbox 360 controller. The mode comes from the setting controller-mode
 # (org.beslintu.handheld: auto | desktop | game); in auto it is game while a
-# game window is in front (ticket 02 tells the helper; until then desktop).
+# game window is in front, which the handheld GNOME extension says on the
+# session bus (org.gnome.Shell /org/beslintu/Handheld: GameInFront and
+# GameInFrontChanged; without it, desktop).
 #
 # Pad, Mode and pads() hold the rules and touch no device; tests/controller.py
 # drives them with recorded events. BESLINTU_SYS replaces /sys in tests.
@@ -52,6 +54,7 @@ NOTCH = 120              # hi-res wheel units per notch
 TRIGGER_ON, TRIGGER_OFF = 100, 60   # of 255
 SWITCH_HOLD = 0.8        # s Alt stays held after the last bumper
 VENDOR, PRODUCT = "045e", "028e"
+SHELL, PATH, IFACE = "org.gnome.Shell", "/org/beslintu/Handheld", "org.beslintu.Handheld"
 
 
 def stick(x, y):
@@ -282,18 +285,44 @@ class Helper:
         self.watch = None
         self.timer = None
         self.game_in_front = False
+        self.said = False
         src = Gio.SettingsSchemaSource.get_default()
         self.settings = Gio.Settings.new("org.beslintu.handheld") \
             if src and src.lookup("org.beslintu.handheld", True) else None
         if self.settings:
             self.settings.connect("changed::controller-mode", lambda *a: self.apply())
+        self.bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+        self.bus.signal_subscribe(SHELL, IFACE, "GameInFrontChanged", PATH, None,
+                                  Gio.DBusSignalFlags.NONE,
+                                  lambda *a: self.set_game(a[5].unpack()[0]))
+        Gio.bus_watch_name_on_connection(self.bus, SHELL, Gio.BusNameWatcherFlags.NONE,
+                                         lambda *a: self.ask_shell(), lambda *a: self.set_game(False))
         self.find()
+
+    def ask_shell(self):
+        def done(bus, res):
+            try:
+                self.set_game(bus.call_finish(res).unpack()[0])
+            except self.GLib.Error:
+                self.set_game(False)    # the handheld extension isn't on (yet)
+        self.bus.call(SHELL, PATH, IFACE, "GameInFront", None, self.GLib.VariantType("(b)"),
+                      self.Gio.DBusCallFlags.NONE, 2000, None, done)
+
+    def set_game(self, game):
+        if game != self.game_in_front:
+            self.game_in_front = game
+            self.apply()
 
     def setting(self):
         return self.settings.get_string("controller-mode") if self.settings else "auto"
 
     def apply(self):
         desktop = mode(self.setting(), self.game_in_front) == "desktop"
+        if desktop != self.pad.desktop or not self.said:
+            print(f"controller: {'desktop' if desktop else 'game'} mode"
+                  f" ({self.setting()}, game in front: {'yes' if self.game_in_front else 'no'},"
+                  f" pad: {self.dev.path if self.dev else 'none'})", flush=True)
+            self.said = True
         self.pad.set_desktop(desktop)
         if self.dev:
             try:
@@ -303,7 +332,7 @@ class Helper:
         self.wake()
 
     def find(self):
-        for path in pads():
+        for path in pads(os.environ.get("BESLINTU_SYS", "/sys")):
             try:
                 self.dev = self.evdev.InputDevice(path)
             except OSError:
