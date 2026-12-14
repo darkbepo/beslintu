@@ -210,7 +210,11 @@ receives them as ordinary system updates.
   through lock and unlock (spec 019). Closed with its X, it comes back when
   the still-focused field is tapped again. It takes over from GNOME's built-in
   keyboard while it is on. Its keys use the red accent. It is sized for
-  fingers: the compact layout, full width, 45 % of the screen's height.
+  fingers: the compact layout, full width, 45 % of the screen's height. On
+  the lock and login screens the box with the focused field (the password)
+  moves up above it while it is open. Quick Settings scrolls when it is
+  taller than the screen (desktop-items' `quickScroll.js`): on the Ally's
+  1280x720 with the panel at the bottom, the power menu ran off the top.
   Small built-in screens start at 150 % (`/usr/lib/beslintu/display-scale`,
   spec 019): at boot, before the login screen, and again when a graphics
   driver adds a connector (a udev rule; on the Ally the panel appears after

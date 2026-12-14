@@ -159,7 +159,8 @@ export default class GjsOskExtension extends Extension {
                 if (global.stage.key_focus == this.Keyboard && this.Keyboard.prevKeyFocus != null) {
                     global.stage.key_focus = this.Keyboard.prevKeyFocus
                 }
-                this.Keyboard.get_parent().set_child_at_index(this.Keyboard, this.Keyboard.get_parent().get_n_children() - 1);
+                // Beslintu: the keyboard has no parent while the shell shuts down.
+                this.Keyboard.get_parent()?.set_child_at_index(this.Keyboard, this.Keyboard.get_parent().get_n_children() - 1);
                 this.Keyboard.set_child_at_index(this.Keyboard.box, this.Keyboard.get_n_children() - 1);
                 if (!this.Keyboard.openedFromButton && this.lastInputMethod) {
                     if (Main.inputMethod.currentFocus != null && Main.inputMethod.currentFocus.is_focused() && !this.Keyboard.closedFromButton) {

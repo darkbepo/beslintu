@@ -10,6 +10,7 @@ import GdkPixbuf from 'gi://GdkPixbuf';
 import {getMixerControl} from 'resource:///org/gnome/shell/ui/status/volume.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+import {QuickToggle, QuickSlider, SystemIndicator} from 'resource:///org/gnome/shell/ui/quickSettings.js';
 
 const OUT = GLib.getenv('SHOTDIR');
 const log_ = [];
@@ -37,6 +38,41 @@ export default class X {
 
         if (GLib.getenv('SCENARIO') === 'fans' || GLib.getenv('SCENARIO') === 'fans-bios') {
             at(2000, () => this._fans(at, click, shot, GLib.getenv('SCENARIO') === 'fans'));
+            return;
+        }
+
+        if (GLib.getenv('SCENARIO') === 'quick') {
+            // Quick Settings from the bottom panel at the Ally's size: the
+            // menu, then its power button's submenu, must stay on screen.
+            const qs = Main.panel.statusArea.quickSettings;
+            const box = () => qs.menu.actor ?? qs.menu.box;
+            const bounds = what => {
+                const a = qs.menu.box, [x, y] = a.get_transformed_position();
+                const [, , mh] = [0, 0, global.stage.height];
+                note(`${what}: top ${Math.round(y)} bottom ${Math.round(y + a.height)} screen ${mh} on screen: ${y >= 0 && y + a.height <= mh}`);
+            };
+            // What the Ally has and this session lacks: the volume and
+            // brightness sliders, Bluetooth, Airplane Mode and Night Light.
+            at(3000, () => {
+                const ind = new SystemIndicator();
+                for (const icon of ['audio-volume-high-symbolic', 'audio-input-microphone-symbolic', 'display-brightness-symbolic'])
+                    ind.quickSettingsItems.push(new QuickSlider({iconName: icon}));
+                for (const title of ['Bluetooth', 'Airplane Mode', 'Night Light', 'Mobile Devices', 'Wired', 'Location'])
+                    ind.quickSettingsItems.push(new QuickToggle({title, iconName: 'emblem-system-symbolic'}));
+                qs.addExternalIndicator(ind);
+                for (const item of ind.quickSettingsItems)
+                    if (item instanceof QuickSlider)
+                        item.get_parent()?.layout_manager?.child_set_property?.(item.get_parent(), item, 'column-span', 2);
+            });
+            at(4000, () => { qs.menu.open(); });
+            at(5000, () => { bounds('Quick Settings'); shot('qs'); });
+            at(5500, () => { qs._system?._systemItem?.menu?.open(); });
+            at(6500, () => {
+                bounds('with the power menu'); shot('power');
+                const pm = qs._system?._systemItem?.menu?.actor, [, y] = pm?.get_transformed_position() ?? [0, NaN];
+                note(`Power Off on screen: ${pm?.is_mapped() && y >= 0 && y + pm.height <= global.stage.height}`);
+            });
+            at(7000, () => { qs.menu.close(); shot('after'); });
             return;
         }
 

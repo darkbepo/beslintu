@@ -1,5 +1,5 @@
 #!/bin/bash
-# tests/headless-shell/run [keyboard|lock|brave|ssh|rename|desktop|fans|fans-bios|volume|names|clipboard|wallpaper|handheld|ally-app|buttons] [OUTDIR]: starts a throwaway
+# tests/headless-shell/run [keyboard|lock|brave|ssh|rename|desktop|fans|fans-bios|volume|names|clipboard|wallpaper|handheld|ally-app|buttons|quick] [OUTDIR]: starts a throwaway
 # headless GNOME Shell (1280x800) with Beslintu's extensions and settings
 # straight from packages/, drives it with a helper extension and saves
 # before.png / after.png (and helper.txt) in OUTDIR. Needs gnome-shell on
@@ -216,6 +216,9 @@ EOS
               grep -qx "toggle while minimized: shown focused=true attention=false" "$OUT/helper.txt" &&
               [ "$(grep -cx "toggle: by the shell" "$OUT/acc.txt")" = 4 ] &&
               ! grep -q "JS ERROR\|Gjs-CRITICAL\|Gtk-CRITICAL" "$OUT/shell.log" "$OUT/acc-app.log" ;;
+    quick) grep -q "^Quick Settings: .* on screen: true" "$OUT/helper.txt" &&
+           grep -q "^with the power menu: .* on screen: true" "$OUT/helper.txt" &&
+           grep -qx "Power Off on screen: true" "$OUT/helper.txt" && ! grep -q "JS ERROR" "$OUT/shell.log" ;;
     buttons) grep -qx "custom shortcut: name='Ally Control Center' command='ally-control-center --toggle' binding='XF86Launch1'" "$OUT/helper.txt" &&
              grep -qx "Quick Settings shortcut: \['<Super>s', 'XF86Launch7'\]" "$OUT/helper.txt" &&
              grep -qx "Armoury Crate: app shown focused=true" "$OUT/helper.txt" &&
@@ -277,6 +280,7 @@ case $SCENARIO in
   fans|fans-bios) EXT="'fans@beslintu.github.io'" ;;
   handheld) EXT="'handheld@beslintu.github.io'" ;;
   ally-app) EXT="'handheld@beslintu.github.io'" ;;
+  quick) EXT="'dash-to-panel@jderose9.github.com','handheld@beslintu.github.io','desktop-items@beslintu.github.io','gjsosk@vishram1123.com','volume-boost@beslintu.github.io'" ;;
   buttons) EXT="'handheld@beslintu.github.io'"
     "$REPO/packages/look/usr/lib/beslintu/look-setup" ;;
   clipboard) EXT="'clipboard@beslintu.github.io'" ;;

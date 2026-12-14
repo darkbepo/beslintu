@@ -14,6 +14,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {QuickToggle, SystemIndicator} from 'resource:///org/gnome/shell/ui/quickSettings.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as I from './items.js';
+import {QuickScroll} from './quickScroll.js';
 
 const SCHEMA = 'org.gnome.shell.extensions.beslintu-desktop';
 const KEY = 'items-hidden', SHORTCUT = 'toggle-items';
@@ -48,6 +49,8 @@ export default class DesktopItemsExtension extends Extension {
         this._indicator = new SystemIndicator();
         this._indicator.quickSettingsItems.push(this._toggle);
         Main.panel.statusArea.quickSettings.addExternalIndicator(this._indicator);
+        this._scroll = new QuickScroll();
+        this._scroll.enable();
 
         Main.wm.addKeybinding(SHORTCUT, this._settings, Meta.KeyBindingFlags.NONE,
             Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW,
@@ -79,6 +82,8 @@ export default class DesktopItemsExtension extends Extension {
         }
         for (const a of this._items())
             this._set(a, false, false);
+        this._scroll.disable();
+        this._scroll = null;
         this._indicator.quickSettingsItems.forEach(i => i.destroy());
         this._indicator.destroy();
         this._indicator = this._toggle = this._settings = this._signals = null;
