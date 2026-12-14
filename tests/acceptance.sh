@@ -543,7 +543,8 @@ OUT=$(gjs -m /tests/ally-control-center.js $ACC 2>&1); RC=$?
 if [ $RC -eq 0 ]; then pass "Ally Control Center: what the page shows and runs (gjs)"; else fail "Ally Control Center: what the page shows and runs (gjs)"; grep FAIL <<<"$OUT"; fi
 check "Ally Control Center in Show Apps, with its icon" bash -c 'desktop-file-validate /usr/share/applications/org.beslintu.AllyControlCenter.desktop && grep -qx "Exec=ally-control-center" /usr/share/applications/org.beslintu.AllyControlCenter.desktop && test -x /usr/bin/ally-control-center && test -s /usr/share/icons/hicolor/scalable/apps/org.beslintu.AllyControlCenter.svg'
 check "Ally Control Center's libraries are there (GTK 4, libadwaita)" gjs -c "imports.gi.versions.Gtk = '4.0'; imports.gi.versions.Adw = '1'; imports.gi.Gtk; imports.gi.Adw; imports.gi.PangoCairo"
-check "the Command Center button (XF86Launch7) opens Quick Settings, Super+S still does" bash -c "gsettings get org.gnome.shell.keybindings toggle-quick-settings | grep -qx \"\\['<Super>s', 'XF86Launch7'\\]\""
+# No GNOME Shell in this container, so its keybinding schema is missing: read the override.
+check "the Command Center button (XF86Launch7) opens Quick Settings, Super+S still does" bash -c "grep -A1 -x '\\[org.gnome.shell.keybindings\\]' /usr/share/glib-2.0/schemas/92_beslintu-handheld.gschema.override | grep -qx \"toggle-quick-settings = \\['<Super>s', 'XF86Launch7'\\]\""
 check "status works here without the driver: unavailable" bash -c '/usr/lib/beslintu/handheld/handheld status | grep -q "\"available\": false"'
 check "removing it leaves Manual first (firmware fan curve back)" grep -q "handheld manual off" /var/lib/dpkg/info/beslintu-handheld.prerm
 apt-get remove -y -qq beslintu-handheld >/dev/null 2>&1
