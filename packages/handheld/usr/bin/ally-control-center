@@ -1,0 +1,3 @@
+#!/bin/sh
+# Ally Control Center (beslintu-handheld, spec 021). BESLINTU_ACC_DIR: tests only.
+exec gjs -m "${BESLINTU_ACC_DIR:-/usr/lib/beslintu/handheld/ally-control-center}/main.js" "$@"

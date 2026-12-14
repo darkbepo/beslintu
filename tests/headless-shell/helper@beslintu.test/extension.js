@@ -40,6 +40,58 @@ export default class X {
             return;
         }
 
+        if (GLib.getenv('SCENARIO') === 'ally-app') {
+            // Ally Control Center (spec 021) on a fake status and helper.
+            const launch = args => {
+                const l = new Gio.SubprocessLauncher({flags: Gio.SubprocessFlags.NONE});
+                l.setenv('WAYLAND_DISPLAY', 'wayland-0', true);
+                l.spawnv(['sh', '-c', `exec "$0" "$@" >> "${GLib.getenv('SHOTDIR')}/acc-app.log" 2>&1`,
+                    GLib.getenv('BESLINTU_ACC_BIN'), ...args]);
+            };
+            // As the shell starts a command (a button's shortcut): with an
+            // activation token, which Wayland needs to bring a window forward.
+            const shellLaunch = args => Gio.AppInfo.create_from_commandline(
+                [GLib.getenv('BESLINTU_ACC_BIN'), ...args].map(a => GLib.shell_quote(a)).join(' '),
+                'Ally Control Center', Gio.AppInfoCreateFlags.SUPPORTS_STARTUP_NOTIFICATION)
+                .launch([], global.create_app_launch_context(0, -1));
+            const win = () => global.display.list_all_windows().find(w => w.get_title() === 'Ally Control Center');
+            const launch_game = () => {
+                const l = new Gio.SubprocessLauncher({flags: Gio.SubprocessFlags.NONE});
+                l.setenv('WAYLAND_DISPLAY', 'wayland-0', true);
+                l.spawnv(['gjs', '-c', "imports.gi.versions.Gtk = '4.0'; const {Gtk, GLib} = imports.gi; Gtk.init(); " +
+                    "new Gtk.Window({title: 'Game', default_width: 900, default_height: 600}).present(); new GLib.MainLoop(null, false).run();"]);
+            };
+            const state = () => win() ? `shown focused=${global.display.focus_window === win()}` : 'gone';
+            const kbd = Clutter.get_default_backend().get_default_seat()
+                .create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+            const press = keyval => {
+                const t = GLib.get_monotonic_time();
+                kbd.notify_keyval(t, keyval, Clutter.KeyState.PRESSED);
+                kbd.notify_keyval(t + 20000, keyval, Clutter.KeyState.RELEASED);
+            };
+            at(1000, () => launch([]));
+            at(7000, () => { note(`window: ${state()}`); shot('app'); });
+            for (const t of [7500, 7700, 7900])
+                at(t, () => press(Clutter.KEY_Right));
+            at(11000, () => { shot('limit'); shellLaunch(['--toggle']); });
+            at(14000, () => note(`toggle in front: ${state()}`));
+            at(14500, () => shellLaunch(['--toggle']));
+            at(20000, () => note(`toggle while closed: ${state()}`));
+            // A game in front of it: the button brings it forward.
+            at(20500, () => launch_game());
+            at(24000, () => note(`game in front: ${global.display.focus_window?.get_title() === 'Game'}`));
+            at(24500, () => shellLaunch(['--toggle']));
+            at(28000, () => note(`toggle behind a game: ${state()} attention=${win()?.demands_attention}`));
+            at(28500, () => win()?.minimize());
+            at(29500, () => shellLaunch(['--toggle']));
+            at(33000, () => {
+                note(`toggle while minimized: ${win() && !win().minimized ? state() : 'still minimized'} attention=${win()?.demands_attention}`);
+                shot('after');
+                shot('done');
+            });
+            return;
+        }
+
         if (GLib.getenv('SCENARIO') === 'handheld') {
             // Manual in GNOME's Power Mode menu (spec 021), with a fake helper.
             const ind = () => Main.panel.statusArea.quickSettings._powerProfiles;

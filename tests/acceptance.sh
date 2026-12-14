@@ -537,11 +537,16 @@ check "look login script turns the Power Mode additions on where beslintu-handhe
 printf "%s" "['x@y']" > /tmp/ks/enabled-extensions; HOME=/tmp/u PATH=/tmp/ks:$PATH /usr/lib/beslintu/look-setup
 check "look login script: the Power Mode additions turned off stay off" grep -qx "\['x@y'\]" /tmp/ks/enabled-extensions
 rm -rf /tmp/u /tmp/ks
+ACC=/usr/lib/beslintu/handheld/ally-control-center
+OUT=$(gjs -m /tests/ally-control-center.js $ACC 2>&1); RC=$?
+if [ $RC -eq 0 ]; then pass "Ally Control Center: what the page shows and runs (gjs)"; else fail "Ally Control Center: what the page shows and runs (gjs)"; grep FAIL <<<"$OUT"; fi
+check "Ally Control Center in Show Apps, with its icon" bash -c 'desktop-file-validate /usr/share/applications/org.beslintu.AllyControlCenter.desktop && grep -qx "Exec=ally-control-center" /usr/share/applications/org.beslintu.AllyControlCenter.desktop && test -x /usr/bin/ally-control-center && test -s /usr/share/icons/hicolor/scalable/apps/org.beslintu.AllyControlCenter.svg'
+check "Ally Control Center's libraries are there (GTK 4, libadwaita)" gjs -c "imports.gi.versions.Gtk = '4.0'; imports.gi.versions.Adw = '1'; imports.gi.Gtk; imports.gi.Adw; imports.gi.PangoCairo"
 check "status works here without the driver: unavailable" bash -c '/usr/lib/beslintu/handheld/handheld status | grep -q "\"available\": false"'
 check "removing it leaves Manual first (firmware fan curve back)" grep -q "handheld manual off" /var/lib/dpkg/info/beslintu-handheld.prerm
 apt-get remove -y -qq beslintu-handheld >/dev/null 2>&1
 BESLINTU_DMI=/tmp/dmi-ally $HELPER >/dev/null 2>&1
-check "removed by the user: stays removed" bash -c '! dpkg -s beslintu-handheld 2>/dev/null | grep -q "ok installed" && ! test -e /usr/lib/beslintu/handheld/handheld && ! test -e '$HHX
+check "removed by the user: stays removed" bash -c '! dpkg -s beslintu-handheld 2>/dev/null | grep -q "ok installed" && ! test -e /usr/lib/beslintu/handheld/handheld && ! test -e /usr/share/applications/org.beslintu.AllyControlCenter.desktop && ! test -e '$HHX
 fi
 
 # Crash dumps hold back RAM: purged once, with their GRUB setting.

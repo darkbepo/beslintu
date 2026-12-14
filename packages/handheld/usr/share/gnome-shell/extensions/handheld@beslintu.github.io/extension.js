@@ -13,6 +13,7 @@
 // BESLINTU_HANDHELD_APP replace the path and commands in tests only.
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
+import Shell from 'gi://Shell';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import {Extension, InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
@@ -22,12 +23,21 @@ Gio._promisify(Gio.File.prototype, 'load_contents_async');
 Gio._promisify(Gio.Subprocess.prototype, 'wait_async');
 
 const POLL = 10;   // s between status reads while the shell runs
+const APP = 'org.beslintu.AllyControlCenter.desktop';
+
+// `ally-control-center --toggle` (the Armoury Crate button) asks the shell
+// first: Wayland lets only the shell bring a window forward over a game.
+const IFACE = `<node><interface name="org.beslintu.Handheld">
+  <method name="ToggleApp"/>
+</interface></node>`;
 const isCancel = e => e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED);
 
 export default class HandheldExtension extends Extension {
     // Quick Settings builds GNOME's toggles after some async imports, maybe
     // after this runs: wait for the Power Mode one (give up after 30 s).
     enable() {
+        this._dbus = Gio.DBusExportedObject.wrapJSObject(IFACE, {ToggleApp: () => this._toggleApp()});
+        this._dbus.export(Gio.DBus.session, '/org/beslintu/Handheld');
         let tries = 300;
         const find = () => Main.panel.statusArea.quickSettings._powerProfiles?._powerProfilesToggle;
         if (find()) {
@@ -100,6 +110,8 @@ export default class HandheldExtension extends Extension {
     }
 
     disable() {
+        this._dbus?.unexport();
+        this._dbus = null;
         if (this._waitId)
             GLib.source_remove(this._waitId);
         this._waitId = null;
@@ -197,12 +209,36 @@ export default class HandheldExtension extends Extension {
     }
 
     _openApp() {
-        Main.panel.closeQuickSettings?.();
         Main.panel.statusArea.quickSettings.menu.close();
+        const app = Shell.AppSystem.get_default().lookup_app(APP);
+        if (app && !GLib.getenv('BESLINTU_HANDHELD_APP')) {
+            app.activate();
+            return;
+        }
         try {
             Gio.Subprocess.new(M.appCommand(GLib.getenv('BESLINTU_HANDHELD_APP')), Gio.SubprocessFlags.NONE);
         } catch (e) {
             Main.notifyError('Could not open Ally Control Center', e.message);
         }
+    }
+
+    // Close Ally Control Center when it is in front; otherwise open it, or
+    // bring it forward (over a game, out of the minimized ones).
+    _toggleApp() {
+        const app = Shell.AppSystem.get_default().lookup_app(APP);
+        if (!app) {
+            this._openApp();
+            return;
+        }
+        // A D-Bus call has no input event and so no time; mutter would
+        // refuse a window brought forward without one.
+        const now = global.display.get_current_time_roundtrip();
+        const [win] = app.get_windows();
+        if (win && win === global.display.focus_window)
+            win.delete(now);
+        else if (win)
+            Main.activateWindow(win, now);
+        else
+            app.activate();
     }
 }

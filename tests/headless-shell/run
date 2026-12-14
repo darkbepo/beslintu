@@ -1,5 +1,5 @@
 #!/bin/bash
-# tests/headless-shell/run [keyboard|lock|brave|ssh|rename|fans|fans-bios|volume|names|clipboard|wallpaper|handheld] [OUTDIR]: starts a throwaway
+# tests/headless-shell/run [keyboard|lock|brave|ssh|rename|fans|fans-bios|volume|names|clipboard|wallpaper|handheld|ally-app] [OUTDIR]: starts a throwaway
 # headless GNOME Shell (1280x800) with Beslintu's extensions and settings
 # straight from packages/, drives it with a helper extension and saves
 # before.png / after.png (and helper.txt) in OUTDIR. Needs gnome-shell on
@@ -38,6 +38,11 @@
 #             shows a speedometer in the panel; Balanced or a mode chosen
 #             elsewhere leaves it. Uses this PC's real power profiles daemon,
 #             like the real helper, and puts its mode back afterwards.
+#   ally-app: Ally Control Center (spec 021) on a fake status and helper:
+#             shows the status, the Right key on the battery limit calls the
+#             helper with the new watts; --toggle (through the handheld
+#             extension) closes it in front, opens it when closed, and brings
+#             it forward from behind a game and when minimized.
 #   wallpaper: the living wallpaper (spec 020) on the eclipse: the first frame
 #             matches the still picture, the corona moves, the stars twinkle
 #             without moving, nothing else changes, the black disc stays black; another wallpaper
@@ -59,7 +64,7 @@ set -euo pipefail
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
 if [ "${BESLINTU_INNER:-}" != 1 ]; then
   SCENARIO=${1:-keyboard}
-  OUT=$(readlink -f "${2:-$(mktemp -d)}"); mkdir -p "$OUT"; rm -f "$OUT"/*.png "$OUT"/*.txt
+  OUT=$(readlink -f "${2:-$(mktemp -d)}"); mkdir -p "$OUT"; rm -f "$OUT"/*.png "$OUT"/*.txt "$OUT"/acc-app.log
   T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
   mkdir -p "$T"/{cfg,rt,schemas,bin,data/gnome-shell/extensions}; chmod 700 "$T/rt"
   cp /usr/share/glib-2.0/schemas/*.xml /usr/share/glib-2.0/schemas/*.override "$T/schemas/" 2>/dev/null || true
@@ -90,19 +95,35 @@ if [ "${BESLINTU_INNER:-}" != 1 ]; then
   # real one does; the mode from before the test is put back at the end.
   mkdir -p "$T/handheld"; HOSTPROFILE=$(powerprofilesctl get 2>/dev/null || true)
   printf '{"available": true, "manual": false}\n' > "$T/handheld/status.json"
+  if [ "$SCENARIO" = ally-app ]; then
+    printf '%s\n' '{"available": true, "manual": false, "power_source": "plugged",' \
+      ' "limit": {"battery": 15, "plugged": 25, "min": 7, "max": 30, "current": 25},' \
+      ' "fan_curve": [[30, 10], [45, 15], [55, 25], [62, 35], [68, 45], [74, 60], [80, 80], [85, 100]],' \
+      ' "fan_curve_default": [[30, 10], [45, 15], [55, 25], [62, 35], [68, 45], [74, 60], [80, 80], [85, 100]],' \
+      ' "fan_curve_available": true, "fan": "firmware", "boost": true,' \
+      ' "gpu_memory": {"current": "3", "choices": ["0", "1", "2", "3", "4", "5", "6", "7", "8"], "pending": null}}' \
+      > "$T/handheld/status.json"
+  fi
   cat > "$T/bin/fake-handheld" <<EOS
-#!/bin/sh
-echo "handheld \$*" >> "$OUT/handheld-calls.txt"
-case "\$*" in
-  "manual on") powerprofilesctl get > "$T/handheld/before"; powerprofilesctl set performance
-               printf '{"available": true, "manual": true}\\n' > "$T/handheld/status.json.new" ;;
-  "manual off") [ "\$(powerprofilesctl get)" = performance ] && powerprofilesctl set "\$(cat "$T/handheld/before")"
-               printf '{"available": true, "manual": false}\\n' > "$T/handheld/status.json.new" ;;
-esac
-mv "$T/handheld/status.json.new" "$T/handheld/status.json" 2>/dev/null || true
+#!/usr/bin/python3
+import json, os, subprocess, sys
+a = sys.argv[1:]
+open("$OUT/handheld-calls.txt", "a").write(" ".join(["handheld"] + a) + "\\n")
+st = "$T/handheld/status.json"
+s = json.load(open(st))
+ppc = lambda *x: subprocess.run(["powerprofilesctl", *x], capture_output=True, text=True).stdout.strip()
+if a == ["manual", "on"]:
+    open("$T/handheld/before", "w").write(ppc("get")); ppc("set", "performance"); s["manual"] = True
+elif a == ["manual", "off"]:
+    if ppc("get") == "performance": ppc("set", open("$T/handheld/before").read())
+    s["manual"] = False
+elif a[:1] == ["limit"]:
+    s["limit"][a[1]] = int(a[2])
+json.dump(s, open(st + ".new", "w")); os.replace(st + ".new", st)
 EOS
   printf '#!/bin/sh\necho "app $*" >> "%s/handheld-calls.txt"\n' "$OUT" > "$T/bin/fake-ally-app"
   chmod +x "$T/bin/fake-handheld" "$T/bin/fake-ally-app"
+  ln -s "$REPO/packages/handheld/usr/bin/ally-control-center" "$T/bin/ally-control-center"
   NAMES=
   if [ "$SCENARIO" = names ]; then   # the real menu of this PC, with the repo's names
     mkdir -p "$T"/root/usr/share "$T"/root/var/lib/snapd/desktop
@@ -114,6 +135,8 @@ EOS
   env "${HOMEARG[@]}" XDG_CONFIG_HOME="$T/cfg" XDG_STATE_HOME="$T/state" XDG_CACHE_HOME="$T/cache" \
       XDG_DATA_HOME="$T/dh" XDG_RUNTIME_DIR="$T/rt" GSETTINGS_SCHEMA_DIR="$T/schemas" \
       XDG_DATA_DIRS="$NAMES$T/data:$REPO/packages/look/usr/share:$REPO/packages/portable/usr/share:$REPO/packages/hardware/usr/share:$REPO/packages/handheld/usr/share:/usr/share${NAMES:+:/var/lib/snapd/desktop}" \
+      BESLINTU_ACC_BIN="$REPO/packages/handheld/usr/bin/ally-control-center" BESLINTU_ACC_DIR="$REPO/packages/handheld/usr/lib/beslintu/handheld/ally-control-center" \
+      BESLINTU_ACC_REPORT="$OUT/acc.txt" BESLINTU_ACC_FOCUS=battery-limit \
       BESLINTU_HANDHELD_STATUS="$T/handheld/status.json" BESLINTU_HANDHELD_CMD="$T/bin/fake-handheld" BESLINTU_HANDHELD_APP="$T/bin/fake-ally-app" \
       BESLINTU_FANS_STATUS="$T/fans/status.json" BESLINTU_FANS_CMD="$T/bin/fake-fans" BESLINTU_CASE_FANS_CMD="$T/bin/fake-case-fans" \
       PATH="$T/bin:$PATH" SHOTDIR="$OUT" SCENARIO="$SCENARIO" \
@@ -126,7 +149,7 @@ EOS
   fi
   [ "$SCENARIO" = rename ] && cp "$T/home/.ssh/config" "$OUT/config.after" && ls "$T/home/.ssh" > "$OUT/ssh-dir.txt"
   cp "$T/fans/status.json" "$OUT/fans-status.after"
-  cat "$OUT"/result.txt "$OUT"/helper.txt "$OUT"/terminal.txt "$OUT"/fans-calls.txt "$OUT"/handheld-calls.txt 2>/dev/null || true
+  cat "$OUT"/result.txt "$OUT"/helper.txt "$OUT"/terminal.txt "$OUT"/fans-calls.txt "$OUT"/handheld-calls.txt "$OUT"/acc.txt 2>/dev/null || true
   grep -h "JS ERROR" -A2 "$OUT/shell.log" | grep -i "beslintu\|ssh-card\|status-card\|gjsosk\|fans@\|handheld@\|volume-boost\|full-names\|clipboard@\|living-wallpaper" || true
   case $SCENARIO in
     keyboard) grep -q "keyboard-visible=true" "$OUT/result.txt" ;;
@@ -158,6 +181,16 @@ EOS
               [ "$(grep -cx "handheld manual off" "$OUT/handheld-calls.txt")" = 2 ] &&
               grep -qx "app " "$OUT/handheld-calls.txt" && grep -qx "disabled: GNOME's toggle back: true" "$OUT/helper.txt" &&
               ! grep -q "JS ERROR" "$OUT/shell.log" ;;
+    ally-app) grep -qx "shown: manual=off battery=15 plugged=25 range=7-30 boost=on gpu=3 GB pending=none curve=8 points" "$OUT/acc.txt" &&
+              grep -qx "window: shown focused=true" "$OUT/helper.txt" &&
+              grep -qx "handheld limit battery 18" "$OUT/handheld-calls.txt" && [ "$(grep -c "^handheld" "$OUT/handheld-calls.txt")" = 1 ] &&
+              grep -qx "shown: manual=off battery=18 plugged=25 range=7-30 boost=on gpu=3 GB pending=none curve=8 points" "$OUT/acc.txt" &&
+              grep -qx "toggle in front: gone" "$OUT/helper.txt" && grep -qx "toggle while closed: shown focused=true" "$OUT/helper.txt" &&
+              grep -qx "game in front: true" "$OUT/helper.txt" &&
+              grep -qx "toggle behind a game: shown focused=true attention=false" "$OUT/helper.txt" &&
+              grep -qx "toggle while minimized: shown focused=true attention=false" "$OUT/helper.txt" &&
+              [ "$(grep -cx "toggle: by the shell" "$OUT/acc.txt")" = 4 ] &&
+              ! grep -q "JS ERROR\|Gjs-CRITICAL\|Gtk-CRITICAL" "$OUT/shell.log" "$OUT/acc-app.log" ;;
     fans-bios) grep -qx "fans toggle: visible=true subtitle=BIOS control checked=false" "$OUT/helper.txt" &&
                grep -qx "menu items: Control case fans too…" "$OUT/helper.txt" ;;
     volume) grep -qx "start: shown=true checked=false setting=false slider max=1.00 volume=0.50" "$OUT/helper.txt" &&
@@ -209,6 +242,7 @@ case $SCENARIO in
   ssh|rename) EXT="'status-card@beslintu.github.io','ssh-card@beslintu.github.io','ding@rastersoft.com'" ;;
   fans|fans-bios) EXT="'fans@beslintu.github.io'" ;;
   handheld) EXT="'handheld@beslintu.github.io'" ;;
+  ally-app) EXT="'handheld@beslintu.github.io'" ;;
   clipboard) EXT="'clipboard@beslintu.github.io'" ;;
   wallpaper) EXT="'living-wallpaper@beslintu.github.io'" ;;
   names) EXT="'full-names@beslintu.github.io'"

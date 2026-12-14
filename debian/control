@@ -78,11 +78,12 @@ Description: Beslintu hardware: RGB lights and fan modes on desktops
 
 Package: beslintu-handheld
 Architecture: all
-Depends: ${misc:Depends}, beslintu-apps (= ${binary:Version}), python3, power-profiles-daemon, pkexec
+Depends: ${misc:Depends}, beslintu-apps (= ${binary:Version}), python3, power-profiles-daemon, pkexec, gjs, gir1.2-gtk-4.0, gir1.2-adw-1, gir1.2-pango-1.0, gnome-session-bin
 Description: Beslintu handheld: the ROG Ally's performance controls
  Manual power limits (on battery and plugged in), a fan curve that is always
  at full speed by 85 °C, CPU boost and the GPU's memory, on the kernel's
- asus-armoury and asus-wmi drivers. Beslintu installs this once on a ROG Ally.
+ asus-armoury and asus-wmi drivers, in Ally Control Center and in the Power
+ Mode menu. Beslintu installs this once on a ROG Ally.
  .
  Removing this package gives the fans back to the firmware's curve.
 

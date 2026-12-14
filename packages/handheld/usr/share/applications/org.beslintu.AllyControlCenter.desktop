@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Ally Control Center
+Comment=Power limit, fan curve and graphics memory of the ROG Ally
+Exec=ally-control-center
+Icon=org.beslintu.AllyControlCenter
+Terminal=false
+Categories=Settings;HardwareSettings;
+Keywords=Armoury;Crate;TDP;watts;power;fan;performance;boost;
+StartupNotify=true
