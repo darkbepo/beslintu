@@ -292,7 +292,13 @@ export default class X {
                     tap(...centre(entry));
             });
             at(base + 6400, () => dbg('lock'));
-            at(base + 6500, () => { state(`round ${r} after tapping the password field`); shot(`lock${r}`); });
+            at(base + 6500, () => {
+                state(`round ${r} after tapping the password field`); shot(`lock${r}`);
+                const entry = Main.screenShield._dialog?._authPrompt?._entry, k = kb();
+                const bottom = entry ? entry.get_transformed_position()[1] + entry.height : NaN;
+                const top = k?.is_mapped() ? k.get_transformed_position()[1] : NaN;
+                note(`round ${r} password field above the keyboard: ${bottom <= top ? 'yes' : `NO (field ends ${Math.round(bottom)}, keyboard starts ${Math.round(top)})`}`);
+            });
             at(base + 6700, () => {
                 const walk = x => (x instanceof St.Button && x.label === 'q' && x.is_mapped()) ? x
                     : x.get_children().reduce((r, c) => r ?? walk(c), null);

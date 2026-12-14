@@ -176,6 +176,7 @@ EOS
           [ "$(grep -c "^round [0-9] locked: active=true keyboard=true" "$OUT/helper.txt")" = 3 ] &&
           [ "$(grep -c "after tapping the password field: active=true keyboard=true opened=true" "$OUT/helper.txt")" = 3 ] &&
           [ "$(grep -c "password typed: [1-9]" "$OUT/helper.txt")" = 3 ] &&
+          [ "$(grep -c "password field above the keyboard: yes" "$OUT/helper.txt")" = 3 ] &&
           [ "$(grep -c "after tapping the search field: active=true keyboard=true opened=true" "$OUT/helper.txt")" = 3 ] ;;
     ssh) grep -q "card above desktop window: true" "$OUT/helper.txt" && grep -q "^ssh " "$OUT/terminal.txt" &&
          grep -q "^clipboard=ssh " "$OUT/helper.txt" &&

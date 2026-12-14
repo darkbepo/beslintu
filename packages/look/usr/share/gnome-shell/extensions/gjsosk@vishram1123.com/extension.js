@@ -986,12 +986,52 @@ class Keyboard extends Dialog {
             }
             this.opened = true;
             Main.uiGroup.set_child_above_sibling(this, null);
+            this._beslintuLift(posY + monitor.y, monitor, instant);
             // [insert handwriting 5]
+        }
+    }
+
+    // Beslintu (spec 019): on the lock and login screens, lift the box with the
+    // focused field (the password) above the keyboard; dropped again on close.
+    // Only that box moves: the highest container of the field that is smaller
+    // than the screen, so the background stays.
+    _beslintuLift(keyboardTop, monitor, instant) {
+        this._beslintuDrop(instant);
+        if (!Main.sessionMode.isLocked && !Main.sessionMode.isGreeter)
+            return;
+        const focus = global.stage.key_focus;
+        if (!focus || focus === global.stage || this.contains(focus))
+            return;
+        let box = null;
+        for (let a = focus; a && a !== Main.uiGroup && a !== global.stage; a = a.get_parent()) {
+            if (a.height < monitor.height * 0.9)
+                box = a;
+        }
+        if (!box)
+            return;
+        const [, y] = focus.get_transformed_position();
+        const need = y - box.translation_y + focus.height + 16 - keyboardTop;
+        if (need <= 0)
+            return;
+        this._beslintuLifted = box;
+        box.connectObject('destroy', () => { this._beslintuLifted = null; }, this);
+        box.ease({translation_y: -need, duration: instant ? 0 : 100,
+            mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+    }
+
+    _beslintuDrop(instant) {
+        const box = this._beslintuLifted;   // null once destroyed with the lock screen
+        this._beslintuLifted = null;
+        if (box) {
+            box.disconnectObject(this);
+            box.ease({translation_y: 0, duration: instant ? 0 : 100,
+                mode: Clutter.AnimationMode.EASE_OUT_QUAD});
         }
     }
 
     close(instant = null) {
         this.prevKeyFocus = null;
+        this._beslintuDrop(instant);
         let monitor = Main.layoutManager.monitors[currentMonitorId] ?? Main.layoutManager.primaryMonitor;
         let posX = [this.settings.get_int("snap-spacing-px"), ((monitor.width * .5) - ((this.width * .5))), monitor.width - this.width - this.settings.get_int("snap-spacing-px")][(this.settings.get_int("default-snap") % 3)];
         let posY = [this.settings.get_int("snap-spacing-px"), ((monitor.height * .5) - ((this.height * .5))), monitor.height - this.height - this.settings.get_int("snap-spacing-px")][Math.floor((this.settings.get_int("default-snap") / 3))];
