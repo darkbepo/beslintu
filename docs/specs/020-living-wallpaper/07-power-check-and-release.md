@@ -43,3 +43,8 @@ seen on this laptop, then promoted to stable.
   settled blocks the wallpaper costs about 0.13 W; cpu_w 1.66 W on vs 1.50 W
   off (+0.16 W; round 1 was about 0). Within 0.3 W.
 - 2026-12-14: Promoted 2026.12.14.1 to stable (acceptance test passed).
+- 2026-12-14: Round 3, after the owner found round 2 too still on the real
+  screen: stars at one speed (6 picture px/s, about 3 px/s here) and a faster,
+  swelling corona (decision 0056); approved by the owner from a preview copy in
+  the user extensions folder. Same 10 fps, same pictures but the corona's disc
+  made transparent, so not measured again.
