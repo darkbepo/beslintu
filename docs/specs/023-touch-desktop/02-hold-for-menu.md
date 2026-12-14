@@ -1,7 +1,8 @@
 # 02: Hold for the menu (patch to Ubuntu's desktop icons)
 
-Status: ready-for-agent
+Status: in-progress
 Blocked by: None
+Claimed by: Claude Code · manly-nvme · 2026-12-14 22:25
 Milestone: M13
 Goals: G9, G2
 
