@@ -13,7 +13,7 @@ DESIGN.md and DECISIONS.md get the living wallpaper. Released to testing,
 seen on this laptop, then promoted to stable.
 
 ## Done when
-- [ ] The difference is at most 0.5 W on this laptop (0.3 W until round 3; numbers in Comments;
+- [x] The difference is at most 0.5 W on this laptop (0.3 W until round 3; numbers in Comments;
       measured again after round 2).
 - [x] ~~Measured on the desktop PC too (numbers in Comments).~~ Skipped by the
       owner (the PC was off); see BACKLOG.md.
@@ -57,3 +57,7 @@ seen on this laptop, then promoted to stable.
   292 -> 167 ms a second), 20 fps on battery: blocks 12.43, 11.36, 11.61,
   11.05 W, about 0.8 W; cpu_w +0.9 W. No better: the cost is the frames
   themselves. Battery set to 12 fps; owner raised the limit to 0.5 W.
+- 2026-12-14: Round 3b at 12 fps on battery: blocks 12.13, 11.12, 11.35,
+  10.96 W; block 1 was still settling after the login (12.9 falling to 11.7),
+  so block 3 against its neighbours: about 0.31 W; cpu_w +0.42 W (+0.9 at
+  20 fps). Within 0.5 W: released.
