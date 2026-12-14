@@ -257,6 +257,13 @@ def apply_limits(s):
         write(f'{ATTRS}/{name}/current_value', value)
 
 
+def firmware_limits():
+    """The driver's defaults for the power source in use: the firmware's own."""
+    for name, a in armoury().items():
+        if a['default'] is not None:
+            write(f'{ATTRS}/{name}/current_value', a['default'])
+
+
 def apply_boost(s):
     path = f'{SYS}/devices/system/cpu/cpufreq/boost'
     if s['boost'] is not None and os.path.exists(path):
@@ -306,6 +313,8 @@ def main(args):
                 s['manual'] = False
                 save(s)
                 firmware_fans()
+                if was:   # Manual's limits would otherwise cap GNOME's modes (seen on the Ally)
+                    firmware_limits()
                 # back to the mode from before Manual, unless a GNOME mode was chosen since
                 if was and profile() == 'performance' and s['profile_before'] not in (None, 'performance'):
                     profile(s['profile_before'])

@@ -187,6 +187,13 @@ a.run("manual", "off")
 check("manual off: firmware fan curve back", a.fan(1)[0] == 2 and a.fan(2)[0] == 2)
 check("manual off: the profile from before Manual is back", a.profile() == "balanced")
 check("manual off: status not manual", not a.status()["manual"])
+check("manual off: the firmware's own limits back (the driver's battery defaults, 15/20/25)",
+      (a.attr("ppt_pl1_spl"), a.attr("ppt_pl2_sppt"), a.attr("ppt_pl3_fppt")) == (15, 20, 25),
+      (a.attr("ppt_pl1_spl"), a.attr("ppt_pl2_sppt"), a.attr("ppt_pl3_fppt")))
+e = Ally(); e.run("manual", "on"); e.run("manual", "off")
+check("manual off plugged in: 30/43/53 back", (e.attr("ppt_pl1_spl"), e.attr("ppt_pl2_sppt"), e.attr("ppt_pl3_fppt")) == (30, 43, 53))
+d = Ally(); d.run("limit", "plugged", "12"); d.run("manual", "off")
+check("manual off when it wasn't on: limits untouched", d.attr("ppt_pl1_spl") == 30)
 c = Ally(); c.run("manual", "on"); put(f"{c.root}/profile", "power-saver"); c.run("manual", "off")
 check("manual off after a GNOME mode was chosen: that mode stays", c.profile() == "power-saver")
 
