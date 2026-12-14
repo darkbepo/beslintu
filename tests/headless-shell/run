@@ -224,8 +224,8 @@ EOS
                  "resumes without a jump: true" "window back to normal size: runs" "overview: stopped" "overview closed: runs" \
                  "lock screen: stopped" "unlocked: runs" "stars twinkle: true" "ring bends: true" "the disc stays a circle: true" "stars are drawn where they drift to: true" "stars drift at their speed: true" "drifting stars stay in the sky: true" "drifted stars are drawn there: true" \
                  "debug hook starts a shooting star: true" "frame rate while it flies: 30" "shooting star only in open sky: true" \
-                 "after it: event gone, frame rate 20" "debug hook starts a ship: true" "frame rate while it drifts: 30" \
-                 "ship only in open sky: true" "debug hook starts a nova: true" "frame rate during the nova: 20" \
+                 "after it: event gone, frame rate 12" "debug hook starts a ship: true" "frame rate while it drifts: 30" \
+                 "ship only in open sky: true" "debug hook starts a nova: true" "frame rate during the nova: 12" \
                  "nova only in open sky: true" "debug hook starts a black hole: true" "black hole forms: true" \
                  "black hole full: true" "black hole shows without the lens: true" "black hole only in open sky: true" \
                  "black hole gone after its end: true" "stars back on their paths after a black hole: true" \

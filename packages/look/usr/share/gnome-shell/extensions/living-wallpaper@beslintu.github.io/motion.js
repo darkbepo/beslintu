@@ -14,8 +14,9 @@ export const FPS = 20;   // round 3: at 10 the drifting stars and the swelling c
 // their steps redraws all of it, while the sun is a small part. While an
 // event plays on a screen its stars move every frame, so they react smoothly.
 export const STAR_FPS = 10;
+// (At 12 fps, on battery, a frame is longer than 75 ms, so they move every frame.)
 export function starsDue(t, last) {
-    return last === undefined || t < last || t - last >= 1000 / STAR_FPS - 1;
+    return last === undefined || t < last || t - last >= 0.75 * 1000 / STAR_FPS;
 }
 
 // The wallpaper in effect: GNOME uses picture-uri-dark under the dark style.
@@ -90,7 +91,12 @@ export function screenModes(state, covered) {
 // (battery and power profile are the same for every screen); 0 = no timer.
 // On battery ("slow") the frames are as smooth as on power (at 5 fps the
 // corona jerked, round 3); only the events come half as often.
-export const RATES = {full: FPS, slow: FPS, stopped: 0};
+// On battery 12 (round 3b): what costs power is how often the screen is
+// redrawn at all, about 0.04 W a frame per second on this laptop (5 fps
+// 0.13 W, 20 fps 0.8 W), so 12 keeps it under the owner's 0.5 W while the
+// sun stays smoother than the 5 fps the owner disliked.
+export const BATTERY_FPS = 12;
+export const RATES = {full: FPS, slow: BATTERY_FPS, stopped: 0};
 export function rate(modes) {
     return Math.max(0, ...modes.map(m => RATES[m] ?? 0));
 }

@@ -63,7 +63,7 @@ check('off beats battery', M.mode({...ON, enabled: false, onBattery: true}), 'st
 check('maximized on one of two screens stops only that one', M.screenModes(ON, [true, false]), ['stopped', 'full']);
 check('the overview stops both screens', M.screenModes({...ON, overview: true}, [false, false]), ['stopped', 'stopped']);
 check('battery slows both screens', M.screenModes({...ON, onBattery: true}, [false, true]), ['slow', 'stopped']);
-check('timer rate: 20 on power and on battery', [M.rate(['full', 'stopped']), M.rate(['slow', 'slow'])], [20, 20]);
+check('timer rate: 20 on power, 12 on battery, the faster screen wins', [M.rate(['full', 'stopped']), M.rate(['slow', 'slow']), M.rate(['slow', 'full'])], [20, 12, 20]);
 check('no timer when every screen is stopped (or none)', [M.rate(['stopped', 'stopped']), M.rate([])], [0, 0]);
 check('events at half the rate on battery, none when stopped', [M.eventRate('full'), M.eventRate('slow'), M.eventRate('stopped')], [1, 0.5, 0]);
 const win = o => ({monitor: 0, normal: true, onActiveWorkspace: true, minimized: false, maximized: false, fullscreen: false, ...o});
@@ -200,7 +200,7 @@ check('cells: bright above dark, rows of cols', [M.starCells(0, 20, 25), M.starC
     check('no events while stopped', run(['stopped', 'stopped'], 3600000).started.length, 0);
     check('events only on a running screen', run(['stopped', 'full'], 3600000).started.every(e => e.screen === 1), true);
     check('30 fps while something moves (on battery too), 20 otherwise',
-        [M.rateWith(['full'], 'meteor'), M.rateWith(['slow'], 'ship'), M.rateWith(['full'], 'nova'), M.rateWith(['full'], null)], [30, 30, 20, 20]);
+        [M.rateWith(['full'], 'meteor'), M.rateWith(['slow'], 'ship'), M.rateWith(['full'], 'nova'), M.rateWith(['slow'], null)], [30, 30, 20, 12]);
     check('no frames for an event while stopped', M.rateWith(['stopped'], 'meteor'), 0);
     // placement on many screens: 16:9, 16:10, 21:9 and 3:2 at scales 1-2
     const screens = [];
@@ -361,7 +361,7 @@ check('the corona swells with each breath: first copy 1-1.08, second 1-1.04', sc
 check('second copy is fainter', M.corona(1234).every((c, i, a) => i === 0 || c.opacity < a[0].opacity), true);
 check('breath repeats every 5 s', M.corona(8750)[0].opacity === M.corona(13750)[0].opacity, true);
 check('frame rate is 20', M.FPS, 20);
-check('the stars move 10 times a second: due after 100 ms, not after 50', [M.starsDue(1000, undefined), M.starsDue(1050, 1000), M.starsDue(1100, 1000), M.starsDue(500, 1000)], [true, false, true, true]);
+check('the stars move 10 times a second at 20 fps, every frame at 12', [M.starsDue(1000, undefined), M.starsDue(1050, 1000), M.starsDue(1100, 1000), M.starsDue(1083, 1000), M.starsDue(500, 1000)], [true, false, true, true, true]);
 // the ring round the disc bends (round 3): not at the start, gently after
 check('the ring is still at the start, bends by 0.025 disc radii after', [M.rim(0).amp, M.rim(5000).amp], [0, 0.025]);
 check('its wave turns slowly (under 1 rad a second)', M.rim(1000).phase - M.rim(0).phase < 1, true);
