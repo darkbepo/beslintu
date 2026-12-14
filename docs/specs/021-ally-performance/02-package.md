@@ -1,7 +1,8 @@
 # 02: The beslintu-handheld package
 
-Status: ready-for-agent
-Blocked by: 01
+Status: in-progress
+Blocked by: None
+Claimed by: Claude Code · manly-nvme · 2026-12-14 14:17
 Milestone: M14
 Goals: G10, G1, G2
 
