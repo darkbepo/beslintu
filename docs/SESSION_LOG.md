@@ -2,6 +2,13 @@
 
 Newest at the top.
 
+## 2026-12-14: Living wallpaper round 2 on stable (M15 done)
+- By: Claude Code · manly-nvme
+- Done: Spec 020 done. Ticket 09: the stars drift round the sun once in 3 hours, setting behind the hills and rising on the other side, so the sky never empties. Ticket 10: they react to the events (swirled by the black hole, lit by the nova's light, flaring after a shooting star, shimmering in a ship's wake). 2026.12.14.1 released and promoted to stable, with all container tests passed. On this laptop on battery it costs about 0.13 W.
+- Next: The Ally release no longer waits for spec 020: the friend's Ally gets 2026.12.14.1 from stable, then spec 019 ticket 05 on the Ally. The desktop PC power check is still in BACKLOG.md.
+- Blockers: None.
+- Spec status: 020 done (01-10).
+
 ## 2026-12-13: ROG Ally access, spec 019 touch-ready (01-04 done)
 - By: Claude Code · manly-nvme
 - Done: SSH and Tailscale to the friend's ROG Ally (`ssh ally`). Spec 019 and milestone M13 (now active) plus M14 written; tickets 01-04 done. 01: the floating keyboard opens on a touch tap, on the lock and login screens too, and survives sleep. 02: a Brave test. 03: small built-in screens start at 150 %. 04: the installer ISO has both, checked by touch in a VM. A tap on a field also brings the keyboard back after it was closed with its X.

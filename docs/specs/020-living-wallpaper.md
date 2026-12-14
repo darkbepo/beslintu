@@ -1,6 +1,6 @@
 # 020: Living wallpaper
 
-Status: in-progress
+Status: done
 Blocked by: None
 Milestone: M15
 Goals: G3, G2

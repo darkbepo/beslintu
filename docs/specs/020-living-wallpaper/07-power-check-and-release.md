@@ -1,8 +1,7 @@
 # 07: Power check and release
 
-Status: in-progress
+Status: done
 Blocked by: None
-Claimed by: Claude Code · manly-nvme · 2026-12-14 05:53
 Milestone: M15
 Goals: G3, G2
 
@@ -22,7 +21,7 @@ seen on this laptop, then promoted to stable.
       (checked once by hand; moved here from ticket 02).~~ Skipped with it; the
       covered-screen stop is tested headless (ticket 02).
 - [x] DESIGN.md and DECISIONS.md updated.
-- [ ] On stable and running on this laptop.
+- [x] On stable and running on this laptop.
 
 ## Comments
 - 2026-12-13: Laptop (manly-nvme, Radeon 680M), on battery, idle desktop,
@@ -43,3 +42,4 @@ seen on this laptop, then promoted to stable.
   unplugging), then dropped to about 9.3 W and stayed flat. From the two
   settled blocks the wallpaper costs about 0.13 W; cpu_w 1.66 W on vs 1.50 W
   off (+0.16 W; round 1 was about 0). Within 0.3 W.
+- 2026-12-14: Promoted 2026.12.14.1 to stable (acceptance test passed).
