@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+<!-- Beslintu: Trash (full), dark bin with a red rim (decision 0062) -->
+<defs>
+ <linearGradient id="b" x1="0" x2="1"><stop offset="0" stop-color="#3a3a42"/><stop offset="0.5" stop-color="#2c2c32"/><stop offset="1" stop-color="#18181c"/></linearGradient></defs>
+ <g>
+ <path d="M38 34 L52 18 L60 30 L70 14 L80 28 L92 20 L90 36 Z" fill="#f2f2f2"/>
+ <path d="M46 34 L58 22 L66 32 L76 24 L84 34 Z" fill="#cfcfd4"/>
+ <path d="M60 30 L70 14 L74 30 Z" fill="#ffffff"/></g>
+ <path d="M30 38 L98 38 L92 116 Q91 120 87 120 L41 120 Q37 120 36 116 Z" fill="url(#b)"/><path d="M48 50 L47.0 108" stroke="#4a4a54" stroke-width="5" stroke-linecap="round"/><path d="M64 50 L64.0 108" stroke="#4a4a54" stroke-width="5" stroke-linecap="round"/><path d="M80 50 L81.0 108" stroke="#4a4a54" stroke-width="5" stroke-linecap="round"/><rect x="24" y="30" width="80" height="11" rx="5.5" fill="#e01b24"/>
+ <rect x="24" y="30" width="80" height="4" rx="2" fill="#ff4b3e"/></svg>

@@ -1,0 +1,20 @@
+[Icon Theme]
+Name=Beslintu
+Comment=Beslintu's own icons (the Trash) on top of Yaru, red accent, dark
+Inherits=Yaru-red-dark,Yaru-dark,Humanity,hicolor
+Hidden=true
+Directories=scalable/places,scalable/status
+
+[scalable/places]
+Context=Places
+Size=128
+MinSize=8
+MaxSize=512
+Type=Scalable
+
+[scalable/status]
+Context=Status
+Size=128
+MinSize=8
+MaxSize=512
+Type=Scalable

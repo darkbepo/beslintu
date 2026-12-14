@@ -156,6 +156,12 @@ receives them as ordinary system updates.
   a once-per-user login script fixes the dock list, which Ubuntu's first
   login has already changed. Private apps (BESTV, which carries an access
   token) never go into the public repo.
+  The icon theme is `Beslintu` (`/usr/share/icons/Beslintu`), which inherits
+  Yaru-red-dark and adds only Beslintu's Trash (a dark bin with a red rim,
+  empty and full). The Trash shows on the desktop (Ubuntu hides it), so
+  desktop icons can be dragged onto it, also by touch, where Ubuntu's desktop
+  icons have no long-press menu. Picking another accent or the light style in
+  Settings switches to plain Yaru again, with Yaru's bin.
   It also ships Beslintu's own GNOME Shell extension, the status card
   (`status-card@beslintu.github.io`, spec 003): free space per disk and CPU
   and GPU temperature on the desktop, top left, amber/red near the limits,

@@ -39,11 +39,11 @@ toggle-message-tray = ['<Super>m']
 color-scheme = 'prefer-dark'
 accent-color = 'red'
 gtk-theme = 'Yaru-red-dark'
-icon-theme = 'Yaru-red-dark'
+icon-theme = 'Beslintu'
 
 [org.gnome.desktop.interface:ubuntu]
 gtk-theme = 'Yaru-red-dark'
-icon-theme = 'Yaru-red-dark'
+icon-theme = 'Beslintu'
 
 [org.gnome.desktop.background]
 picture-options = 'zoom'
@@ -59,3 +59,11 @@ picture-uri = 'file:///usr/share/backgrounds/beslintu/beslintu-eclipse-lock.jpg'
 
 [org.gnome.desktop.screensaver:ubuntu]
 picture-uri = 'file:///usr/share/backgrounds/beslintu/beslintu-eclipse-lock.jpg'
+
+# The Trash on the desktop (Ubuntu hides it): drag a desktop icon onto it,
+# which also works by touch. Its bin comes from the Beslintu icon theme.
+[org.gnome.shell.extensions.ding]
+show-trash = true
+
+[org.gnome.shell.extensions.ding:ubuntu]
+show-trash = true

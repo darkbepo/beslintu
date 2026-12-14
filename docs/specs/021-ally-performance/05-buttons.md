@@ -14,4 +14,4 @@ The Armoury Crate button runs Ally Control Center's toggle; the Command Center b
 
 ## Comments
 - 2026-12-14: Codes read on the Ally (Linux 7.0, N-KEY Device via usbhid): Command Center = KEY_F16 (186, scancode 0xff3100a6), Armoury Crate = KEY_PROG1 (148, 0xff310038) = XF86Launch1; both back paddles = KEY_F15 (185, 0xff3100a5), the same code. Clean, unused keys: no hwdb needed.
-- 2026-12-14: Done. tests/headless-shell/run buttons PASS: Armoury Crate opens the app (focused) and closes it; Command Center opens and closes Quick Settings; locked, neither does anything. The keymap calls KEY_F16 XF86Launch7, not F16 (first try with F16 did nothing). A custom shortcut can't come from a gschema override, so look-setup adds it once (decision 0060).
+- 2026-12-14: Done. tests/headless-shell/run buttons PASS: Armoury Crate opens the app (focused) and closes it; Command Center opens and closes Quick Settings; locked, neither does anything. The keymap calls KEY_F16 XF86Launch7, not F16 (first try with F16 did nothing). A custom shortcut can't come from a gschema override, so look-setup adds it once (decision 0061).

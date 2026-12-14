@@ -432,5 +432,8 @@ running and only makes them see-through and unclickable: turning DING off
 is slow to undo and changes the user's extension list, and the cards
 already show and hide themselves by what they have to show.
 
-## 0060: The Armoury Crate button is a custom shortcut added by look-setup
+## 0061: The Armoury Crate button is a custom shortcut added by look-setup
 Spec 021 named a gschema override for both buttons, but custom shortcuts live at per-shortcut dconf paths that overrides can't set. Like Ctrl+Shift+Esc, look-setup adds it once per user (changeable or removable in Settings > Keyboard, never added back); the Command Center button joins GNOME's own Quick Settings shortcut, which an override can set.
+
+## 0062: A Beslintu icon theme on top of Yaru, for the desktop Trash
+Ubuntu's desktop icons offer delete only in a right-click menu, which touch can't open on the ROG Ally; their Trash icon, which Ubuntu hides, takes drops by touch. Beslintu shows it, and gives it its own bin through a small `Beslintu` icon theme that inherits Yaru-red-dark, rather than changing Yaru's files; Settings' accent choices still switch to plain Yaru.
