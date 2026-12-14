@@ -41,7 +41,9 @@
 #             it runs again after each, without a jump. The debug hook starts a
 #             shooting star: seen in open sky at 30 fps, then back to 10; a
 #             ship (steady, no blinking) and a nova, each seen in open sky;
-#             a black hole forming, full, without its lens, and gone.
+#             a black hole forming, full, without its lens, and gone; the
+#             stars swirled round the black hole and back on their paths
+#             after it, lit up round the nova.
 #
 # Isolation: every XDG dir and the runtime dir are temporary, and they are set
 # BEFORE dbus-run-session, so the test's own dconf service writes to the temp
@@ -150,6 +152,7 @@ if [ "${BESLINTU_INNER:-}" != 1 ]; then
                grep -qE "^shooting star seen: true" "$OUT/helper.txt" &&
                grep -qE "^ship seen: true" "$OUT/helper.txt" && grep -qE "^ship steady \(no blinking\): true" "$OUT/helper.txt" &&
                grep -qE "^nova seen: true" "$OUT/helper.txt" &&
+               grep -qE "^stars round a nova brighten after its flash: true" "$OUT/helper.txt" &&
                ( for w in "empty desktop: runs" "cover window: true" "normal-size window: runs" "maximized window: stopped" \
                  "resumes without a jump: true" "window back to normal size: runs" "overview: stopped" "overview closed: runs" \
                  "lock screen: stopped" "unlocked: runs" "stars twinkle: true" "stars are drawn where they drift to: true" "stars drift a little in a minute: true" "drifting stars stay in the sky: true" "drifted stars are drawn there: true" \
@@ -158,7 +161,8 @@ if [ "${BESLINTU_INNER:-}" != 1 ]; then
                  "ship only in open sky: true" "debug hook starts a nova: true" "frame rate during the nova: 10" \
                  "nova only in open sky: true" "debug hook starts a black hole: true" "black hole forms: true" \
                  "black hole full: true" "black hole shows without the lens: true" "black hole only in open sky: true" \
-                 "black hole gone after its end: true"; do grep -qx "$w" "$OUT/helper.txt" || exit 1; done ) &&
+                 "black hole gone after its end: true" "stars back on their paths after a black hole: true" \
+                 "stars near a black hole are off their paths in its middle: true"; do grep -qx "$w" "$OUT/helper.txt" || exit 1; done ) &&
                ! grep -q "JS ERROR" "$OUT/shell.log" ;;
   esac && test -s "$OUT/after.png" && echo "PASS: screenshots in $OUT"
   exit

@@ -873,6 +873,21 @@ export default class X {
             const ratio = c2.sum / Math.max(1, c1.sum);
             note(`ship steady (no blinking): ${ratio > 0.75 && ratio < 1.33} (${ratio.toFixed(2)})`);
         }).catch(e => note(`ERROR ${e}`)));
+        // The reactions (ticket 10): each shown star, how far its picture is
+        // from its place on its path, and how far that place is from (x, y);
+        // how much brighter its extra light is than its twinkle alone.
+        const onPath = (M, x, y) => {
+            const e = live(), l = e._layers[0];
+            return l.stars.filter(st => st.sprite.visible && st.sprite.opacity > 0).map(st => {
+                const a = M.starAt(st.arc, e._info.disc, e._stars.ridge, l.t, e._info.image);
+                const b = M.starBox(l.monitor, e._info.image, [a.x, a.y], e._stars.cell);
+                const cx = b.x + b.size / 2, cy = b.y + b.size / 2;
+                return {off: Math.hypot(st.sprite.x + st.sprite.width / 2 - cx, st.sprite.y + st.sprite.height / 2 - cy),
+                    dist: Math.hypot(cx - x, cy - y),
+                    lit: st.glow.opacity - Math.round(255 * Math.min(1, M.twinkle(l.t, st.star).bright / 255) * a.fade)};
+            });
+        };
+        const lit = [];
         let novaAt = null;
         at(51500, () => {
             note(`debug hook starts a nova: ${live()?.startEvent('nova') === true}`);
@@ -880,6 +895,13 @@ export default class X {
         });
         at(51800, () => shot('prenova'));
         at(55200, () => { note(`frame rate during the nova: ${live()?._rate}`); shot('nova'); });
+        for (const when of [54800, 55400, 56000, 56600])
+            at(when, () => import(`file://${live().path}/motion.js`).then(M => {
+                const ev = live()?._event;
+                if (ev?.kind === 'nova')
+                    lit.push(...onPath(M, ev.react.x, ev.react.y).filter(q => q.dist > 10 && q.dist < 200 && q.lit > 20));
+            }).catch(e => note(`ERROR ${e}`)));
+        at(56800, () => note(`stars round a nova brighten after its flash: ${lit.length > 0} (${lit.length} seen)`));
         at(56000, () => import(`file://${live().path}/motion.js`).then(M => {
             const sk = live()._event.sky, R = M.NOVA_R;
             const c = changes(read('prenova'), read('nova'), {x: novaAt[0] - R, y: novaAt[1] - R, w: 2 * R, h: 2 * R}, M, sk);
@@ -899,12 +921,24 @@ export default class X {
                 holes[name] = {ok, plan: live()?._event?.plan, sky: live()?._event?.sky, lens: live()?._event?.lens};
             });
             at(when + 600, () => shot(`hole-${name}`));
+            if (name === 'full')
+                at(when + 700, () => import(`file://${live().path}/motion.js`).then(M => {
+                    const {x, y, L} = holes.full.plan, near = onPath(M, x, y).filter(q => q.dist < 3 * L);
+                    const moved = near.filter(q => q.off > 1).length;
+                    note(`  stars round the black hole: ${near.length}, ${moved} off their paths`);
+                    note(`stars near a black hole are off their paths in its middle: ${near.length > 0 && moved >= near.length / 2}`);
+                }).catch(e => note(`ERROR ${e}`)));
         };
         startHole('forming', {at: 8000}, 57600);
         startHole('full', {at: 25000}, 58800);
         startHole('flat', () => ({at: 25000, lens: false, plan: holes.full.plan}), 60000);
         at(61200, () => { live()?.startEvent('hole', {at: 49800}); });
         at(61900, () => note(`black hole gone after its end: ${!live()?._event && !layers()[0]?.get_children().some(c => c.width > 60 && c.width < 150 && c.height === c.width)}`));
+        at(62000, () => import(`file://${live().path}/motion.js`).then(M => {
+            const all = onPath(M, 0, 0), off = all.filter(q => q.off > 0.5).length;
+            note(`  after the black hole: ${off} of ${all.length} stars off their paths`);
+            note(`stars back on their paths after a black hole: ${all.length > 50 && off === 0}`);
+        }).catch(e => note(`ERROR ${e}`)));
         at(62500, () => import(`file://${live().path}/motion.js`).then(M => {
             const pre = read('prehole');
             // bending: changes against `ref` away from the disc's band and its
