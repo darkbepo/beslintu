@@ -1,5 +1,5 @@
 --- app/desktopIconItem.js	2026-12-14 22:26:50.735814429 +0100
-+++ app/desktopIconItem.js	2026-12-14 22:26:50.758676824 +0100
++++ app/desktopIconItem.js	2026-12-14 23:28:19.321789464 +0100
 @@ -34,6 +34,7 @@
  const Prefs = imports.preferences;
  const Enums = imports.enums;
@@ -8,18 +8,17 @@
  
  const ByteArray = imports.byteArray;
  const Signals = imports.signals;
-@@ -203,6 +204,17 @@
+@@ -203,6 +204,16 @@
          this.connectSignal(this._labelEventBox, 'size-allocate', () => {
              this._doLabelSizeAllocated();
          });
-+        // Beslintu (spec 023): hold a finger still on an icon for its menu.
-+        this._beslintuHold = new BeslintuLongPress.LongPress(event => {
-+            this._primaryButtonPressed = false;   // lifting the finger must not open it
-+            this._doButtonThreePressed(event);
-+        });
++        // Beslintu (spec 023): hold a finger still on an icon, lift it: its menu.
++        this._beslintuHold = new BeslintuLongPress.LongPress(
++            event => this._doButtonThreePressed(event),
++            () => { this._primaryButtonPressed = false; });   // lifting must not open it
 +        for (const box of [this._eventBox, this._labelEventBox]) {
 +            this.connectSignal(box, 'button-press-event', (actor, event) => this._beslintuHold.press(event));
-+            this.connectSignal(box, 'button-release-event', () => this._beslintuHold.cancel());
++            this.connectSignal(box, 'button-release-event', (actor, event) => this._beslintuHold.release(event));
 +            this.connectSignal(box, 'drag-begin', () => this._beslintuHold.cancel());
 +            this.connectSignal(box, 'destroy', () => this._beslintuHold.cancel());
 +        }
@@ -27,7 +26,7 @@
              this.highLightDropTarget(x, y);
              this._updateDragStatus(context, time);
 --- app/desktopGrid.js	2026-12-14 22:26:50.735950916 +0100
-+++ app/desktopGrid.js	2026-12-14 22:26:50.758843498 +0100
++++ app/desktopGrid.js	2026-12-14 23:28:19.322257242 +0100
 @@ -24,6 +24,7 @@
  const Enums = imports.enums;
  const DesktopIconsUtil = imports.desktopIconsUtil;
@@ -36,19 +35,18 @@
  
  const Gettext = imports.gettext.domain('ding');
  
-@@ -126,6 +127,17 @@
+@@ -126,6 +127,16 @@
              this._desktopManager.onReleaseButton(this);
          });
  
-+        // Beslintu (spec 023): hold a finger still on the desktop for its menu.
++        // Beslintu (spec 023): hold a finger still on the desktop, lift it: its menu.
 +        this._beslintuHold = new BeslintuLongPress.LongPress(event => {
-+            this._desktopManager.onReleaseButton(this);   // no selection rectangle
 +            this._desktopManager._prepareMenu();
 +            this._desktopManager._menu.popup_at_pointer(event);
-+        });
++        }, () => this._desktopManager.onReleaseButton(this));   // no selection rectangle
 +        this.connectSignal(this._eventBox, 'button-press-event', (actor, event) => this._beslintuHold.press(event));
 +        this.connectSignal(this._eventBox, 'motion-notify-event', (actor, event) => this._beslintuHold.motion(event));
-+        this.connectSignal(this._eventBox, 'button-release-event', () => this._beslintuHold.cancel());
++        this.connectSignal(this._eventBox, 'button-release-event', (actor, event) => this._beslintuHold.release(event));
 +        this.connectSignal(this._eventBox, 'destroy', () => this._beslintuHold.cancel());
 +
          this.connectSignal(this._window, 'key-press-event', (window, event) => {

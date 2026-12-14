@@ -48,6 +48,12 @@ cp "$DING/app/desktopGrid.js" "$T/ext/app/desktopGrid.js"
 run >/dev/null 2>&1
 check "update the patch fits: patched again" bash -c "grep -q beslintuLongPress '$T/ext/app/desktopIconItem.js' && cmp -s '$DING/app/desktopIconItem.js' '$T/ext/app/desktopIconItem.js.beslintu-orig'"
 
+# An older Beslintu patch in place (an earlier release): replaced by this one.
+fresh; run >/dev/null 2>&1
+sed -i 's|// Beslintu (spec 023): hold a finger still on an icon|// Beslintu (spec 023), older: hold a finger still on an icon|' "$T/ext/app/desktopIconItem.js"
+run >/dev/null 2>&1
+check "an older Beslintu patch is replaced by this one" bash -c "! grep -q 'older: hold' '$T/ext/app/desktopIconItem.js' && grep -q beslintuLongPress '$T/ext/app/desktopIconItem.js' && cmp -s '$DING/app/desktopIconItem.js' '$T/ext/app/desktopIconItem.js.beslintu-orig'"
+
 # DING removed by the user: our files go too.
 fresh; run >/dev/null 2>&1
 rm -f "$T/ext/app/desktopIconItem.js" "$T/ext/app/desktopGrid.js"
@@ -61,20 +67,21 @@ const {GLib, Gdk} = imports.gi;
 imports.searchPath.unshift('$DATA');
 const L = imports.beslintuLongPress; L.HOLD_MS = 40;
 const ev = (src, x = 10, y = 10, button = 1) => ({get_button: () => [true, button], copy() { return this; },
-    get_source_device: () => ({get_source: () => src}), get_root_coords: () => [true, x, y]});
+    get_source_device: () => ({get_source: () => src}), get_root_coords: () => [true, x, y], get_time: () => 777, button: {time: 0}});
 const T = Gdk.InputSource.TOUCHSCREEN, M = Gdk.InputSource.MOUSE;
-function run(steps) {   // -> how many times the menu opened
-    let n = 0; const h = new L.LongPress(() => n++); steps(h);
+function run(steps) {   // -> how many times the menu opened (and the hold counted)
+    let n = 0, held = 0; const h = new L.LongPress(() => n++, () => held++); steps(h);
     const loop = GLib.MainLoop.new(null, false);
     GLib.timeout_add(GLib.PRIORITY_DEFAULT, 150, () => { loop.quit(); return false; }); loop.run();
-    return n;
+    h.release(ev(T));   // the finger lifts
+    return [n, held].join();
 }
 const r = {
-    'finger held still: menu once': run(h => h.press(ev(T))) === 1,
-    'mouse held: no menu': run(h => h.press(ev(M))) === 0,
-    'finger lifted early: no menu': run(h => { h.press(ev(T)); h.cancel(); }) === 0,
-    'finger moved (a drag): no menu': run(h => { h.press(ev(T)); h.motion(ev(T, 40, 10)); }) === 0,
-    'finger wobbles a little: menu': run(h => { h.press(ev(T)); h.motion(ev(T, 15, 14)); }) === 1,
+    'finger held still, lifted: hold counts, then the menu once': run(h => h.press(ev(T))) === '1,1',
+    'mouse held: nothing': run(h => h.press(ev(M))) === '0,0',
+    'finger lifted early: nothing (a tap)': run(h => { h.press(ev(T)); h.release(ev(T)); }) === '0,0',
+    'finger moved (a drag): nothing': run(h => { h.press(ev(T)); h.motion(ev(T, 40, 10)); }) === '0,0',
+    'finger wobbles a little: menu': run(h => { h.press(ev(T)); h.motion(ev(T, 15, 14)); }) === '1,1',
     'press returns false (DING still handles it)': new L.LongPress(() => {}).press(ev(M)) === false,
 };
 for (const [k, v] of Object.entries(r)) print((v ? 'PASS  ' : 'FAIL  ') + 'hold: ' + k);

@@ -49,10 +49,11 @@ for f in $FILES; do
   fi
 done
 
-# Already in place: only make sure the module is the current one.
+# This patch already in place: only make sure the module is the current one.
+# An older Beslintu patch (ours, but this one doesn't undo it) is replaced.
 all=yes
 for f in $FILES; do ours "$f" || all=no; done
-if [ $all = yes ]; then
+if [ $all = yes ] && patch -d "$EXT" -p0 -R --dry-run -s -f < "$SRC/ding-touch.patch" >/dev/null 2>&1; then
   cmp -s "$SRC/beslintuLongPress.js" "$EXT/$MODULE" || cp "$SRC/beslintuLongPress.js" "$EXT/$MODULE"
   exit 0
 fi
