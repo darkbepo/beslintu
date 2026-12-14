@@ -152,7 +152,7 @@ if [ "${BESLINTU_INNER:-}" != 1 ]; then
                grep -qE "^nova seen: true" "$OUT/helper.txt" &&
                ( for w in "empty desktop: runs" "cover window: true" "normal-size window: runs" "maximized window: stopped" \
                  "resumes without a jump: true" "window back to normal size: runs" "overview: stopped" "overview closed: runs" \
-                 "lock screen: stopped" "unlocked: runs" "stars twinkle: true" "stars stay in place: true" \
+                 "lock screen: stopped" "unlocked: runs" "stars twinkle: true" "stars are drawn where they drift to: true" "stars drift a little in a minute: true" "drifting stars stay in the sky: true" "drifted stars are drawn there: true" \
                  "debug hook starts a shooting star: true" "frame rate while it flies: 30" "shooting star only in open sky: true" \
                  "after it: event gone, frame rate 10" "debug hook starts a ship: true" "frame rate while it drifts: 30" \
                  "ship only in open sky: true" "debug hook starts a nova: true" "frame rate during the nova: 10" \

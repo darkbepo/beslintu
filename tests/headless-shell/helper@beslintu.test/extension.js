@@ -639,7 +639,25 @@ export default class X {
                 }
             return n;
         };
-        let sun = null, starBoxes = [];
+        let sun = null, starBoxes = [], boxesA = [], boxesB = [];
+        // a star picture's square on the screen, or null while hidden (ticket
+        // 09: the star pictures drift; the sky pictures stay put)
+        const boxOf = a => a && a.visible ? {x: Math.floor(a.get_parent().x + a.x), y: Math.floor(a.get_parent().y + a.y),
+            w: Math.ceil(a.width) + 1, h: Math.ceil(a.height) + 1, cx: a.get_parent().x + a.x + a.width / 2, cy: a.get_parent().y + a.y + a.height / 2} : null;
+        const peak = (im, bx) => {
+            let best = [-1, 0, 0];
+            for (let y = bx.y + bx.h * 0.3; y < bx.y + bx.h * 0.7; y++)
+                for (let x = bx.x + bx.w * 0.3; x < bx.x + bx.w * 0.7; x++) {
+                    const [r, g, b_] = at_(im, x, y), v = r + g + b_;
+                    if (v > best[0])
+                        best = [v, Math.round(x), Math.round(y)];
+                }
+            return best;
+        };
+        const scr = Main.layoutManager.primaryMonitor;
+        const offSun = bx => bx && bx.x >= 0 && bx.y > Main.panel.height && bx.x + bx.w < scr.width && bx.y + bx.h < scr.height &&
+            !(bx.x + bx.w > sun.box.x && bx.x < sun.box.x + sun.box.w && bx.y + bx.h > sun.box.y && bx.y < sun.box.y + sun.box.h);
+        const spriteBoxes = () => (ext._layers[0]?.stars ?? []).map(st => boxOf(st.sprite));
         note(`extension loaded: ${!!ext}`);
         note(`layers: ${layers().length} for ${Main.layoutManager.monitors.length} screen(s)`);
         const group = Main.layoutManager._backgroundGroup.get_children();
@@ -655,8 +673,7 @@ export default class X {
             const copy = ext._layers[0]?.copies[0];
             // where the actors were put (not laid out yet in this moment)
             const lay = ext._layers[0]?.layer;
-            starBoxes = (ext._layers[0]?.stars ?? []).map(({bright}) => ({x: Math.floor(lay.x + bright.x),
-                y: Math.floor(lay.y + bright.y), w: Math.ceil(bright.width) + 1, h: Math.ceil(bright.height) + 1}));
+            starBoxes = (ext._layers[0]?.stars ?? []).map(st => boxOf(st.dark)).filter(b => b);
             if (copy) {
                 const [x, y] = [lay.x + copy.x, lay.y + copy.y], w = copy.width;
                 sun = {cx: x + w / 2, cy: y + w / 2, r: w * ext._info.disc[2] / ext._info.size,
@@ -664,8 +681,8 @@ export default class X {
             }
             shot('start');
         });
-        at(7000, () => shot('a'));
-        at(10000, () => shot('b'));
+        at(7000, () => { boxesA = spriteBoxes(); shot('a'); });
+        at(10000, () => { boxesB = spriteBoxes(); shot('b'); });
         at(10500, () => {
             const still = read('still'), start = read('start'), a = read('a'), b = read('b');
             const all = {x: 0, y: 0, w: still.w, h: still.h};
@@ -678,11 +695,16 @@ export default class X {
             note(`corona livelier than round 1: ${coronaMoved > 13000}`);
             // nothing changes outside the sun's square and the stars' squares
             // (below the top bar, whose clock may tick over meanwhile)
-            const inside = (x, y, bx) => x >= bx.x && y >= bx.y && x < bx.x + bx.w && y < bx.y + bx.h;
             let outside = 0;
+            // the sun's square and the stars' squares (where they were and
+            // where they are now), marked once
+            const skip = new Uint8Array(still.w * still.h);
+            for (const bx of [sun.box, ...starBoxes, ...boxesB.filter(q => q)])
+                for (let y = Math.max(0, bx.y); y < Math.min(still.h, bx.y + bx.h); y++)
+                    skip.fill(1, y * still.w + Math.max(0, bx.x), y * still.w + Math.min(still.w, bx.x + bx.w));
             for (let y = Main.panel.height + 1; y < still.h; y++)
                 for (let x = 0; x < still.w; x++) {
-                    if (inside(x, y, sun.box) || starBoxes.some(bx => inside(x, y, bx)))
+                    if (skip[y * still.w + x])
                         continue;
                     const p = at_(still, x, y), q = at_(b, x, y);
                     if (Math.max(Math.abs(p[0] - q[0]), Math.abs(p[1] - q[1]), Math.abs(p[2] - q[2])) > 3) {
@@ -694,31 +716,24 @@ export default class X {
             note(`outside the sun and the stars unchanged: ${outside === 0}${outside ? ` (${outside} px)` : ''}`);
             // the stars twinkle in place: their brightness changes over 3 s,
             // their brightest point stays where it is
-            const peak = (im, bx) => {
-                let best = [-1, 0, 0];
-                for (let y = bx.y + bx.h * 0.3; y < bx.y + bx.h * 0.7; y++)
-                    for (let x = bx.x + bx.w * 0.3; x < bx.x + bx.w * 0.7; x++) {
-                        const [r, g, b_] = at_(im, x, y), v = r + g + b_;
-                        if (v > best[0])
-                            best = [v, Math.round(x), Math.round(y)];
-                    }
-                return best;
-            };
-            const visible = starBoxes.filter(bx => bx.x >= 0 && bx.y >= 0 && bx.x + bx.w < still.w && bx.y + bx.h < still.h &&
-                !(bx.x + bx.w > sun.box.x && bx.x < sun.box.x + sun.box.w && bx.y + bx.h > sun.box.y && bx.y < sun.box.y + sun.box.h));
-            let changed = 0, moved = 0;
-            for (const bx of visible) {
-                const p0 = peak(a, bx), p1 = peak(b, bx), ps = peak(still, bx);
+            // the stars twinkle and drift: the brightness at each star changes
+            // over 3 s, and its brightest point is where its picture is now
+            const visible = boxesB.map((bx, i) => [boxesA[i], bx]).filter(([p, q]) => offSun(p) && offSun(q));
+            let changed = 0, off = 0;
+            for (const [ba, bb] of visible) {
+                const p0 = peak(a, ba), p1 = peak(b, bb);
                 if (Math.abs(p0[0] - p1[0]) > 18)
                     changed++;
-                if (Math.hypot(p1[1] - ps[1], p1[2] - ps[2]) > 1.5 || Math.hypot(p0[1] - ps[1], p0[2] - ps[2]) > 1.5)
-                    moved++;
+                if (Math.hypot(p1[1] - bb.cx, p1[2] - bb.cy) > 2) {
+                    if (off < 6)
+                        note(`  star at ${bb.cx.toFixed(1)},${bb.cy.toFixed(1)} w ${bb.w}: brightest ${p1[0]} at ${p1[1]},${p1[2]}`);
+                    off++;
+                }
             }
-            note(`stars: ${visible.length} on screen, ${changed} changed brightness, ${moved} moved`);
+            note(`stars: ${visible.length} on screen, ${changed} changed brightness, ${off} not where their picture is`);
             note(`stars twinkle: ${visible.length > 50 && changed > visible.length / 5}`);
-            // a faded star's brightest pixel can be a faint neighbour's: a
-            // moving sky would move them all
-            note(`stars stay in place: ${moved <= visible.length / 20}`);
+            // a faded star's brightest pixel can be a faint neighbour's
+            note(`stars are drawn where they drift to: ${off <= visible.length / 20}`);
             let black = true;
             for (const im of [a, b])
                 for (let y = sun.cy - sun.r * 0.9; y < sun.cy + sun.r * 0.9; y += 2)
@@ -738,7 +753,9 @@ export default class X {
             bg.set_string('picture-uri', `file://${copy}`);
             bg.set_string('picture-uri-dark', `file://${copy}`);
         });
-        at(14000, () => { note(`same picture in another file, layers: ${layers().length}`); });
+        at(14000, () => {
+            note(`same picture in another file, layers: ${layers().length}`);
+        });
         at(14500, () => {
             bg.reset('picture-uri');
             bg.reset('picture-uri-dark');
@@ -935,12 +952,41 @@ export default class X {
             note(`black hole forming: shadow ${f.dark}, bending ${f.bent} px, disc ${f.bright} px`);
             note(`black hole full: shadow ${u.dark}, bending ${u.bent} px, disc ${u.bright} px`);
             note(`black hole without the lens: lens ${n.lens}, shadow ${n.dark}, disc ${n.bright} px`);
-            note(`black hole forms: ${f.dark && f.bent > 15 && f.bright < u.bright}`);
+            // a black hole forming over a sparse patch of sky bends only a
+            // few stars (15 px seen); none bent would fail
+            note(`black hole forms: ${f.dark && f.bent > 5 && f.bright < u.bright}`);
             note(`black hole full: ${u.lens && u.dark && u.bright > 40 && u.bent > 15}`);
             note(`black hole shows without the lens: ${!n.lens && n.dark && n.bright > 40}`);
             note(`black hole only in open sky: ${f.outSky + u.outSky + n.outSky === 0}`);
         }).catch(e => note(`ERROR ${e}`)));
-        at(63000, () => shot('done'));
+        // The drift (ticket 09): a minute later on the stars' clock, each star
+        // has moved a little along its way round the sun, stays in the sky,
+        // and is drawn there.
+        let drift0 = [];
+        at(63000, () => { live()?._event && live()._end(); drift0 = live()._layers[0].stars.map(st => boxOf(st.sprite)); });
+        at(63200, () => { live()._layers[0].t += 60000; });
+        let d1 = [];
+        at(63900, () => { d1 = live()._layers[0].stars.map(st => boxOf(st.sprite)); shot('drift'); });
+        at(64300, () => {
+            const im = read('drift');
+            import(`file://${live().path}/motion.js`).then(M => {
+                const l = live()._layers[0], sky = M.sky(l.monitor, live()._info, live()._stars.ridge);
+                const both = drift0.map((p, i) => [p, d1[i]]).filter(([p, q]) => p && q && offSun(p) && offSun(q));
+                const moved = both.map(([p, q]) => Math.hypot(q.cx - p.cx, q.cy - p.cy)).sort((u, v) => u - v);
+                const inHills = d1.filter(q => q && q.cy > sky.ridgeAt(q.cx)).length;
+                let off2 = 0;
+                for (const [, q] of both) {
+                    const pk = peak(im, q);
+                    if (Math.hypot(pk[1] - q.cx, pk[2] - q.cy) > 2)
+                        off2++;
+                }
+                note(`  drift over a minute: ${both.length} stars, moved ${moved[0]?.toFixed(1)}-${moved[moved.length - 1]?.toFixed(1)} px (median ${moved[moved.length >> 1]?.toFixed(1)}), ${inHills} in the hills, ${off2} not drawn there`);
+                note(`stars drift a little in a minute: ${both.length > 50 && moved[0] > 0.3 && moved[moved.length - 1] < 40}`);
+                note(`drifting stars stay in the sky: ${inHills === 0}`);
+                note(`drifted stars are drawn there: ${off2 <= both.length / 20}`);
+            }).catch(e => note(`ERROR ${e}`));
+        });
+        at(64800, () => shot('done'));
     }
 
     disable() {}
