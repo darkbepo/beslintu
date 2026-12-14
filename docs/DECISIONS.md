@@ -399,3 +399,6 @@ asus-wmi already drive the Ally's limits, GPU memory and fan curve, so a small
 root helper plus GNOME's own Power Mode menu does it with no outside daemon and
 no second UI; decided for this spec only (the controller may still use
 Handheld Daemon).
+
+## 0058: Manual joins GNOME's own Power Mode menu
+Spec 021 wants Manual next to GNOME's modes. The extension hooks GNOME's Power Mode toggle (`_sync`, `_syncProfiles`) instead of adding a second toggle, so there is one place to pick a mode and GNOME's own modes behave as before; the cost is a dependency on GNOME Shell internals, checked by the headless scenario on each GNOME release.

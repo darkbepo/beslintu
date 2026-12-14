@@ -371,6 +371,33 @@ receives them as ordinary system updates.
   `fans.js` tested with gjs; `tests/headless-shell/run fans|fans-bios`
   drives it with a fake helper. The look login script turns it on once where
   it is installed, so turning it off sticks.
+- `beslintu-handheld` (a ROG Ally only, spec 021): `vendor-apps` installs it
+  once when the DMI names a ROG Ally (RC71/RC72); removed, it stays removed.
+  The root helper `/usr/lib/beslintu/handheld/handheld` drives the kernel's
+  drivers: `asus-armoury` firmware attributes for the power limits (SPL; SPPT
+  and FPPT keep the driver's default ratios, all within its min/max) and GPU
+  memory, `asus_custom_fan_curve` for the fan curve, cpufreq boost, and
+  power-profiles-daemon for the firmware profile. **Manual** is the
+  performance profile plus the user's limit (battery 15 W and plugged 25 W
+  until changed) and fan curve; it remembers the mode before it and gives it
+  back when left. Every curve is made safe before it is written (8 points,
+  never slower when hotter, full speed by 85 °C); a failed write puts the
+  firmware curve back. State in `/var/lib/beslintu/handheld/`, status for
+  the session in `/run/beslintu-handheld/status.json`. A polkit action lets
+  the active local user run it without a password. Manual is applied again at
+  boot (`beslintu-handheld.service`, only with `asus-armoury`), on charger
+  change (udev) and after sleep (system-sleep hook); removal leaves Manual
+  first. `tests/handheld.py` runs it against a fake Ally tree.
+  Its Shell extension (`handheld@beslintu.github.io`) adds **Manual** and
+  **Ally Control Center** to GNOME's own Power Mode menu instead of a menu of
+  its own: it hooks the toggle's `_sync` (no second toggle, GNOME's three
+  modes stay as they are). While Manual is on it is the checked item, the
+  toggle's subtitle says Manual and the top bar shows `speedometer-symbolic`;
+  choosing a GNOME mode there, or any other profile becoming active, leaves
+  Manual. Its logic lives in a pure `menu.js` tested with gjs;
+  `tests/headless-shell/run handheld` drives it with a fake helper on this
+  PC's real power profiles daemon. The look login script turns it on once
+  where it is installed.
 - Quiet boot (`beslintu-base`, every machine): kernel options in
   `/etc/default/grub.d/80-beslintu-quiet.cfg`, appended after Ubuntu's and
   the owner's own, hide the text the splash doesn't cover (`loglevel=3`,
