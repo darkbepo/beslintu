@@ -1,7 +1,7 @@
 # 07: Power check and release
 
 Status: ready-for-agent
-Blocked by: 08, 09, 10
+Blocked by: None
 Milestone: M15
 Goals: G3, G2
 
