@@ -391,3 +391,11 @@ look hard to see the corona change. A rigid turn of the sky moves the stars
 near the sun slowest, where the eye is drawn, so now every star moves at
 6 picture px a second, and the turning corona also grows and shrinks with
 its breath, since a change of size is what peripheral vision notices.
+
+## 0057: The Ally's performance controls are Beslintu's own, on the kernel's drivers
+Armoury Crate's power modes, TDP and fan curve (spec 021) could come from
+Handheld Daemon, asusctl or Beslintu's own tools. Linux 7.0's asus-armoury and
+asus-wmi already drive the Ally's limits, GPU memory and fan curve, so a small
+root helper plus GNOME's own Power Mode menu does it with no outside daemon and
+no second UI; decided for this spec only (the controller may still use
+Handheld Daemon).

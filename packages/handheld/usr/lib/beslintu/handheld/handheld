@@ -1,0 +1,329 @@
+#!/usr/bin/python3
+# handheld: the ROG Ally's power limits, fan curve, CPU boost and GPU memory
+# (spec 021). Root only; polkit lets the active local user run it.
+#   handheld status                       print the status (JSON), also kept in
+#                                         /run/beslintu-handheld/status.json
+#   handheld manual on|off                Manual: the performance profile with
+#                                         the user's limit and fan curve on top
+#   handheld limit battery|plugged WATTS  Manual's power limit for that source
+#   handheld fan-curve T:P,T:P,...        Manual's fan curve (°C : %)
+#   handheld boost on|off                 CPU boost, in every mode
+#   handheld gpu-memory VALUE             asus-armoury's apu_mem, from the next boot
+#   handheld reapply                      at boot, on charger change, after sleep
+#
+# The kernel does the work: asus-armoury's firmware attributes (ppt_pl1_spl,
+# ppt_pl2_sppt, ppt_pl3_fppt, apu_mem), asus-wmi's asus_custom_fan_curve hwmon
+# (8 points per fan; pwmN_enable 1 = custom, 2 = firmware) and cpufreq boost.
+# GNOME's power profiles daemon sets the firmware profile, so GNOME's Power
+# Mode menu stays right. Nothing is written outside the driver's own range,
+# and the fan curve always reaches full speed by 85 °C; if it can't be
+# written, the firmware's curve is switched back on.
+#   BESLINTU_SYS / _PROC / _HANDHELD_STATE / _HANDHELD_RUN /
+#   _POWERPROFILESCTL: tests only
+import fcntl, glob, json, os, subprocess, sys
+
+SYS = os.environ.get('BESLINTU_SYS', '/sys')
+PROC = os.environ.get('BESLINTU_PROC', '/proc')
+STATE = os.environ.get('BESLINTU_HANDHELD_STATE', '/var/lib/beslintu/handheld')
+RUN = os.environ.get('BESLINTU_HANDHELD_RUN', '/run/beslintu-handheld')
+PPC = os.environ.get('BESLINTU_POWERPROFILESCTL', 'powerprofilesctl')
+ATTRS = f'{SYS}/class/firmware-attributes/asus-armoury/attributes'
+LIMITS = ('ppt_pl1_spl', 'ppt_pl2_sppt', 'ppt_pl3_fppt')   # the user picks the first
+FULL_BY = 85                       # °C: full fan speed at the latest
+POINTS = 8                         # the driver's points per fan
+DEFAULT_CURVE = [[30, 10], [45, 15], [55, 25], [62, 35], [68, 45], [74, 60], [80, 80], [85, 100]]
+DEFAULTS = {'manual': False, 'limit': {'battery': 15, 'plugged': 25},
+            'fan_curve': DEFAULT_CURVE, 'boost': None, 'profile_before': None,
+            'gpu_memory_set': None}
+
+
+class Refused(Exception):
+    """Bad input (exit 2) or nothing to drive (exit 1)."""
+    def __init__(self, msg, code=2):
+        super().__init__(msg)
+        self.code = code
+
+
+# --- Pure logic --------------------------------------------------------------
+def safe_curve(points):
+    """The driver's 8 (°C, %) points from any 2+ points: sorted, temperatures
+    rising, speeds never falling, full speed by 85 °C."""
+    pts = sorted((max(20, min(100, int(t))), max(0, min(100, int(p)))) for t, p in points)
+    if len(pts) < 2:
+        raise Refused('a fan curve needs at least 2 points')
+    # Resample to 8 points between the first temperature and 85 °C.
+    lo = min(pts[0][0], FULL_BY - POINTS + 1)
+    temps = [round(lo + (FULL_BY - lo) * i / (POINTS - 1)) for i in range(POINTS)]
+
+    def at(t):   # the user's curve at t (flat outside it)
+        if t <= pts[0][0]:
+            return pts[0][1]
+        for (t0, p0), (t1, p1) in zip(pts, pts[1:]):
+            if t0 <= t <= t1:
+                return p0 if t1 == t0 else p0 + (p1 - p0) * (t - t0) / (t1 - t0)
+        return pts[-1][1]
+    out, top = [], 0
+    for t in temps:
+        top = max(top, round(at(t)))   # never lower than the point before
+        out.append([t, top])
+    out[-1][1] = 100                    # full speed at 85 °C
+    return out
+
+
+def limits_for(watts, attrs):
+    """{attr: value} for one wattage: SPL = watts, SPPT and FPPT keep the
+    driver's default ratios to SPL (equal if it gives none); each clamped to
+    its own range."""
+    spl = attrs[LIMITS[0]]
+    base = spl.get('default') or None
+    out = {}
+    for name in LIMITS:
+        a = attrs.get(name)
+        if not a:
+            continue
+        ratio = (a['default'] / base) if base and a.get('default') else 1
+        out[name] = max(a['min'], min(a['max'], round(watts * ratio)))
+    return out
+
+
+def parse_curve(text):
+    try:
+        return [[int(t), int(p)] for t, p in (x.split(':') for x in text.split(','))]
+    except ValueError:
+        raise Refused(f'fan curve: expected T:P,T:P,..., got {text!r}')
+
+
+# --- The machine ---------------------------------------------------------------
+def read(path, default=None):
+    try:
+        return open(path).read().strip()
+    except OSError:
+        return default
+
+
+def write(path, value):
+    with open(path, 'w') as f:
+        f.write(f'{value}\n')
+
+
+def armoury():
+    """{name: {'current', 'min', 'max', 'default'}} of the power limits."""
+    out = {}
+    for name in LIMITS:
+        d = f'{ATTRS}/{name}'
+        try:
+            out[name] = {k: int(read(f'{d}/{f}')) for k, f in
+                         (('current', 'current_value'), ('min', 'min_value'), ('max', 'max_value'))}
+        except (TypeError, ValueError):
+            continue
+        dv = read(f'{d}/default_value')
+        out[name]['default'] = int(dv) if dv and dv.lstrip('-').isdigit() else None
+    return out if LIMITS[0] in out else {}
+
+
+def fan_hwmon():
+    for d in sorted(glob.glob(f'{SYS}/class/hwmon/hwmon*')):
+        if read(f'{d}/name') == 'asus_custom_fan_curve':
+            return d
+    return None
+
+
+def fans(d):
+    return sorted(int(os.path.basename(p)[3:-7]) for p in glob.glob(f'{d}/pwm*_enable')) if d else []
+
+
+def plugged():
+    for d in glob.glob(f'{SYS}/class/power_supply/*'):
+        if read(f'{d}/type') == 'Mains' and read(f'{d}/online') == '1':
+            return True
+    return False
+
+
+def boot_id():
+    return read(f'{PROC}/sys/kernel/random/boot_id', '')
+
+
+def profile(set_to=None):
+    try:
+        if set_to:
+            subprocess.run([PPC, 'set', set_to], check=True, capture_output=True, timeout=10)
+            return set_to
+        return subprocess.run([PPC, 'get'], check=True, capture_output=True, text=True, timeout=10).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+# --- State -----------------------------------------------------------------------
+def load():
+    s = json.loads(json.dumps(DEFAULTS))
+    try:
+        s.update(json.load(open(f'{STATE}/state.json')))
+    except (OSError, ValueError):
+        pass
+    return s
+
+
+def save(s):
+    os.makedirs(STATE, mode=0o700, exist_ok=True)
+    tmp = f'{STATE}/state.json.tmp'
+    with open(tmp, 'w') as f:
+        json.dump(s, f, indent=1)
+    os.replace(tmp, f'{STATE}/state.json')
+
+
+def status(s):
+    attrs, hw = armoury(), fan_hwmon()
+    spl = attrs.get(LIMITS[0], {})
+    mem = f'{ATTRS}/apu_mem'
+    choices = [c for c in (read(f'{mem}/possible_values') or '').split(';') if c]
+    pending = s['gpu_memory_set']
+    boost = read(f'{SYS}/devices/system/cpu/cpufreq/boost')
+    return {
+        'available': bool(attrs),
+        'manual': bool(s['manual']),
+        'power_source': 'plugged' if plugged() else 'battery',
+        'limit': {'battery': s['limit']['battery'], 'plugged': s['limit']['plugged'],
+                  'min': spl.get('min'), 'max': spl.get('max'), 'current': spl.get('current')},
+        'fan_curve': s['fan_curve'],
+        'fan_curve_available': bool(fans(hw)),
+        'fan': 'custom' if any(read(f'{hw}/pwm{n}_enable') == '1' for n in fans(hw)) else 'firmware',
+        'boost': None if boost is None else boost == '1',
+        'gpu_memory': {'current': read(f'{mem}/current_value'), 'choices': choices,
+                       'pending': pending['value'] if pending and pending.get('boot') == boot_id() else None},
+    }
+
+
+def publish(s):
+    st = status(s)
+    os.makedirs(RUN, exist_ok=True)
+    os.chmod(RUN, 0o755)
+    tmp = f'{RUN}/status.json.tmp'
+    with open(tmp, 'w') as f:
+        json.dump(st, f, indent=1)
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, f'{RUN}/status.json')
+    return st
+
+
+# --- Applying ------------------------------------------------------------------
+def firmware_fans():
+    hw = fan_hwmon()
+    for n in fans(hw):
+        try:
+            write(f'{hw}/pwm{n}_enable', 2)
+        except OSError:
+            pass
+
+
+def apply_curve(curve):
+    hw = fan_hwmon()
+    if not hw:
+        return
+    try:
+        for n in fans(hw):
+            for i, (t, p) in enumerate(safe_curve(curve), 1):
+                write(f'{hw}/pwm{n}_auto_point{i}_temp', t)
+                write(f'{hw}/pwm{n}_auto_point{i}_pwm', round(p * 255 / 100))
+            write(f'{hw}/pwm{n}_enable', 1)
+    except OSError as e:
+        print(f'handheld: fan curve not written ({e}); firmware curve back on', file=sys.stderr)
+        firmware_fans()
+
+
+def apply_limits(s):
+    for name, value in limits_for(s['limit']['plugged' if plugged() else 'battery'], armoury()).items():
+        write(f'{ATTRS}/{name}/current_value', value)
+
+
+def apply_boost(s):
+    path = f'{SYS}/devices/system/cpu/cpufreq/boost'
+    if s['boost'] is not None and os.path.exists(path):
+        write(path, 1 if s['boost'] else 0)
+
+
+def apply_manual(s):
+    apply_limits(s)
+    apply_curve(s['fan_curve'])
+
+
+# --- Commands ----------------------------------------------------------------------
+def on_off(v):
+    if v not in ('on', 'off'):
+        raise Refused(f'expected on or off, got {v!r}')
+    return v == 'on'
+
+
+def main(args):
+    if not args:
+        raise Refused('usage: handheld status|manual|limit|fan-curve|boost|gpu-memory|reapply')
+    cmd, rest = args[0], args[1:]
+    if cmd == 'status' and not rest and not os.access(os.path.dirname(STATE) if not os.path.isdir(STATE) else STATE, os.W_OK):
+        print(json.dumps(status(load()), indent=1))   # not root: look only
+        return
+    os.makedirs(STATE, mode=0o700, exist_ok=True)
+    with open(f'{STATE}/.lock', 'w') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        s = load()
+        if cmd == 'status' and not rest:
+            pass
+        elif cmd == 'manual' and len(rest) == 1:
+            on = on_off(rest[0])
+            if on:
+                if not armoury():
+                    raise Refused('no asus-armoury power limits on this machine', 1)
+                if not s['manual']:
+                    s['profile_before'] = profile()
+                s['manual'] = True
+                save(s)
+                profile('performance')
+                apply_manual(s)
+            else:
+                was = s['manual']
+                s['manual'] = False
+                save(s)
+                firmware_fans()
+                # back to the mode from before Manual, unless a GNOME mode was chosen since
+                if was and profile() == 'performance' and s['profile_before'] not in (None, 'performance'):
+                    profile(s['profile_before'])
+        elif cmd == 'limit' and len(rest) == 2 and rest[0] in ('battery', 'plugged'):
+            try:
+                watts = int(rest[1])
+            except ValueError:
+                raise Refused(f'limit: expected watts, got {rest[1]!r}')
+            spl = armoury().get(LIMITS[0])
+            s['limit'][rest[0]] = max(spl['min'], min(spl['max'], watts)) if spl else watts
+            save(s)
+            if s['manual'] and (rest[0] == 'plugged') == plugged():
+                apply_limits(s)
+        elif cmd == 'fan-curve' and len(rest) == 1:
+            s['fan_curve'] = safe_curve(parse_curve(rest[0]))
+            save(s)
+            if s['manual']:
+                apply_curve(s['fan_curve'])
+        elif cmd == 'boost' and len(rest) == 1:
+            s['boost'] = on_off(rest[0])
+            save(s)
+            apply_boost(s)
+        elif cmd == 'gpu-memory' and len(rest) == 1:
+            if rest[0] not in status(s)['gpu_memory']['choices']:
+                raise Refused(f'gpu-memory: {rest[0]!r} is not one the driver offers', 2)
+            write(f'{ATTRS}/apu_mem/current_value', rest[0])
+            s['gpu_memory_set'] = {'value': rest[0], 'boot': boot_id()}
+            save(s)
+        elif cmd == 'reapply' and not rest:
+            apply_boost(s)
+            if s['manual'] and armoury():
+                apply_manual(s)
+        else:
+            raise Refused(f'handheld: unknown command {" ".join(args)!r}')
+        st = publish(s)
+    if cmd == 'status':
+        print(json.dumps(st, indent=1))
+
+
+if __name__ == '__main__':
+    try:
+        main(sys.argv[1:])
+    except Refused as e:
+        print(f'handheld: {e}', file=sys.stderr)
+        sys.exit(e.code)
