@@ -402,3 +402,6 @@ Handheld Daemon).
 
 ## 0058: Manual joins GNOME's own Power Mode menu
 Spec 021 wants Manual next to GNOME's modes. The extension hooks GNOME's Power Mode toggle (`_sync`, `_syncProfiles`) instead of adding a second toggle, so there is one place to pick a mode and GNOME's own modes behave as before; the cost is a dependency on GNOME Shell internals, checked by the headless scenario on each GNOME release.
+
+## 0059: The shell brings Ally Control Center forward, not the app
+On Wayland, mutter only marks a window as wanting attention when another app asks to raise it, even with the activation token of a shell launch (seen in the headless test, behind a game and when minimized). So `ally-control-center --toggle` asks the handheld Shell extension over D-Bus to close, raise or start the app, and uses GTK's own present only when the extension isn't running; the Armoury Crate button then works over a full-screen game, as spec 021 asks.

@@ -398,6 +398,25 @@ receives them as ordinary system updates.
   `tests/headless-shell/run handheld` drives it with a fake helper on this
   PC's real power profiles daemon. The look login script turns it on once
   where it is installed.
+  **Ally Control Center** (`ally-control-center`, GTK 4 and libadwaita in
+  GJS, app id `org.beslintu.AllyControlCenter`, in Show Apps only where the
+  package is installed) is one window with a sidebar of pages; Performance
+  has Manual, the power limit on battery and plugged in (sliders within the
+  driver's range, sent once they rest), the fan curve (points dragged up or
+  down; later points rise and earlier ones fall with it; Reset gives the
+  helper's default), CPU boost, and the graphics memory (0 shown as Auto,
+  used after a restart, with a Restart… button). It keeps no settings: it
+  reads the status file (on change and every 5 s) and runs the helper
+  through pkexec for each change. `--toggle` (the Armoury Crate button)
+  closes it when in front, else opens it or brings it forward. Wayland lets
+  only the shell bring a window over another one, so `--toggle` asks the
+  handheld extension first (D-Bus `org.beslintu.Handheld.ToggleApp` at
+  `/org/beslintu/Handheld` on the shell's connection), which closes,
+  raises or starts it; without the extension the app does what GTK can.
+  Its logic lives in a pure `model.js` tested with gjs
+  (`tests/ally-control-center.js`); `tests/headless-shell/run ally-app`
+  changes a limit by keyboard and toggles it in front, closed, behind a game
+  and minimized.
 - Quiet boot (`beslintu-base`, every machine): kernel options in
   `/etc/default/grub.d/80-beslintu-quiet.cfg`, appended after Ubuntu's and
   the owner's own, hide the text the splash doesn't cover (`loglevel=3`,
