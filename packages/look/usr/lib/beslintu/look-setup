@@ -54,6 +54,8 @@ enable_once look-setup-9 full-names@beslintu.github.io
 enable_once look-setup-11 clipboard@beslintu.github.io
 # 12: the living wallpaper (spec 020); only animates Beslintu's eclipse.
 enable_once look-setup-12 living-wallpaper@beslintu.github.io
+# 14: Super+Shift+D hides the desktop icons and cards (spec 022).
+enable_once look-setup-14 desktop-items@beslintu.github.io
 
 # 10: Ctrl+Shift+Esc opens the Task Manager (Resources), as on Windows. A custom
 # shortcut, added once; skipped where the user already uses those keys.
