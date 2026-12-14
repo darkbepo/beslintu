@@ -1,7 +1,8 @@
 # 03: Manual and Settings… in the Power Mode menu
 
-Status: ready-for-agent
-Blocked by: 01
+Status: in-progress
+Blocked by: None
+Claimed by: Claude Code · manly-nvme · 2026-12-14 14:19
 Milestone: M14
 Goals: G10, G2
 
