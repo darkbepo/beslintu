@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Beslintu: the person at the handheld sets its power limit, fan curve, boost
+     and GPU memory without a password. The helper keeps every value inside
+     the driver's own range and the fan at full speed by 85 °C (spec 021). -->
+<policyconfig>
+  <action id="org.beslintu.handheld">
+    <description>Change the handheld's performance settings</description>
+    <message>Changing the handheld's performance settings needs authentication</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/beslintu/handheld/handheld</annotate>
+  </action>
+</policyconfig>

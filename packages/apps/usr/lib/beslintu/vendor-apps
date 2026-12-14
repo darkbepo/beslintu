@@ -14,7 +14,8 @@
 #    translation for the machine's language.
 #  - Installs beslintu-games once (machines installed before it existed get
 #    it too; removed, it stays removed), and beslintu-hardware once on PCs
-#    without a battery (desktops), then runs the steps other Beslintu
+#    without a battery (desktops), beslintu-handheld once on a ROG Ally,
+#    then runs the steps other Beslintu
 #    packages drop into vendor-apps.d (beslintu-games: Steam, Heroic, ...;
 #    beslintu-hardware: CoolerControl).
 # Never fails: when offline or blocked it logs and tries again next time.
@@ -25,6 +26,7 @@ PARSEC_URL=${PARSEC_URL:-https://builds.parsec.app/package/parsec-linux.deb}
 UNIVERSAL_EDIT_REPO=${UNIVERSAL_EDIT_REPO:-https://github.com/darkbepo/Universal-Edit}
 UNIVERSAL_EDIT_FREE_MB=${UNIVERSAL_EDIT_FREE_MB:-4096}   # 244 MB download, 1.2 GB installed
 POWER_SUPPLY=${BESLINTU_POWER_SUPPLY:-/sys/class/power_supply}   # tests: a fake tree
+DMI=${BESLINTU_DMI:-/sys/class/dmi/id}   # tests: a fake tree
 export DEBIAN_FRONTEND=noninteractive
 APT=(apt-get -y -q -o DPkg::Lock::Timeout=600 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold)
 CURL=(curl -fsSL --connect-timeout 15 --max-time 600)
@@ -213,6 +215,18 @@ installed beslintu-hardware && mark beslintu-hardware
 if ! done_once beslintu-hardware && ! has_battery && apt-cache show beslintu-hardware >/dev/null 2>&1; then
   if "${APT[@]}" install beslintu-hardware >"$TMP/beslintu-hardware.log" 2>&1; then mark beslintu-hardware; log "installed beslintu-hardware"
   else log "could not install beslintu-hardware, will retry"; tail -3 "$TMP/beslintu-hardware.log"; fi
+fi
+# --- beslintu-handheld, once, on a ROG Ally only (spec 021) -------------------
+is_ally(){
+  case "$(cat "$DMI/product_name" 2>/dev/null) $(cat "$DMI/board_name" 2>/dev/null)" in
+    *"ROG Ally"*|*RC71*|*RC72*) return 0 ;;
+  esac
+  return 1
+}
+installed beslintu-handheld && mark beslintu-handheld
+if ! done_once beslintu-handheld && is_ally && apt-cache show beslintu-handheld >/dev/null 2>&1; then
+  if "${APT[@]}" install beslintu-handheld >"$TMP/beslintu-handheld.log" 2>&1; then mark beslintu-handheld; log "installed beslintu-handheld"
+  else log "could not install beslintu-handheld, will retry"; tail -3 "$TMP/beslintu-handheld.log"; fi
 fi
 for f in /usr/lib/beslintu/vendor-apps.d/*; do
   [ -f "$f" ] && . "$f"

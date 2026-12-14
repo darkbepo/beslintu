@@ -1,0 +1,9 @@
+[Unit]
+Description=Beslintu handheld: reapply after a charger change or sleep
+ConditionPathExists=/sys/class/firmware-attributes/asus-armoury
+
+[Service]
+Type=oneshot
+# The firmware switches its own battery/charger limits first.
+ExecStartPre=/bin/sleep 2
+ExecStart=/usr/lib/beslintu/handheld/handheld reapply

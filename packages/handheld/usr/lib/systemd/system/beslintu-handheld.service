@@ -1,0 +1,12 @@
+[Unit]
+Description=Beslintu handheld: the Ally's Manual limits, fan curve and boost at boot
+After=power-profiles-daemon.service
+ConditionPathExists=/sys/class/firmware-attributes/asus-armoury
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/beslintu/handheld/handheld reapply
+
+[Install]
+WantedBy=multi-user.target

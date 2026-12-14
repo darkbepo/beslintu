@@ -1,0 +1,5 @@
+#!/bin/sh
+# Beslintu (spec 021): after sleep the firmware may have reset the limits and
+# fan curve; put Manual's back on.
+[ "$1" = post ] && systemctl --no-block start beslintu-handheld-reapply.service
+exit 0

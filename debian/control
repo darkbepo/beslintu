@@ -76,6 +76,16 @@ Description: Beslintu hardware: RGB lights and fan modes on desktops
  Removing this package gives the fans back to the BIOS; OpenRGB and
  CoolerControl stay installed.
 
+Package: beslintu-handheld
+Architecture: all
+Depends: ${misc:Depends}, beslintu-apps (= ${binary:Version}), python3, power-profiles-daemon, pkexec
+Description: Beslintu handheld: the ROG Ally's performance controls
+ Manual power limits (on battery and plugged in), a fan curve that is always
+ at full speed by 85 °C, CPU boost and the GPU's memory, on the kernel's
+ asus-armoury and asus-wmi drivers. Beslintu installs this once on a ROG Ally.
+ .
+ Removing this package gives the fans back to the firmware's curve.
+
 Package: beslintu-look
 Architecture: all
 Depends: ${misc:Depends}, beslintu-base (= ${binary:Version}), xdg-user-dirs

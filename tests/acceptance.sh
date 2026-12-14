@@ -508,6 +508,30 @@ check "a desktop with a wireless mouse's battery gets it" bash -c 'dpkg -s besli
 
 fi
 
+if dpkg -s beslintu-look >/dev/null 2>&1; then
+section "Handheld (beslintu-handheld, spec 021)"
+V=/var/lib/beslintu/vendor-apps
+check "this container (not a ROG Ally) didn't get it" bash -c '! dpkg -s beslintu-handheld 2>/dev/null | grep -q "ok installed" && ! test -e '$V'/beslintu-handheld.done'
+mkdir -p /tmp/dmi-ally /tmp/dmi-other
+echo "ROG Ally RC71L_RC71L" > /tmp/dmi-ally/product_name; echo RC71L > /tmp/dmi-ally/board_name
+echo "ThinkPad T14 Gen 3" > /tmp/dmi-other/product_name; echo 21AH > /tmp/dmi-other/board_name
+BESLINTU_DMI=/tmp/dmi-other $HELPER >/dev/null 2>&1
+check "another laptop doesn't get it" bash -c '! dpkg -s beslintu-handheld 2>/dev/null | grep -q "ok installed"'
+BESLINTU_DMI=/tmp/dmi-ally $HELPER >/dev/null 2>&1
+check "a ROG Ally gets it (once)" bash -c 'dpkg -s beslintu-handheld | grep -q "ok installed" && test -e '$V'/beslintu-handheld.done'
+OUT=$(python3 /tests/handheld.py /usr/lib/beslintu/handheld/handheld 2>&1); RC=$?
+if [ $RC -eq 0 ]; then pass "helper: $(grep -c '^PASS' <<<"$OUT") tests (limits clamped, fan at full speed by 85 °C, firmware curve back on failure)"
+else fail "handheld helper"; grep '^FAIL' <<<"$OUT"; tail -3 <<<"$OUT"; fi
+check "the person at the Ally changes settings without a password (polkit)" bash -c 'grep -q "<allow_active>yes</allow_active>" /usr/share/polkit-1/actions/org.beslintu.handheld.policy && grep -q "exec.path\">/usr/lib/beslintu/handheld/handheld<" /usr/share/polkit-1/actions/org.beslintu.handheld.policy'
+check "Manual reapplied at boot (unit enabled, only with asus-armoury)" bash -c 'test -L /etc/systemd/system/multi-user.target.wants/beslintu-handheld.service && grep -qx "ConditionPathExists=/sys/class/firmware-attributes/asus-armoury" /usr/lib/systemd/system/beslintu-handheld.service'
+check "... on charger change (udev) and after sleep" bash -c 'grep -q "beslintu-handheld-reapply.service" /usr/lib/udev/rules.d/90-beslintu-handheld.rules && test -x /usr/lib/systemd/system-sleep/beslintu-handheld && test -e /usr/lib/systemd/system/beslintu-handheld-reapply.service'
+check "status works here without the driver: unavailable" bash -c '/usr/lib/beslintu/handheld/handheld status | grep -q "\"available\": false"'
+check "removing it leaves Manual first (firmware fan curve back)" grep -q "handheld manual off" /var/lib/dpkg/info/beslintu-handheld.prerm
+apt-get remove -y -qq beslintu-handheld >/dev/null 2>&1
+BESLINTU_DMI=/tmp/dmi-ally $HELPER >/dev/null 2>&1
+check "removed by the user: stays removed" bash -c '! dpkg -s beslintu-handheld 2>/dev/null | grep -q "ok installed" && ! test -e /usr/lib/beslintu/handheld/handheld'
+fi
+
 # Crash dumps hold back RAM: purged once, with their GRUB setting.
 if apt-get install -y -qq kdump-tools >/dev/null 2>&1; then
   rm -f /var/lib/beslintu/vendor-apps/kdump-tools.done

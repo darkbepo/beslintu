@@ -1,0 +1,9 @@
+#!/bin/sh
+set -e
+# Removing gives the fans back to the firmware's curve and leaves Manual,
+# so GNOME's modes work as without Beslintu (spec 021).
+if [ "$1" = remove ] && [ -x /usr/lib/beslintu/handheld/handheld ]; then
+  /usr/lib/beslintu/handheld/handheld manual off >/dev/null 2>&1 || true
+fi
+#DEBHELPER#
+exit 0
