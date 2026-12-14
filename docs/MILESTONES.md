@@ -78,4 +78,4 @@
 ## M16: Just the wallpaper
 - Goals: G3, G2
 - Done when: Super+Shift+D and a Desktop Items tile in the top-right menu hide and show the desktop icons and cards on every Beslintu PC, remembered across logins (spec 022), on stable.
-- Status: planned
+- Status: active

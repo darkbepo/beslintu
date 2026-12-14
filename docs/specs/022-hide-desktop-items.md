@@ -1,7 +1,8 @@
 # 022: Hide desktop items
 
-Status: ready-for-agent
+Status: in-progress
 Blocked by: None
+Claimed by: Claude Code · manly-nvme · 2026-12-14 18:38
 Milestone: M16
 Goals: G3, G2
 
