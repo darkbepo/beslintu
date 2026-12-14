@@ -34,7 +34,7 @@ POINTS = 8                         # the driver's points per fan
 DEFAULT_CURVE = [[30, 10], [45, 15], [55, 25], [62, 35], [68, 45], [74, 60], [80, 80], [85, 100]]
 DEFAULTS = {'manual': False, 'limit': {'battery': 15, 'plugged': 25},
             'fan_curve': DEFAULT_CURVE, 'boost': None, 'profile_before': None,
-            'gpu_memory_set': None}
+            'gpu_memory_set': None, 'range': {'battery': None, 'plugged': None}}
 
 
 class Refused(Exception):
@@ -171,6 +171,26 @@ def save(s):
     os.replace(tmp, f'{STATE}/state.json')
 
 
+def source():
+    return 'plugged' if plugged() else 'battery'
+
+
+def note_range(s):
+    """The driver shows only the power limit range of the power source in
+    use (on the RC71L 7-25 W on battery, 7-30 W plugged in): remember each one
+    seen, and keep that source's limit inside it. True if something changed."""
+    spl = armoury().get(LIMITS[0])
+    if not spl:
+        return False
+    src, rng = source(), [spl['min'], spl['max']]
+    lim = max(rng[0], min(rng[1], s['limit'][src]))
+    if s['range'].get(src) == rng and s['limit'][src] == lim:
+        return False
+    s['range'] = {**s['range'], src: rng}
+    s['limit'][src] = lim
+    return True
+
+
 def status(s):
     attrs, hw = armoury(), fan_hwmon()
     spl = attrs.get(LIMITS[0], {})
@@ -181,9 +201,10 @@ def status(s):
     return {
         'available': bool(attrs),
         'manual': bool(s['manual']),
-        'power_source': 'plugged' if plugged() else 'battery',
+        'power_source': source(),
         'limit': {'battery': s['limit']['battery'], 'plugged': s['limit']['plugged'],
-                  'min': spl.get('min'), 'max': spl.get('max'), 'current': spl.get('current')},
+                  'min': spl.get('min'), 'max': spl.get('max'), 'current': spl.get('current'),
+                  'range': {k: s['range'].get(k) for k in ('battery', 'plugged')}},
         'fan_curve': s['fan_curve'],
         'fan_curve_default': DEFAULT_CURVE,
         'fan_curve_available': bool(fans(hw)),
@@ -265,6 +286,8 @@ def main(args):
     with open(f'{STATE}/.lock', 'w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         s = load()
+        if note_range(s):
+            save(s)
         if cmd == 'status' and not rest:
             pass
         elif cmd == 'manual' and len(rest) == 1:
@@ -291,8 +314,12 @@ def main(args):
                 watts = int(rest[1])
             except ValueError:
                 raise Refused(f'limit: expected watts, got {rest[1]!r}')
+            # Within that source's range if seen; if not seen yet, kept as
+            # given (above the minimum) and clamped once it is (note_range).
+            rng = s['range'].get(rest[0])
             spl = armoury().get(LIMITS[0])
-            s['limit'][rest[0]] = max(spl['min'], min(spl['max'], watts)) if spl else watts
+            lo, hi = rng if rng else (spl['min'] if spl else 1, None)
+            s['limit'][rest[0]] = max(lo, watts if hi is None else min(hi, watts))
             save(s)
             if s['manual'] and (rest[0] == 'plugged') == plugged():
                 apply_limits(s)

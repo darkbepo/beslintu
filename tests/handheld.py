@@ -10,10 +10,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
     HERE, "../packages/handheld/usr/lib/beslintu/handheld/handheld")
 failed = 0
-ATTRS = {   # name: (current, min, max, default)
-    "ppt_pl1_spl": (15, 7, 30, 15),
-    "ppt_pl2_sppt": (25, 15, 43, 25),
-    "ppt_pl3_fppt": (30, 15, 53, 30),
+# name: (min, max, default), as the RC71L's driver gives them (read on the
+# Ally, 2026-12-14). It shows only the range of the power source in use and
+# puts the limits back to its defaults when the charger changes.
+RANGES = {
+    True: {"ppt_pl1_spl": (7, 30, 30), "ppt_pl2_sppt": (15, 43, 43), "ppt_pl3_fppt": (15, 53, 53)},
+    False: {"ppt_pl1_spl": (7, 25, 15), "ppt_pl2_sppt": (15, 30, 20), "ppt_pl3_fppt": (15, 35, 25)},
 }
 
 
@@ -37,11 +39,8 @@ class Ally:
     def __init__(self, plugged=True, fan=True, armoury=True, boot="boot-a"):
         self.root = tempfile.mkdtemp()
         r = self.root
+        self.armoury = armoury
         if armoury:
-            for n, (cur, lo, hi, d) in ATTRS.items():
-                a = f"{r}/sys/class/firmware-attributes/asus-armoury/attributes/{n}"
-                put(f"{a}/current_value", cur); put(f"{a}/min_value", lo)
-                put(f"{a}/max_value", hi); put(f"{a}/default_value", d)
             a = f"{r}/sys/class/firmware-attributes/asus-armoury/attributes/apu_mem"
             put(f"{a}/current_value", 3); put(f"{a}/possible_values", "0;1;2;3;4;5;6;7;8")
         if fan:
@@ -67,6 +66,11 @@ class Ally:
 
     def plug(self, on):
         put(f"{self.root}/sys/class/power_supply/ADP1/online", 1 if on else 0)
+        if self.armoury:
+            for n, (lo, hi, d) in RANGES[on].items():
+                a = f"{self.root}/sys/class/firmware-attributes/asus-armoury/attributes/{n}"
+                put(f"{a}/current_value", d); put(f"{a}/min_value", lo)
+                put(f"{a}/max_value", hi); put(f"{a}/default_value", d)
 
     def run(self, *args, ok=True):
         env = dict(os.environ, BESLINTU_SYS=f"{self.root}/sys", BESLINTU_PROC=f"{self.root}/proc",
@@ -108,7 +112,7 @@ check("status file written for the menu, readable by all", os.stat(f"{a.root}/ru
 
 # --- limits are kept, applied only in Manual -----------------------------------
 a.run("limit", "plugged", "28"); a.run("limit", "battery", "12")
-check("limit outside Manual: driver untouched", a.attr("ppt_pl1_spl") == 15)
+check("limit outside Manual: driver untouched", a.attr("ppt_pl1_spl") == 30)
 check("limit outside Manual: profile untouched", a.profile() == "balanced")
 
 # --- Manual on: performance profile, plugged-in limit, custom fan curve -------
@@ -116,7 +120,7 @@ a.run("manual", "on")
 check("manual on: performance profile", a.profile() == "performance")
 check("manual on, plugged in: SPL = 28 W", a.attr("ppt_pl1_spl") == 28)
 check("manual on: SPPT and FPPT keep the driver's ratios, clamped",
-      (a.attr("ppt_pl2_sppt"), a.attr("ppt_pl3_fppt")) == (43, 53),
+      (a.attr("ppt_pl2_sppt"), a.attr("ppt_pl3_fppt")) == (40, 49),
       (a.attr("ppt_pl2_sppt"), a.attr("ppt_pl3_fppt")))
 en, pts = a.fan(1)
 check("manual on: custom fan curve on for every fan", en == 1 and a.fan(2)[0] == 1)
@@ -134,8 +138,26 @@ check("status: on battery", a.status()["power_source"] == "battery")
 a.run("limit", "battery", "2")
 check("limit below the driver's minimum is clamped to 7 W", a.attr("ppt_pl1_spl") == 7)
 a.run("limit", "battery", "99")
-check("limit above the driver's maximum is clamped to 30 W", a.attr("ppt_pl1_spl") == 30)
-check("status shows the clamped battery limit", a.status()["limit"]["battery"] == 30)
+check("battery limit above the driver's battery maximum is clamped to 25 W", a.attr("ppt_pl1_spl") == 25)
+check("status shows the clamped battery limit", a.status()["limit"]["battery"] == 25)
+
+# --- each power source has its own range ---------------------------------------
+# The driver shows only the range of the source in use: plugged in 7-30 W,
+# on battery 7-25 W. A plugged-in limit set on battery must not be cut to 25.
+a.run("limit", "plugged", "30")
+check("plugged-in limit set on battery keeps 30 W (the plugged-in maximum)", a.status()["limit"]["plugged"] == 30, a.status()["limit"])
+check("status: both ranges once both were seen",
+      a.status()["limit"]["range"] == {"battery": [7, 25], "plugged": [7, 30]}, a.status()["limit"])
+a.plug(True); a.run("reapply")
+check("charger in + reapply: SPL = 30 W", a.attr("ppt_pl1_spl") == 30)
+d = Ally(plugged=False)
+d.run("limit", "plugged", "40")
+check("plugged-in range not seen yet: the limit is kept for now", d.status()["limit"]["plugged"] == 40, d.status()["limit"])
+check("status: a range not seen yet is null", d.status()["limit"]["range"] == {"battery": [7, 25], "plugged": None}, d.status()["limit"])
+d.run("manual", "on"); d.plug(True); d.run("reapply")
+check("then plugged in: applied within the driver's range (30 W)", d.attr("ppt_pl1_spl") == 30)
+check("then plugged in: the kept limit is clamped to the range now seen", d.status()["limit"]["plugged"] == 30, d.status()["limit"])
+a.plug(False); a.run("reapply")
 
 # --- fan curve: unsafe curves are made safe ------------------------------------
 a.run("fan-curve", "30:10,50:20,70:30,80:40")
@@ -169,8 +191,9 @@ c = Ally(); c.run("manual", "on"); put(f"{c.root}/profile", "power-saver"); c.ru
 check("manual off after a GNOME mode was chosen: that mode stays", c.profile() == "power-saver")
 
 # --- reapply outside Manual does nothing to limits or fans ---------------------
+a.plug(True)   # the driver puts its own defaults back
 before = (a.attr("ppt_pl1_spl"), a.fan(1), a.profile())
-a.plug(True); a.run("reapply")
+a.run("reapply")
 check("reapply outside Manual: limits, fans and profile untouched", (a.attr("ppt_pl1_spl"), a.fan(1), a.profile()) == before)
 
 # --- boost is kept and reapplied ----------------------------------------------
