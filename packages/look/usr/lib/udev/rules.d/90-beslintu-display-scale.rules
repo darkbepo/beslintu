@@ -1,0 +1,4 @@
+# Beslintu display scale (spec 019): run the step again when a graphics driver
+# adds a connector. At boot it may run before the driver has found the panel
+# (on the ROG Ally 0.4 s before), and then it would choose nothing.
+SUBSYSTEM=="drm", ACTION=="add", KERNEL=="card[0-9]*-*", RUN+="/usr/bin/systemctl --no-block start beslintu-display-scale.service"

@@ -80,4 +80,11 @@ check("--remove takes our file away", run(r, "--remove") is None)
 check("two built-in panels: nothing", run(tree({"card1-eDP-1": ("connected", edid("rog-ally")),
                                                 "card1-eDP-2": ("connected", edid("rog-ally"))})) is None)
 check("panel disconnected: nothing", run(tree({"card1-eDP-1": ("disconnected", edid("rog-ally"))})) is None)
+# Early at boot the graphics driver may not have made its connectors yet (on
+# the Ally the service ran 0.4 s before the panel appeared): our file stays,
+# and the udev rule runs the step again once a connector appears.
+r = tree({}, D.MARK + "\nkept\n")
+check("no connectors yet (graphics driver not up): our file kept", run(r) == D.MARK + "\nkept\n")
+r = tree({"card1-DP-1": ("disconnected", b"")}, D.MARK + "\nold\n")
+check("connectors but no built-in panel (a desktop): ours removed", run(r) is None)
 sys.exit(1 if failed else 0)

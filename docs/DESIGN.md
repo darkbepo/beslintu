@@ -196,7 +196,9 @@ receives them as ordinary system updates.
   the still-focused field is tapped again. It takes over from GNOME's built-in
   keyboard while it is on. Its keys use the red accent.
   Small built-in screens start at 150 % (`/usr/lib/beslintu/display-scale`,
-  spec 019): at boot, before the login screen, a PC whose only built-in panel
+  spec 019): at boot, before the login screen, and again when a graphics
+  driver adds a connector (a udev rule; on the Ally the panel appears after
+  the boot run, which does nothing until a connector exists), a PC whose only built-in panel
   is landscape, at least 1920x1080 and under 8" (EDID size) gets a
   system-wide default layout, `/etc/xdg/monitors.xml`, with that panel at
   1.5. Mutter uses it for the login screen and every user without a layout

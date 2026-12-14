@@ -1,7 +1,9 @@
 #!/usr/bin/python3
 """display-scale: small built-in screens start at 150 % (spec 019).
 
-Run at boot (beslintu-display-scale.service, before the login screen). When
+Run at boot (beslintu-display-scale.service, before the login screen) and
+again whenever a graphics driver adds a connector (a udev rule: on the ROG
+Ally the panel appears after the boot run), doing nothing until one has. When
 the PC's only built-in panel is landscape, at least 1920x1080 and under 8"
 across (a handheld such as the ROG Ally), it writes a system-wide default
 display layout, /etc/xdg/monitors.xml, with that panel at scale 1.5. Mutter
@@ -126,6 +128,14 @@ def panels():
     return out
 
 
+def connectors():
+    """True once a graphics driver has made its connectors (card*-*)."""
+    try:
+        return any(n.startswith("card") and "-" in n for n in os.listdir(DRM))
+    except OSError:
+        return False
+
+
 def ours():
     try:
         with open(OUT) as f:
@@ -141,6 +151,8 @@ def main():
         return
     if os.path.exists(OUT) and not ours():
         return   # someone else's system layout: never touched
+    if not connectors():
+        return   # too early at boot: the udev rule runs this again later
     found = panels()
     want = None
     if len(found) == 1:
