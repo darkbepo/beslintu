@@ -74,3 +74,8 @@
 - Goals: G3, G2
 - Done when: the eclipse wallpaper's corona turns, its stars twinkle and rare events show on every Beslintu PC, it stops whenever the desktop is hidden, and on this laptop it costs at most 0.5 W (spec 020; 0.3 W until round 3), on stable.
 - Status: done
+
+## M16: Just the wallpaper
+- Goals: G3, G2
+- Done when: Super+Shift+D and a Desktop Items tile in the top-right menu hide and show the desktop icons and cards on every Beslintu PC, remembered across logins (spec 022), on stable.
+- Status: planned
