@@ -525,11 +525,23 @@ else fail "handheld helper"; grep '^FAIL' <<<"$OUT"; tail -3 <<<"$OUT"; fi
 check "the person at the Ally changes settings without a password (polkit)" bash -c 'grep -q "<allow_active>yes</allow_active>" /usr/share/polkit-1/actions/org.beslintu.handheld.policy && grep -q "exec.path\">/usr/lib/beslintu/handheld/handheld<" /usr/share/polkit-1/actions/org.beslintu.handheld.policy'
 check "Manual reapplied at boot (unit enabled, only with asus-armoury)" bash -c 'test -L /etc/systemd/system/multi-user.target.wants/beslintu-handheld.service && grep -qx "ConditionPathExists=/sys/class/firmware-attributes/asus-armoury" /usr/lib/systemd/system/beslintu-handheld.service'
 check "... on charger change (udev) and after sleep" bash -c 'grep -q "beslintu-handheld-reapply.service" /usr/lib/udev/rules.d/90-beslintu-handheld.rules && test -x /usr/lib/systemd/system-sleep/beslintu-handheld && test -e /usr/lib/systemd/system/beslintu-handheld-reapply.service'
+HHX=/usr/share/gnome-shell/extensions/handheld@beslintu.github.io
+check "Power Mode additions installed, support GNOME Shell 50" python3 -c "import json,os,sys; m=json.load(open('$HHX/metadata.json')); sys.exit(not (m['uuid']=='handheld@beslintu.github.io' and '50' in m['shell-version'] and all(os.path.getsize('$HHX/'+f) for f in ['extension.js','menu.js'])))"
+OUT=$(gjs -m /tests/handheld-menu.js $HHX 2>&1); RC=$?
+if [ $RC -eq 0 ]; then pass "Power Mode additions: what the menu shows and runs (gjs)"; else fail "Power Mode additions: what the menu shows and runs (gjs)"; grep FAIL <<<"$OUT"; fi
+rm -rf /tmp/u; mkdir -p /tmp/u /tmp/ks
+printf '#!/bin/sh\ncase $1 in get) cat /tmp/ks/$3;; set) printf %%s "$4" > /tmp/ks/$3;; esac\n' > /tmp/ks/gsettings; chmod +x /tmp/ks/gsettings
+printf "%s" "['x@y']" > /tmp/ks/enabled-extensions; printf "%s" "@as []" > /tmp/ks/favorite-apps; printf "%s" "@as []" > /tmp/ks/custom-keybindings
+HOME=/tmp/u PATH=/tmp/ks:$PATH /usr/lib/beslintu/look-setup
+check "look login script turns the Power Mode additions on where beslintu-handheld is installed" grep -q "'handheld@beslintu.github.io'" /tmp/ks/enabled-extensions
+printf "%s" "['x@y']" > /tmp/ks/enabled-extensions; HOME=/tmp/u PATH=/tmp/ks:$PATH /usr/lib/beslintu/look-setup
+check "look login script: the Power Mode additions turned off stay off" grep -qx "\['x@y'\]" /tmp/ks/enabled-extensions
+rm -rf /tmp/u /tmp/ks
 check "status works here without the driver: unavailable" bash -c '/usr/lib/beslintu/handheld/handheld status | grep -q "\"available\": false"'
 check "removing it leaves Manual first (firmware fan curve back)" grep -q "handheld manual off" /var/lib/dpkg/info/beslintu-handheld.prerm
 apt-get remove -y -qq beslintu-handheld >/dev/null 2>&1
 BESLINTU_DMI=/tmp/dmi-ally $HELPER >/dev/null 2>&1
-check "removed by the user: stays removed" bash -c '! dpkg -s beslintu-handheld 2>/dev/null | grep -q "ok installed" && ! test -e /usr/lib/beslintu/handheld/handheld'
+check "removed by the user: stays removed" bash -c '! dpkg -s beslintu-handheld 2>/dev/null | grep -q "ok installed" && ! test -e /usr/lib/beslintu/handheld/handheld && ! test -e '$HHX
 fi
 
 # Crash dumps hold back RAM: purged once, with their GRUB setting.

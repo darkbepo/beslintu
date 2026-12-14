@@ -9,6 +9,7 @@ import St from 'gi://St';
 import GdkPixbuf from 'gi://GdkPixbuf';
 import {getMixerControl} from 'resource:///org/gnome/shell/ui/status/volume.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 const OUT = GLib.getenv('SHOTDIR');
 const log_ = [];
@@ -36,6 +37,40 @@ export default class X {
 
         if (GLib.getenv('SCENARIO') === 'fans' || GLib.getenv('SCENARIO') === 'fans-bios') {
             at(2000, () => this._fans(at, click, shot, GLib.getenv('SCENARIO') === 'fans'));
+            return;
+        }
+
+        if (GLib.getenv('SCENARIO') === 'handheld') {
+            // Manual in GNOME's Power Mode menu (spec 021), with a fake helper.
+            const ind = () => Main.panel.statusArea.quickSettings._powerProfiles;
+            const toggle = () => ind()._powerProfilesToggle;
+            const ext = () => Main.extensionManager.lookup('handheld@beslintu.github.io')?.stateObj;
+            const label = item => item.label?.text ?? '';
+            const menu = () => toggle().menu._getMenuItems().flatMap(i =>
+                i instanceof PopupMenu.PopupMenuSection ? (i.actor.visible ? i._getMenuItems() : []) : [i])
+                .filter(i => !(i instanceof PopupMenu.PopupSeparatorMenuItem) && label(i)).map(label);
+            const checked = item => item._ornament === PopupMenu.Ornament.CHECK;
+            const gnomeChecked = () => [...toggle()._profileItems].filter(([, i]) => checked(i)).map(([p]) => p).join(',') || 'none';
+            const manualState = () => checked(ext()._manualItem) ? 'checked' : 'unchecked';
+            at(3000, () => note(`menu: ${menu().filter(l => l !== 'Power Settings').join(', ')}`));
+            at(3500, () => ext()._manualItem.activate(null));
+            at(7000, () => note(`after Manual: profile=${toggle()._proxy.ActiveProfile} subtitle=${toggle().subtitle} ` +
+                `icon=${toggle().iconName} manual=${manualState()} gnome=${gnomeChecked()} ` +
+                `panel=${ind()._indicator.icon_name} ${ind()._indicator.visible ? 'shown' : 'hidden'}`));
+            at(7100, () => { Main.panel.statusArea.quickSettings.menu.open(); toggle().menu.open(); });
+            at(7400, () => { shot('manual'); toggle().menu.close(); Main.panel.statusArea.quickSettings.menu.close(); });
+            at(7700, () => toggle()._profileItems.get('balanced').activate(null));
+            at(11000, () => note(`after Balanced: profile=${toggle()._proxy.ActiveProfile} subtitle=${toggle().subtitle} manual=${manualState()}`));
+            at(11500, () => ext()._appItem.activate(null));
+            at(12000, () => ext()._manualItem.activate(null));
+            at(15000, () => Gio.Subprocess.new(['powerprofilesctl', 'set', 'power-saver'], Gio.SubprocessFlags.NONE));
+            at(19000, () => note(`after a mode chosen elsewhere: profile=${toggle()._proxy.ActiveProfile} subtitle=${toggle().subtitle} manual=${manualState()}`));
+            at(19500, () => Main.extensionManager.disableExtension('handheld@beslintu.github.io'));
+            at(21000, () => {
+                note(`disabled: GNOME's toggle back: ${!menu().includes('Manual') && toggle().subtitle === 'Power Saver'}`);
+                shot('after');
+                shot('done');
+            });
             return;
         }
 

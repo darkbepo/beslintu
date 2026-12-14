@@ -1,0 +1,208 @@
+// Beslintu handheld (beslintu-handheld, spec 021): GNOME's own Power Mode
+// menu (Quick Settings, top right) gains "Manual" (the performance profile
+// with the user's power limit and fan curve, from the handheld helper) and
+// "Ally Control Center". While Manual is on, it is the checked item, the
+// toggle says Manual and the panel shows a speedometer. Choosing one of
+// GNOME's modes (here, with the toggle's button or anywhere else) leaves it.
+//
+// The helper writes /run/beslintu-handheld/status.json; this extension reads
+// it (on change, when the menu opens and every 10 s) and runs `pkexec
+// /usr/lib/beslintu/handheld/handheld manual on|off` (polkit lets the active
+// local user do that without a password). What to show lives in menu.js,
+// tested with gjs. BESLINTU_HANDHELD_STATUS, BESLINTU_HANDHELD_CMD and
+// BESLINTU_HANDHELD_APP replace the path and commands in tests only.
+import GLib from 'gi://GLib';
+import Gio from 'gi://Gio';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+import {Extension, InjectionManager} from 'resource:///org/gnome/shell/extensions/extension.js';
+import * as M from './menu.js';
+
+Gio._promisify(Gio.File.prototype, 'load_contents_async');
+Gio._promisify(Gio.Subprocess.prototype, 'wait_async');
+
+const POLL = 10;   // s between status reads while the shell runs
+const isCancel = e => e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED);
+
+export default class HandheldExtension extends Extension {
+    // Quick Settings builds GNOME's toggles after some async imports, maybe
+    // after this runs: wait for the Power Mode one (give up after 30 s).
+    enable() {
+        let tries = 300;
+        const find = () => Main.panel.statusArea.quickSettings._powerProfiles?._powerProfilesToggle;
+        if (find()) {
+            this._setup(find());
+            return;
+        }
+        this._waitId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 100, () => {
+            if (find()) {
+                this._waitId = null;
+                this._setup(find());
+                return GLib.SOURCE_REMOVE;
+            }
+            if (--tries > 0)
+                return GLib.SOURCE_CONTINUE;
+            this._waitId = null;
+            console.warn('Beslintu handheld: GNOME\'s Power Mode toggle not found');
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _setup(toggle) {
+        this._toggle = toggle;
+        this._status = {available: false, manual: false};
+        this._statusPath = M.statusPath(GLib.getenv('BESLINTU_HANDHELD_STATUS'));
+        this._cancel = new Gio.Cancellable();
+        this._leaving = false;
+
+        // Manual and Ally Control Center, right below GNOME's three modes.
+        this._section = new PopupMenu.PopupMenuSection();
+        this._manualItem = new PopupMenu.PopupImageMenuItem(M.MANUAL_LABEL, M.MANUAL_ICON);
+        this._manualItem.connect('activate', () => this._manual(true));
+        this._appItem = new PopupMenu.PopupMenuItem(M.APP_LABEL);
+        this._appItem.connect('activate', () => this._openApp());
+        this._section.addMenuItem(this._manualItem);
+        this._section.addMenuItem(this._appItem);
+        this._section.actor.visible = false;
+        this._toggle.menu.addMenuItem(this._section, 1);
+
+        // GNOME rebuilds its items and redraws the toggle; redo ours after it,
+        // and leave Manual when one of GNOME's modes is chosen.
+        const ext = this;
+        this._injections = new InjectionManager();
+        this._injections.overrideMethod(this._toggle, '_sync', orig => function (...args) {
+            orig.apply(this, args);
+            ext._afterSync();
+        });
+        this._injections.overrideMethod(this._toggle, '_syncProfiles', orig => function (...args) {
+            orig.apply(this, args);
+            ext._hookItems();
+        });
+        this._hookItems();
+        this._clickedId = this._toggle.connect('clicked', () => this._status.manual && this._manual(false));
+
+        const qsMenu = Main.panel.statusArea.quickSettings.menu;
+        this._signals = [
+            [qsMenu, qsMenu.connect('open-state-changed', (_m, open) => open && this._refresh())],
+            [this._toggle.menu, this._toggle.menu.connect('open-state-changed', (_m, open) => open && this._refresh())],
+        ];
+        try {
+            this._monitor = Gio.File.new_for_path(this._statusPath).monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, null);
+            this._monitor.connect('changed', () => this._refresh());
+        } catch (e) {
+            this._monitor = null;
+        }
+        this._timer = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, POLL, () => {
+            this._refresh();
+            return GLib.SOURCE_CONTINUE;
+        });
+        this._refresh();
+    }
+
+    disable() {
+        if (this._waitId)
+            GLib.source_remove(this._waitId);
+        this._waitId = null;
+        if (!this._toggle)
+            return;
+        GLib.source_remove(this._timer);
+        this._cancel.cancel();
+        this._monitor?.cancel();
+        for (const [obj, id] of this._signals)
+            obj.disconnect(id);
+        this._toggle.disconnect(this._clickedId);
+        for (const item of this._toggle._profileItems.values()) {
+            const id = this._itemIds?.get(item);
+            if (id)
+                item.disconnect(id);
+        }
+        this._injections.clear();
+        this._section.destroy();
+        const toggle = this._toggle;
+        this._toggle = this._section = this._manualItem = this._appItem = null;
+        this._signals = this._itemIds = this._injections = this._monitor = this._cancel = this._timer = null;
+        toggle._sync();   // GNOME's own look back
+    }
+
+    _profile() {
+        return this._toggle._proxy?.ActiveProfile ?? null;
+    }
+
+    // Choosing one of GNOME's modes while Manual is on leaves Manual.
+    // GNOME destroys and rebuilds its items now and then: hook the new ones,
+    // forget the gone ones.
+    _hookItems() {
+        const current = new Set(this._toggle._profileItems.values());
+        this._itemIds ??= new Map();
+        for (const item of [...this._itemIds.keys()]) {
+            if (!current.has(item))
+                this._itemIds.delete(item);
+        }
+        for (const item of current) {
+            if (!this._itemIds.has(item))
+                this._itemIds.set(item, item.connect('activate', () => this._status.manual && this._manual(false)));
+        }
+    }
+
+    _afterSync() {
+        if (!this._section)
+            return;
+        const v = M.view(this._status, this._profile());
+        this._section.actor.visible = v.shown;
+        this._manualItem.setOrnament(v.manual ? PopupMenu.Ornament.CHECK : PopupMenu.Ornament.NONE);
+        if (v.manual) {
+            for (const item of this._toggle._profileItems.values())
+                item.setOrnament(PopupMenu.Ornament.NONE);
+            this._toggle.set({subtitle: v.subtitle, iconName: v.iconName, checked: true});
+        }
+        if (v.leave && !this._leaving)
+            this._manual(false);
+    }
+
+    async _refresh() {
+        const cancel = this._cancel;
+        let text = null;
+        try {
+            const [bytes] = await Gio.File.new_for_path(this._statusPath).load_contents_async(cancel);
+            text = new TextDecoder().decode(bytes);
+        } catch (e) {
+            if (isCancel(e))
+                return;
+        }
+        if (!this._toggle)
+            return;
+        this._status = M.parseStatus(text);
+        this._toggle._sync();
+    }
+
+    async _manual(on) {
+        const cancel = this._cancel;
+        if (!on)
+            this._leaving = true;
+        try {
+            const proc = Gio.Subprocess.new(M.manualCommand(on, GLib.getenv('BESLINTU_HANDHELD_CMD')),
+                Gio.SubprocessFlags.NONE);
+            await proc.wait_async(cancel);
+            // 126: the password prompt was dismissed; nothing to report.
+            if (!proc.get_successful() && proc.get_exit_status() !== 126)
+                Main.notifyError('Could not change the power mode', on ? 'Manual could not be switched on.' : 'Manual could not be switched off.');
+        } catch (e) {
+            if (isCancel(e))
+                return;
+            Main.notifyError('Could not change the power mode', e.message);
+        } finally {
+            this._leaving = false;
+        }
+        this._refresh();
+    }
+
+    _openApp() {
+        Main.panel.closeQuickSettings?.();
+        Main.panel.statusArea.quickSettings.menu.close();
+        try {
+            Gio.Subprocess.new(M.appCommand(GLib.getenv('BESLINTU_HANDHELD_APP')), Gio.SubprocessFlags.NONE);
+        } catch (e) {
+            Main.notifyError('Could not open Ally Control Center', e.message);
+        }
+    }
+}
