@@ -22,8 +22,9 @@ round 2 had to be looked for to be noticed):
 - **Corona:** two copies of the corona's rays turn in opposite directions
   (240°/min and 144°/min), so the streamers clearly slide over each other,
   and the corona breathes (±55 % over 5 s), swelling by up to 8 % with each
-  breath, so it is seen from the corner of the eye. The black disc stays
-  black and the same size.
+  breath, so it is seen from the corner of the eye. The bright ring round the
+  disc ripples outward with a soft light running round it, while the black
+  disc stays black and a perfect circle.
 - **Stars:** the picture's own bright stars twinkle (each its own slow
   rhythm) and swirl slowly round the sun, clockwise, every star at the same
   speed, 6 picture px a second (about 3 px/s on a 3440x1440 screen, 1-3.4
@@ -101,10 +102,10 @@ round 2 had to be looked for to be noticed):
   - `mode(state)`: from desktop visible per screen, overview, locked/blanked,
     on battery, power profile, enabled, wallpaper is the eclipse → per screen
     `stopped` | `slow` | `full`.
-  - Frame rate: 10 fps for corona and twinkle (the corona turns about 1°/s,
-    so 10 fps looks smooth); 30 fps only while a ship or shooting star is
-    moving, back to 10 after. Slow mode (battery): corona and twinkle at 5
-    fps, events at half the rate. Never 60 fps.
+  - Frame rate: 20 fps (round 3: at 10 the drifting stars and the swelling
+    corona stepped visibly); 30 fps only while a ship or shooting star is
+    moving, back to 20 after. Battery: the same frame rate, events at half
+    the rate. Never 60 fps.
   - Event scheduler with an injectable random source: one at a time, weights
     3/3/2/1, interval 0.5–1.5 × 25 s; durations and timelines (open/hold/close
     curves) for each event as plain functions of time.
@@ -188,7 +189,7 @@ round 2 had to be looked for to be noticed):
 - **Power (by hand, on this laptop, the ThinkPad, Radeon 680M):** the status
   card's power reading on an idle, uncovered desktop with the extension on vs
   off, on battery, averaged over 2 minutes: the difference must be at most
-  0.3 W. Also checked on the desktop PC with NVIDIA.
+  0.5 W (0.3 W until round 3, raised by the owner for 20 fps). Also checked on the desktop PC with NVIDIA.
 
 ## Out of Scope
 - Fast or swirling star motion (round 1 rejected it as too fast; the
@@ -224,3 +225,4 @@ round 2 had to be looked for to be noticed):
   livelier corona, slowly drifting stars that rise and set behind the hills,
   stars reacting to events, events every ~25 s. Ticket 07 waits for it.
   Waiting for the owner's approval of these changes and their tests.
+- 2026-12-14: The owner raised the limit to 0.5 W (round 3: 20 fps and the rippling ring measured 0.7 W before optimizing).

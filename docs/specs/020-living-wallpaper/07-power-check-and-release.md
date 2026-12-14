@@ -13,7 +13,7 @@ DESIGN.md and DECISIONS.md get the living wallpaper. Released to testing,
 seen on this laptop, then promoted to stable.
 
 ## Done when
-- [x] The difference is at most 0.3 W on this laptop (numbers in Comments;
+- [ ] The difference is at most 0.5 W on this laptop (0.3 W until round 3; numbers in Comments;
       measured again after round 2).
 - [x] ~~Measured on the desktop PC too (numbers in Comments).~~ Skipped by the
       owner (the PC was off); see BACKLOG.md.
@@ -48,3 +48,8 @@ seen on this laptop, then promoted to stable.
   swelling corona (decision 0056); approved by the owner from a preview copy in
   the user extensions folder. Same 10 fps, same pictures but the corona's disc
   made transparent, so not measured again.
+- 2026-12-14: Round 3b (20 fps on battery too, the rippling ring), from the
+  preview copy, on battery as before: blocks on/off/on/off 12.31, 11.37,
+  11.74, 11.05 W; the reading rises in each on block and falls in each off
+  block: about 0.7 W. cpu_w 2.51/2.40 W on vs 1.41/1.38 W off (+1 W). Over the
+  0.3 W limit: not released; waiting for the owner's choice.

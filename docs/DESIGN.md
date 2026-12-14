@@ -271,9 +271,16 @@ receives them as ordinary system updates.
   `scripts/make-living-wallpaper`, turn opposite ways over the picture's own
   corona (240°/min and 144°/min), breathe (±55 % over 5 s) and swell with
   each breath (the first copy up to 8 %, the second 4 %; the corona picture's
-  disc is transparent, so the black disc keeps its size), 10 times a second
-  (round 3: the owner's "Middle" from the prototype, made stronger on the real
-  screen). The picture's 300 brightest stars (above the hills, clear of the
+  disc and its bright ring are transparent, so no second disc or ring shows),
+  20 times a second (round 3: the owner's "Middle" from the prototype, made
+  stronger and smoother on the real screen); the stars move 10 times a
+  second, every frame while an event plays on their screen (spread over the
+  whole screen, each of their steps redraws all of it). The ring itself ripples: a small
+  shader over a copy of GNOME's background in the square round the disc
+  (`RimEffect`) reads the glow just outside the disc's edge a little further
+  in or out, by a slow wave, and a soft light runs round it; inside the edge
+  nothing moves, so the disc stays a perfect circle. The stars' sky pictures
+  in that square sit in it too, and those on the ring itself are left out. The picture's 300 brightest stars (above the hills, clear of the
   glare) twinkle, each with its own rhythm, and swirl clockwise round the sun,
   every star at the same speed, 6 picture px a second (about 3 px/s on a
   3440x1440 screen), fading out over the last 30 px of each part of its way. Over each star's place in the picture lies the
@@ -293,7 +300,7 @@ receives them as ordinary system updates.
   those that exist; half as often on battery, never while stopped), placed
   in open sky: on the screen, clear of the sun's glare (1.3 x its radius) and
   above the hills' ridge line from `stars.json`. While a ship or shooting star
-  moves the timer runs at 30 fps (15 on battery). The shooting star is one
+  moves the timer runs at 30 fps. The shooting star is one
   stretched, turned and faded streak picture. The far-away ship is one
   moving, fading actor holding its hull lit from eight directions (the two
   nearest the sun's direction crossfaded, so its light turns slowly as it
@@ -326,8 +333,8 @@ receives them as ordinary system updates.
   copies fade in over 3 s, so the first frame is the still picture. A screen
   whose desktop a maximized or full-screen window hides stops; the overview,
   the screen shield, a blanked screen (Mutter's PowerSaveMode) and the power
-  saver profile stop every screen; on battery (UPower) it runs at 5 frames a
-  second. All stopped means no timer at all; each screen's clock moves only
+  saver profile stop every screen; on battery (UPower) the events come half
+  as often, at the same frame rate (5 frames a second made the corona jerk). All stopped means no timer at all; each screen's clock moves only
   while it runs, so it carries on without a jump. Changes are read from Shell
   signals and D-Bus properties, coalesced into one check when idle. It also
   runs on another file holding the same picture (the owner's own copy with a

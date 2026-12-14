@@ -405,3 +405,17 @@ Spec 021 wants Manual next to GNOME's modes. The extension hooks GNOME's Power M
 
 ## 0059: The shell brings Ally Control Center forward, not the app
 On Wayland, mutter only marks a window as wanting attention when another app asks to raise it, even with the activation token of a shell launch (seen in the headless test, behind a game and when minimized). So `ally-control-center --toggle` asks the handheld Shell extension over D-Bus to close, raise or start the app, and uses GTK's own present only when the extension isn't running; the Armoury Crate button then works over a full-screen game, as spec 021 asks.
+
+## 0057: 20 fps on battery too, and the ring ripples outside the disc instead of copies swelling over it
+After round 3 the owner found the sun choppy on battery (5 fps) and the swollen
+corona copies' rings stacked beside the real one. The wallpaper now draws 20
+frames a second on power and battery alike (battery only halves the events),
+the corona copies leave out the disc's bright ring, and the ring itself
+ripples through a small shader over GNOME's background that only touches the
+glow outside the disc's edge, so the disc stays a perfect circle.
+
+## 0058: The living wallpaper may cost 0.5 W, and its stars move at 10 fps
+The owner raised the limit from 0.3 W to 0.5 W for a smoother sun (spec 020,
+round 3). To stay under it, the stars, spread over the whole screen, move 10
+times a second (every frame during an event), while the small sun runs at
+20; this nearly halved the Shell's processor time in the test session.
