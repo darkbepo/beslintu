@@ -1,7 +1,7 @@
 # 05: Check on the Ally
 
 Status: ready-for-agent
-Blocked by: 01, 02, 03
+Blocked by: None
 Milestone: M13
 Goals: G9, G2
 
@@ -13,3 +13,4 @@ After release and promote, on `ssh ally`: 150% after one log out and in; the fri
 
 ## Comments
 - 2026-12-13: Waits for a release; the owner chose to release only once spec 020 (living wallpaper) is finished.
+- 2026-12-14: 2026.12.14.2 is on stable with all of 01-04 (checked in the .deb). The Ally isn't reachable over Tailscale from the owner's current network; update it and check when home.
