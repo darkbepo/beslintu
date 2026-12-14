@@ -4,7 +4,7 @@
 // helper writes the status file; the menu only reads it and asks the helper.
 
 export const MANUAL_LABEL = 'Manual';
-export const APP_LABEL = 'Ally Control Center';
+export const APP_LABEL = 'Settings…';   // opens Ally Control Center
 export const MANUAL_ICON = 'speedometer-symbolic';
 
 const STATUS_PATH = '/run/beslintu-handheld/status.json';

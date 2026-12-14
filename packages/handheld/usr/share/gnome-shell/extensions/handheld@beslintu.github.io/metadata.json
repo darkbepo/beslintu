@@ -1,7 +1,7 @@
 {
   "uuid": "handheld@beslintu.github.io",
   "name": "Beslintu Handheld",
-  "description": "Manual power mode (your own power limit and fan curve) and Ally Control Center in GNOME's Power Mode menu.",
+  "description": "Manual power mode (your own power limit and fan curve) and Settings… (Ally Control Center) in GNOME's Power Mode menu.",
   "shell-version": ["50"],
   "url": "https://github.com/darkbepo/beslintu"
 }

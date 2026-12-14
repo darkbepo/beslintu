@@ -389,7 +389,7 @@ receives them as ordinary system updates.
   change (udev) and after sleep (system-sleep hook); removal leaves Manual
   first. `tests/handheld.py` runs it against a fake Ally tree.
   Its Shell extension (`handheld@beslintu.github.io`) adds **Manual** and
-  **Ally Control Center** to GNOME's own Power Mode menu instead of a menu of
+  **Settings…** (opens Ally Control Center) to GNOME's own Power Mode menu instead of a menu of
   its own: it hooks the toggle's `_sync` (no second toggle, GNOME's three
   modes stay as they are). While Manual is on it is the checked item, the
   toggle's subtitle says Manual and the top bar shows `speedometer-symbolic`;

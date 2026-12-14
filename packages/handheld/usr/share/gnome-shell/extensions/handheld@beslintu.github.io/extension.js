@@ -1,7 +1,7 @@
 // Beslintu handheld (beslintu-handheld, spec 021): GNOME's own Power Mode
 // menu (Quick Settings, top right) gains "Manual" (the performance profile
 // with the user's power limit and fan curve, from the handheld helper) and
-// "Ally Control Center". While Manual is on, it is the checked item, the
+// "Settings…" (opens Ally Control Center). While Manual is on, it is the checked item, the
 // toggle says Manual and the panel shows a speedometer. Choosing one of
 // GNOME's modes (here, with the toggle's button or anywhere else) leaves it.
 //
@@ -55,7 +55,7 @@ export default class HandheldExtension extends Extension {
         this._cancel = new Gio.Cancellable();
         this._leaving = false;
 
-        // Manual and Ally Control Center, right below GNOME's three modes.
+        // Manual and Settings…, right below GNOME's three modes.
         this._section = new PopupMenu.PopupMenuSection();
         this._manualItem = new PopupMenu.PopupImageMenuItem(M.MANUAL_LABEL, M.MANUAL_ICON);
         this._manualItem.connect('activate', () => this._manual(true));

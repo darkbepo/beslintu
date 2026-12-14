@@ -33,8 +33,8 @@
 #             the secret, Down + Enter puts the second back on the clipboard,
 #             Delete, "Clear all", Escape; turned off, Super+V is free again.
 #   handheld: the Ally's Manual mode (spec 021) in GNOME's Power Mode menu,
-#             with a fake helper and status file: Manual and Ally Control
-#             Center below GNOME's modes; Manual on checks it, says Manual and
+#             with a fake helper and status file: Manual and Settings…
+#             (Ally Control Center) below GNOME's modes; Manual on checks it, says Manual and
 #             shows a speedometer in the panel; Balanced or a mode chosen
 #             elsewhere leaves it. Uses this PC's real power profiles daemon,
 #             like the real helper, and puts its mode back afterwards.
@@ -150,7 +150,7 @@ EOS
           grep -qx "after switch: subtitle=Balanced" "$OUT/helper.txt" &&
           grep -qx "menu items: Quiet, Balanced\*, Performance, Control case fans too…" "$OUT/helper.txt" &&
           grep -qx "case-fans " "$OUT/fans-calls.txt" ;;
-    handheld) grep -qx "menu: Performance, Balanced, Power Saver, Manual, Ally Control Center" "$OUT/helper.txt" &&
+    handheld) grep -qx "menu: Performance, Balanced, Power Saver, Manual, Settings…" "$OUT/helper.txt" &&
               grep -qx "after Manual: profile=performance subtitle=Manual icon=speedometer-symbolic manual=checked gnome=none panel=speedometer-symbolic shown" "$OUT/helper.txt" &&
               grep -qx "after Balanced: profile=balanced subtitle=Balanced manual=unchecked" "$OUT/helper.txt" &&
               grep -qx "after a mode chosen elsewhere: profile=power-saver subtitle=Power Saver manual=unchecked" "$OUT/helper.txt" &&
