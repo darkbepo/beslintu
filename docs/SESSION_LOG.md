@@ -2,6 +2,13 @@
 
 Newest at the top.
 
+## 2026-12-14: Living wallpaper round 3b (smooth sun, rippling ring)
+- By: Claude Code · manly-nvme
+- Done: The sun draws 20 frames a second on power and 12 on battery (5 looked choppy). The corona's copies leave out the disc's ring, and the ring ripples just outside the disc, so the disc stays a perfect circle. The owner raised the power limit to 0.5 W: 20 fps on battery cost 0.8 W, 12 fps about 0.3-0.4 W. 2026.12.14.6 released to testing and installed on this PC.
+- Next: Promote 2026.12.14.6 (or the newer testing version) to stable. My promote was stopped because another session's release was running at the same time. Then the Ally update when home, as below.
+- Blockers: Promote waits until the other session's release is done.
+- Spec status: 020 done (round 3b in ticket 07's comments).
+
 ## 2026-12-14: Living wallpaper round 2 on stable (M15 done)
 - By: Claude Code · manly-nvme
 - Done: Spec 020 done. Ticket 09: the stars drift round the sun once in 3 hours, setting behind the hills and rising on the other side, so the sky never empties. Ticket 10: they react to the events (swirled by the black hole, lit by the nova's light, flaring after a shooting star, shimmering in a ship's wake). 2026.12.14.1 released and promoted to stable, with all container tests passed. On this laptop on battery it costs about 0.13 W. Round 3 after the owner saw too little: every star swirls at the same visible speed (about 3 px/s) and the corona turns faster and swells with each breath; 2026.12.14.2 released and promoted, all tests passed.
