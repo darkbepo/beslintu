@@ -104,8 +104,8 @@ round 2 had to be looked for to be noticed):
     `stopped` | `slow` | `full`.
   - Frame rate: 20 fps (round 3: at 10 the drifting stars and the swelling
     corona stepped visibly); 30 fps only while a ship or shooting star is
-    moving, back to 20 after. Battery: the same frame rate, events at half
-    the rate. Never 60 fps.
+    moving, back to 20 after. Battery: 12 fps (20 cost 0.8 W), events at
+    half the rate. Never 60 fps.
   - Event scheduler with an injectable random source: one at a time, weights
     3/3/2/1, interval 0.5–1.5 × 25 s; durations and timelines (open/hold/close
     curves) for each event as plain functions of time.

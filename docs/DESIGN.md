@@ -333,8 +333,9 @@ receives them as ordinary system updates.
   copies fade in over 3 s, so the first frame is the still picture. A screen
   whose desktop a maximized or full-screen window hides stops; the overview,
   the screen shield, a blanked screen (Mutter's PowerSaveMode) and the power
-  saver profile stop every screen; on battery (UPower) the events come half
-  as often, at the same frame rate (5 frames a second made the corona jerk). All stopped means no timer at all; each screen's clock moves only
+  saver profile stop every screen; on battery (UPower) it runs at 12 frames a
+  second and the events come half as often (5 made the corona jerk; each
+  frame a second costs about 0.04 W on this laptop, so 20 was over 0.5 W). All stopped means no timer at all; each screen's clock moves only
   while it runs, so it carries on without a jump. Changes are read from Shell
   signals and D-Bus properties, coalesced into one check when idle. It also
   runs on another file holding the same picture (the owner's own copy with a

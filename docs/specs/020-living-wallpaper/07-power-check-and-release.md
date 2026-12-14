@@ -53,3 +53,7 @@ seen on this laptop, then promoted to stable.
   11.74, 11.05 W; the reading rises in each on block and falls in each off
   block: about 0.7 W. cpu_w 2.51/2.40 W on vs 1.41/1.38 W off (+1 W). Over the
   0.3 W limit: not released; waiting for the owner's choice.
+- 2026-12-14: Round 3b with the stars at 10 fps (headless Shell processor time
+  292 -> 167 ms a second), 20 fps on battery: blocks 12.43, 11.36, 11.61,
+  11.05 W, about 0.8 W; cpu_w +0.9 W. No better: the cost is the frames
+  themselves. Battery set to 12 fps; owner raised the limit to 0.5 W.

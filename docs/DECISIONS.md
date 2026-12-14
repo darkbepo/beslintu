@@ -419,3 +419,9 @@ The owner raised the limit from 0.3 W to 0.5 W for a smoother sun (spec 020,
 round 3). To stay under it, the stars, spread over the whole screen, move 10
 times a second (every frame during an event), while the small sun runs at
 20; this nearly halved the Shell's processor time in the test session.
+
+## 0059: 12 fps on battery
+Halving the stars' work did not lower the power on the laptop (0.8 W at 20 fps):
+what costs is how often the screen is redrawn, about 0.04 W per frame a second.
+On battery the wallpaper now draws 12 frames a second, the stars moving with
+each, to stay under the owner's 0.5 W; on power it stays at 20.
