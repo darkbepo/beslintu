@@ -1,6 +1,6 @@
 # 023: Desktop icons by touch: tap opens, hold opens the menu
 
-Status: in-progress
+Status: done
 Blocked by: None
 Milestone: M13
 Goals: G9, G2
