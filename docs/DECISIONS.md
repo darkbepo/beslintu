@@ -376,3 +376,11 @@ parts of its circle that are in the sky, end to end: it sets behind the
 hills and rises again on the other side, or leaves the picture and comes
 back elsewhere, always out of sight. The original stars stay hidden under
 their sky pictures; the moving star is the star alone on transparent.
+
+## 0055: Star reactions are plain functions of the event's time, drawn on the moving star pictures
+The stars react to the events (spec 020, ticket 10) through `reaction()` in
+`motion.js`, from the event's time and the star's place, so they replay the
+same at any frame rate and are tested without a Shell. A star's move is cut
+to its distance from the sun and the ridge rather than dropped, so it never
+jumps; brightness above full shows as a slightly larger star, since an
+actor's opacity stops at 255.

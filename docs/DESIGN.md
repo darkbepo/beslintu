@@ -297,6 +297,18 @@ receives them as ordinary system updates.
   passes) and its glowing parts; nothing on it blinks. The nova grows,
   shrinks and fades a halo and spikes in white, pink and red (crossfaded as
   it cools) and a slowly turning shell, over one of the picture's stars.
+  The stars react to the event playing on their screen (`reaction()`, round
+  2, strength 1): a black hole slowly draws the stars within 3 L into a
+  swirl, pulled in and turned round it, and hides those in its shadow; a
+  nova's light spreads at 70 px/s from 2.5 s, brightening the stars it
+  reaches and nudging them outward; a shooting star makes the stars within
+  16 px of its path flare and fade over about a second (it lasts 0.9 s
+  longer for that); a ship's wake makes the stars 120 px behind it shimmer.
+  Each effect is nothing at the event's start and end and changes smoothly;
+  a move is shortened to the star's room, so no star is pushed onto the sun
+  or into the hills. Light above a star's full brightness shows as a slightly
+  larger star. The black hole's lens also holds the stars' sky pictures, so
+  it never shows a star where the picture had it before the drift.
   The black hole (50 s) is a frame tilted with its disc and mirrored for its
   brighter side, holding its glow, its far side and front half in eight
   phases of the flowing clumps (crossfaded in turn), its shadow and photon

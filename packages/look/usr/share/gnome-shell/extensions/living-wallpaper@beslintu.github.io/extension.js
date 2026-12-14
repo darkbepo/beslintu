@@ -321,7 +321,8 @@ export default class LivingWallpaper extends Extension {
         const out = [];
         const size = Motion.cover(m, this._info.image).scale * cell;
         const actor = (content, at) => {
-            const a = new Clutter.Actor({content, x: at?.x ?? 0, y: at?.y ?? 0, width: size, height: size, opacity: 0, visible: !!at});
+            const a = new Clutter.Actor({content, x: at?.x ?? 0, y: at?.y ?? 0, width: size, height: size, opacity: 0, visible: !!at,
+                pivot_point: new Graphene.Point({x: 0.5, y: 0.5})});
             layer.add_child(a);
             return a;
         };
@@ -469,6 +470,7 @@ export default class LivingWallpaper extends Extension {
             actor: ship,
             path,
             sky,
+            react: {kind: 'ship', ...path, sun: sky.sun},
             step: t => {
                 const m = Motion.ship(path, t, sky.sun);
                 // the hull's centre (x = 0 u) sits at the point on its way
@@ -512,14 +514,17 @@ export default class LivingWallpaper extends Extension {
         for (const a of [ring, ...halos, ...spikes])
             group.add_child(a);
         layer.add_child(group);
-        const c0 = [host.x, host.y];
+        const c0 = [host.x, host.y], react = {kind: 'nova', x: at[0], y: at[1]};
         return {
             actor: group,
             at,
             sky,
+            react,
             step: t => {
                 const n = Motion.nova(t);
                 group.set_position(host.x - c0[0], host.y - c0[1]);
+                react.x = at[0] + host.x - c0[0];
+                react.y = at[1] + host.y - c0[1];
                 halos.forEach((a, i) => {
                     a.set_scale(n.haloScale, n.haloScale);
                     a.opacity = Math.round(255 * n.haloAlpha * n.colours[i]);
@@ -574,6 +579,14 @@ export default class LivingWallpaper extends Extension {
                 if (source) {
                     lens = new Clutter.Actor({x: x - L, y: y - L, width: 2 * L, height: 2 * L, clip_to_allocation: true, visible: false});
                     lens.add_child(new Clutter.Clone({source, x: -(x - L), y: -(y - L), width: monitor.width, height: monitor.height}));
+                    // the background still has the stars where the picture
+                    // has them; they drift elsewhere (ticket 09), so their sky
+                    // pictures cover them in the lens too
+                    for (const st of this._layers[screen]?.stars ?? []) {
+                        const d = st.dark;
+                        if (d && d.x + d.width > x - L && d.y + d.height > y - L && d.x < x + L && d.y < y + L)
+                            lens.add_child(new Clutter.Actor({content: d.content, x: d.x - (x - L), y: d.y - (y - L), width: d.width, height: d.height}));
+                    }
                     effect = new LensEffect();
                     lens.add_effect(effect);
                     layer.insert_child_at_index(lens, 0);
@@ -592,6 +605,7 @@ export default class LivingWallpaper extends Extension {
             lens: !!effect,
             plan,
             sky,
+            react: {kind: 'hole', ...plan},
             step: t => {
                 const h = Motion.hole(t);
                 if (lens) {
@@ -629,18 +643,21 @@ export default class LivingWallpaper extends Extension {
             actor,
             path,
             sky,
+            react: {kind: 'meteor', ...path},
             step: t => {
                 const m = Motion.meteor(path, t);
                 actor.set_position(m.hx - path.len, m.hy - 3);
                 actor.scale_x = Math.max(0.001, m.tail / path.len);
                 actor.opacity = Math.round(255 * m.opacity);
-                return !m.done;
+                // the stars it passed still glow a moment after
+                return t < path.dur + Motion.METEOR_AFTER;
             },
         };
     }
 
     _draw(runningOnly = false) {
-        for (const l of this._layers) {
+        for (const [i, l] of this._layers.entries()) {
+            const ev = this._event?.screen === i && this._event.react ? this._event : null;
             if (runningOnly && l.mode === 'stopped')
                 continue;
             const now = Motion.corona(l.t);
@@ -658,11 +675,23 @@ export default class LivingWallpaper extends Extension {
                 s.sprite.visible = s.glow.visible = !!box;
                 if (!box)
                     continue;
-                s.sprite.set_position(box.x, box.y);
-                s.glow.set_position(box.x, box.y);
-                // dimmer: less of the star; brighter: the star once more, in part
-                s.sprite.opacity = Math.round(255 * fadeIn * at.fade * (1 - tw.dark / 255));
-                s.glow.opacity = Math.round(tw.bright * at.fade);
+                // an event playing here may move it, light it up or hide it
+                const half = box.size / 2;
+                const re = ev ? Motion.reactionIn(ev.sky, ev.react, ev.t, [box.x + half, box.y + half]) : null;
+                const x = box.x + (re?.dx ?? 0), y = box.y + (re?.dy ?? 0), show = re?.show ?? 1;
+                s.sprite.set_position(x, y);
+                s.glow.set_position(x, y);
+                // dimmer: less of the star; brighter: the star once more, in
+                // part, and above that a little larger
+                const light = tw.bright / 255 + (re?.glow ?? 0);
+                const grow = 1 + 0.35 * Math.min(2, Math.max(0, light - 1));
+                if (s.grow !== grow) {
+                    s.grow = grow;
+                    s.sprite.set_scale(grow, grow);
+                    s.glow.set_scale(grow, grow);
+                }
+                s.sprite.opacity = Math.round(255 * fadeIn * at.fade * show * (1 - tw.dark / 255));
+                s.glow.opacity = Math.round(255 * Math.min(1, light) * fadeIn * at.fade * show);
             }
         }
     }

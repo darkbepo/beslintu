@@ -371,10 +371,7 @@ export function sky(screen, info, ridge) {
     return {
         w: screen.width, h: screen.height,
         sun: {x: ox + dx * c.scale, y: oy + dy * c.scale, r: dr * c.scale},
-        ridgeAt: x => {
-            const ix = Math.min(ridge.y.length - 1, Math.max(0, Math.floor((x - ox) / c.scale / ridge.step)));
-            return oy + ridge.y[ix] * c.scale;
-        },
+        ridgeAt: x => oy + ridgeY(ridge, (x - ox) / c.scale) * c.scale,
     };
 }
 
@@ -553,4 +550,95 @@ export function holePlan(s, rand) {
     if (!p)
         return null;
     return {x: p[0], y: p[1], R, L, tilt: (-8 + rand() * 16) * Math.PI / 180, dir: rand() < 0.5 ? 1 : -1};
+}
+
+// ---- The stars react to the events (ticket 10) ------------------------------
+// From the prototype (round 2, strength 1), in screen px. For the event `ev`
+// ({kind, ...its plan}; a nova's x, y follow its star) at time t (ms) after it
+// starts, and a star now at [x, y]: how far it is moved, how much light it
+// gains (1 = once its own light again) and how much of it shows (0..1), or
+// null when the event doesn't touch it. Every effect is 0 at the event's
+// start and end and changes smoothly in time.
+export const METEOR_AFTER = 900;   // the stars it passed still glow a moment after
+const REACT_SPREAD = 3;            // a black hole reaches 3 L round it
+export function reaction(ev, t, [sx, sy]) {
+    switch (ev.kind) {
+    case 'hole': {
+        // stars are slowly drawn into a swirl, pulled in and turned round
+        // it, slightly brighter, and let go again as it fades; hidden in its
+        // shadow
+        const {x, y, R, L, dir} = ev, D = Math.hypot(sx - x, sy - y), h = hole(t);
+        if (D > REACT_SPREAD * L || h.bend <= 0)
+            return null;
+        const age = t / 1000;
+        // nothing changes at 3 L, so a star drifting in doesn't jump
+        const edge = smooth(clamp01((REACT_SPREAD * L - D) / L));
+        const turn = edge * Math.min(2.2, h.bend * 0.9 * (L / Math.max(D, R)) ** 1.5) * Math.min(1, age / 20 + 0.3);
+        const pull = edge * Math.max(0, Math.min(D - R * 1.15, h.bend * 0.35 * L * Math.min(1, L / D)));
+        const D2 = D - pull, a = Math.atan2(sy - y, sx - x) + dir * turn;
+        return {
+            dx: x + D2 * Math.cos(a) - sx, dy: y + D2 * Math.sin(a) - sy,
+            glow: edge * 0.6 * h.bend * Math.min(1, L / Math.max(D, 1)),
+            show: clamp01((D2 - R * 1.2 * h.core) / (R * 0.3)),
+        };
+    }
+    case 'nova': {
+        // the flash's light spreads at 70 px/s from 2.5 s, lighting the stars
+        // it reaches (less further out) and nudging them outward a little
+        const D = Math.hypot(sx - ev.x, sy - ev.y), age = t / 1000;
+        if (D > 420 || age <= 2.5 || t >= NOVA_MS)
+            return null;
+        const w = (age - 2.5) * 70;
+        const hit = Math.exp(-(((D - w) / 35) ** 2)), fall = 1 / (1 + D / 120);
+        const after = D < w ? 0.25 * Math.exp(-(w - D) / 160) : 0;
+        // softly to nothing at its star, at 420 px, as it starts and ends
+        const k = clamp01((D - 3) / 3) * clamp01((420 - D) / 60) * clamp01((age - 2.5) / 0.5) * Math.min(1, (NOVA_MS / 1000 - age) / 4);
+        const push = 2.5 * hit * fall * k;
+        return {dx: (sx - ev.x) / Math.max(D, 1) * push, dy: (sy - ev.y) / Math.max(D, 1) * push,
+            glow: (2.2 * hit + after) * fall * k, show: 1};
+    }
+    case 'meteor': {
+        // the stars within 16 px of its path flare as the head passes and
+        // fade over about a second
+        const ux = Math.cos(ev.angle), uy = Math.sin(ev.angle);
+        const along = (sx - ev.x) * ux + (sy - ev.y) * uy, perp = Math.abs(-(sx - ev.x) * uy + (sy - ev.y) * ux);
+        if (perp > 16 || along < 0 || along > ev.dist || t >= ev.dur + METEOR_AFTER)
+            return null;
+        // when the head passed this star (its way eases out: dist (1-(1-k)^2))
+        const passed = t - ev.dur * (1 - Math.sqrt(1 - along / ev.dist));
+        if (passed < -150)
+            return null;
+        // rising over 150 ms (from the start, for the stars it starts at)
+        const flare = clamp01(Math.min(passed + 150, t) / 150) * Math.exp(-Math.max(0, passed) / 450);
+        const glow = 1.4 * (1 - perp / 16) * flare * clamp01((ev.dur + METEOR_AFTER - t) / 300) * clamp01(along / 10);
+        return {dx: 0, dy: 0, glow, show: 1};
+    }
+    case 'ship': {
+        // the stars seen through its exhaust wake (120 px behind it) shimmer
+        const m = ship(ev, t, ev.sun), hx = Math.cos(ev.heading), hy = Math.sin(ev.heading);
+        const back = -((sx - m.x) * hx + (sy - m.y) * hy), perp = Math.abs(-(sx - m.x) * hy + (sy - m.y) * hx);
+        const wide = 7 + Math.max(0, back) * 0.06;
+        if (back < -6 || back > 120 || perp > wide)
+            return null;
+        const f = (1 - Math.max(0, back) / 120) * (1 - perp / wide) * clamp01((back + 6) / 6) * m.opacity / 0.8;
+        return {dx: 0.9 * f * Math.sin(t / 90 + sx), dy: 0.9 * f * Math.cos(t / 110 + sy), glow: 0.5 * f, show: 1};
+    }
+    }
+    return null;
+}
+
+// The same, never moving a star onto the sun or into the hills of the sky
+// `s`: a move is shortened to the star's room there (its distance to the
+// sun's edge, its height above the ridge, which is never steep).
+export function reactionIn(s, ev, t, [sx, sy]) {
+    const f = reaction(ev, t, [sx, sy]);
+    if (!f)
+        return null;
+    const room = Math.max(0, Math.min(Math.hypot(sx - s.sun.x, sy - s.sun.y) - s.sun.r, (s.ridgeAt(sx) - sy) * 0.7) - 1);
+    const len = Math.hypot(f.dx, f.dy);
+    if (len > room) {
+        f.dx *= room / len;
+        f.dy *= room / len;
+    }
+    return f;
 }

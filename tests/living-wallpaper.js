@@ -386,6 +386,96 @@ if (jpg) {
     check('eclipse wallpaper found for the decode test', jpg, 'a path');
 }
 
+// ---- the stars react to the events (ticket 10) ----
+{
+    const rr = M.seeded(23);
+    const shots = [[1920, 1080], [1280, 800], [3440, 1440], [2256 / 1.5, 1504 / 1.5]].map(([w, h]) => ({x: 0, y: 0, width: Math.round(w), height: Math.round(h)}));
+    const evs = [];
+    for (const scr of shots) {
+        const sk = M.sky(scr, SI, ST.ridge);
+        for (let i = 0; i < 3; i++) {
+            const hp = M.holePlan(sk, rr), mp = M.meteorPath(sk, rr), sp = M.shipPath(sk, rr), np = M.skyPoint(sk, rr, M.NOVA_R + 10);
+            if (hp)
+                evs.push({sk, ev: {kind: 'hole', ...hp}, ms: M.HOLE_MS, c: [hp.x, hp.y], reach: 3 * hp.L});
+            if (mp)
+                evs.push({sk, ev: {kind: 'meteor', ...mp}, ms: mp.dur + M.METEOR_AFTER, c: [mp.x, mp.y], reach: mp.dist + 20});
+            if (sp)
+                evs.push({sk, ev: {kind: 'ship', ...sp, sun: sk.sun}, ms: sp.dur, c: null});
+            if (np)
+                evs.push({sk, ev: {kind: 'nova', x: np[0], y: np[1]}, ms: M.NOVA_MS, c: np, reach: 420});
+        }
+    }
+    check('reactions: every kind of event made', ['hole', 'meteor', 'ship', 'nova'].every(k => evs.some(e => e.ev.kind === k)), true);
+    // stars in the sky round each event, and some near its middle
+    const zero = f => !f || (Math.abs(f.dx) < 1e-6 && Math.abs(f.dy) < 1e-6 && f.glow < 1e-6 && f.show > 1 - 1e-6);
+    let atEnds = 0, far = 0, jumps = 0, spaceJumps = 0, onSun = 0, inHills = 0, n = 0, worst = [0, 0];
+    for (const {sk, ev, ms, c, reach} of evs) {
+        const pts = [];
+        for (let i = 0; i < 150; i++) {
+            const p = c && i < 100 ? [c[0] + (rr() - 0.5) * 2 * reach * 1.1, c[1] + (rr() - 0.5) * 2 * reach * 1.1] : [rr() * sk.w, rr() * sk.h];
+            if (M.inSky(sk, p[0], p[1], 0))
+                pts.push(p);
+        }
+        for (const p of pts) {
+            n++;
+            if (!zero(M.reactionIn(sk, ev, 0, p)) || !zero(M.reactionIn(sk, ev, ms, p)))
+                atEnds++;
+            let last = null;
+            for (let t = 0; t <= ms; t += 100) {
+                const f = M.reactionIn(sk, ev, t, p) ?? {dx: 0, dy: 0, glow: 0, show: 1};
+                if (c && Math.hypot(p[0] - c[0], p[1] - c[1]) > reach + 1 && !zero(f))
+                    far++;
+                const x = p[0] + f.dx, y = p[1] + f.dy;
+                if (Math.hypot(x - sk.sun.x, y - sk.sun.y) < sk.sun.r)
+                    onSun++;
+                if (y > sk.ridgeAt(x))
+                    inHills++;
+                if (last) {
+                    const d = Math.hypot(f.dx - last.dx, f.dy - last.dy), g = Math.abs(f.glow - last.glow);
+                    worst = [Math.max(worst[0], d), Math.max(worst[1], g)];
+                    if (d > 3 || g > 1 || Math.abs(f.show - last.show) > 0.5)
+                        jumps++;
+                }
+                last = f;
+                // a star drifting half a px meanwhile changes little too
+                if (t % 2000 === 0) {
+                    const q = M.reactionIn(sk, ev, t, [p[0] + 0.5, p[1] + 0.3]) ?? {dx: 0, dy: 0, glow: 0, show: 1};
+                    if (Math.hypot(q.dx - f.dx, q.dy - f.dy) > 2 || Math.abs(q.glow - f.glow) > 0.3 || Math.abs(q.show - f.show) > 0.3)
+                        spaceJumps++;
+                }
+            }
+        }
+    }
+    print(`      reactions: ${evs.length} events, ${n} stars, largest change per 100 ms ${worst[0].toFixed(2)} px, light ${worst[1].toFixed(2)}`);
+    check('reactions: nothing at an event\'s start and end', atEnds, 0);
+    check('reactions: nothing far from an event', far, 0);
+    check('reactions: never a jump between 100 ms frames', jumps, 0);
+    check('reactions: a drifting star changes smoothly', spaceJumps, 0);
+    check('reactions: no star moved onto the sun', onSun, 0);
+    check('reactions: no star moved into the hills', inHills, 0);
+    // what each one does, in its middle
+    const sk = M.sky({x: 0, y: 0, width: 1920, height: 1080}, SI, ST.ridge);
+    const hp = {kind: 'hole', x: 400, y: 300, R: 12, L: 78, dir: 1, tilt: 0};
+    const hm = M.reaction(hp, 25000, [400 + 1.5 * 78, 300]);
+    check('a black hole swirls stars off their paths in its middle', Math.hypot(hm.dx, hm.dy) > 10 && hm.glow > 0, true);
+    check('... turning them the way of its disc', Math.sign(Math.atan2(300 + hm.dy - 300, 400 + 1.5 * 78 + hm.dx - 400)), 1);
+    check('... hides the stars in its shadow', M.reaction(hp, 25000, [400 + 12, 300]).show, 0);
+    check('... and lets them go at its end', zero(M.reaction(hp, M.HOLE_MS, [400 + 1.5 * 78, 300])), true);
+    const nv = {kind: 'nova', x: 500, y: 300};
+    const lit = M.reaction(nv, 2500 + 100 / 70 * 1000, [600, 300]);
+    check('a nova\'s light brightens a star 100 px away as it reaches it', lit.glow > 0.5 && lit.dx > 0.5, true);
+    check('... not before it gets there', M.reaction(nv, 2700, [600, 300]).glow < 0.05, true);
+    const mt = {kind: 'meteor', x: 300, y: 300, angle: 0, dist: 300, len: 100, dur: 1000};
+    const passT = 1000 * (1 - Math.sqrt(1 - 150 / 300));
+    check('a shooting star makes the stars it passes flare', M.reaction(mt, passT + 50, [450, 305]).glow > 0.8, true);
+    check('... fading over about a second', M.reaction(mt, passT + 1000, [450, 305]).glow < 0.25, true);
+    check('... not the stars further off', M.reaction(mt, passT + 50, [450, 320]), null);
+    const sh = {kind: 'ship', x0: -40, x1: 1960, y0: 200, y1: 200, dur: 60000, len: 15, heading: 0, sun: sk.sun};
+    const wk = M.reaction(sh, 30000, [980 - 40, 201]);
+    check('a ship\'s wake makes the stars behind it shimmer', wk && wk.glow > 0.1 && Math.hypot(wk.dx, wk.dy) < 1, true);
+    check('... not those ahead of it', M.reaction(sh, 30000, [980 + 20, 200]), null);
+}
+
 if (failed) {
     print(`${failed} failed`);
     system.exit(1);
