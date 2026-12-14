@@ -14,14 +14,14 @@ DESIGN.md and DECISIONS.md get the living wallpaper. Released to testing,
 seen on this laptop, then promoted to stable.
 
 ## Done when
-- [ ] The difference is at most 0.3 W on this laptop (numbers in Comments;
-      measure again after round 2).
+- [x] The difference is at most 0.3 W on this laptop (numbers in Comments;
+      measured again after round 2).
 - [x] ~~Measured on the desktop PC too (numbers in Comments).~~ Skipped by the
       owner (the PC was off); see BACKLOG.md.
 - [x] ~~A full-screen game on the desktop PC: no frames drawn by the extension
       (checked once by hand; moved here from ticket 02).~~ Skipped with it; the
       covered-screen stop is tested headless (ticket 02).
-- [ ] DESIGN.md and DECISIONS.md updated.
+- [x] DESIGN.md and DECISIONS.md updated.
 - [ ] On stable and running on this laptop.
 
 ## Comments
@@ -36,3 +36,10 @@ seen on this laptop, then promoted to stable.
   game check); left in BACKLOG.md.
 - 2026-12-13: Held on testing: the owner found it too still. Round 2
   (tickets 08-10) first; then measure the laptop again, release, look, promote.
+- 2026-12-14: Round 2 (tickets 08-10) released as 2026.12.14.1 (all container
+  tests passed), installed here, measured after logging in again, on battery,
+  as before. Block means on/off/on/off: 12.73, 11.71, 9.40, 9.27 W. The reading
+  fell from 13.2 to 11.4 W over the first two blocks (still settling after
+  unplugging), then dropped to about 9.3 W and stayed flat. From the two
+  settled blocks the wallpaper costs about 0.13 W; cpu_w 1.66 W on vs 1.50 W
+  off (+0.16 W; round 1 was about 0). Within 0.3 W.
