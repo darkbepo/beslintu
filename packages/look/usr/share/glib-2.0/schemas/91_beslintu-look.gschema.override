@@ -23,6 +23,14 @@ intellihide-key-toggle-text = ''
 # button or Show Apps; red keys from the accent colour.
 [org.gnome.shell.extensions.gjsosk]
 system-accent-col = true
+# Big enough for fingers on a 7" handheld (spec 019, tried on the ROG Ally):
+# the compact international layout (no number pad), the full screen width
+# and 45 % of its height, larger labels. The upstream defaults (the full
+# layout at 70 % x 30 %) gave keys of about 6 x 4 mm there.
+layout-landscape = 4
+landscape-width-percent = 100
+landscape-height-percent = 45
+font-size-px = 20
 
 # Windows' shortcuts (spec 017). Ctrl+Shift+Esc (Task Manager) is a custom
 # shortcut, set once per user by look-setup. Super+V is clipboard history
