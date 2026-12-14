@@ -1,0 +1,221 @@
+#!/usr/bin/python3
+# Tests the Ally's controller helper (spec 024): recorded pad events in, what
+# the virtual mouse and keyboard send out; the mode rule; the pad pick on a
+# made-up /sys. Touches no device. Prints PASS/FAIL lines; exit 1 on any
+# failure.
+#   controller.py [SCRIPT]
+import importlib.machinery, importlib.util, os, sys, tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SCRIPT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
+    HERE, "../packages/handheld/usr/lib/beslintu/handheld/controller")
+loader = importlib.machinery.SourceFileLoader("controller", SCRIPT)
+C = importlib.util.module_from_spec(importlib.util.spec_from_loader("controller", loader))
+loader.exec_module(C)
+failed = 0
+
+
+def check(name, ok, detail=""):
+    global failed
+    print(("PASS  " if ok else "FAIL  ") + name + (f"  ({detail})" if detail and not ok else ""))
+    failed += not ok
+
+
+class Sink:
+    def __init__(self):
+        self.out = []
+
+    def key(self, code, down):
+        self.out.append(("key", code, down))
+
+    def rel(self, code, value):
+        self.out.append(("rel", code, value))
+
+    def syn(self):
+        pass
+
+    def osk(self):
+        self.out.append(("osk",))
+
+    def keys(self):
+        return [o[1:] for o in self.out if o[0] == "key"]
+
+    def rel_sum(self, code):
+        return sum(o[2] for o in self.out if o[0] == "rel" and o[1] == code)
+
+
+def fresh():
+    s = Sink()
+    return C.Pad(s), s
+
+
+def press(pad, code):
+    pad.event(C.EV_KEY, code, 1)
+    pad.event(C.EV_KEY, code, 0)
+
+
+# -- the table: buttons
+for name, button, out in [("A clicks", C.BTN_A, C.BTN_LEFT), ("B right-clicks", C.BTN_B, C.BTN_RIGHT),
+                          ("Y is Enter", C.BTN_Y, C.KEY_ENTER), ("View is Escape", C.BTN_SELECT, C.KEY_ESC),
+                          ("Menu is Super", C.BTN_START, C.KEY_LEFTMETA)]:
+    pad, s = fresh()
+    press(pad, button)
+    check(name, s.keys() == [(out, True), (out, False)], s.keys())
+
+pad, s = fresh()
+pad.event(C.EV_KEY, C.BTN_A, 1)
+check("held A holds the click (drag)", s.keys() == [(C.BTN_LEFT, True)], s.keys())
+
+pad, s = fresh()
+press(pad, C.BTN_X)
+check("X opens the on-screen keyboard", s.out == [("osk",)], s.out)
+
+# triggers
+pad, s = fresh()
+pad.event(C.EV_ABS, C.ABS_RZ, 50)
+check("right trigger barely pulled: nothing", s.keys() == [], s.keys())
+pad.event(C.EV_ABS, C.ABS_RZ, 200)
+pad.event(C.EV_ABS, C.ABS_RZ, 80)
+check("right trigger clicks, and a slight let-go keeps it held", s.keys() == [(C.BTN_LEFT, True)], s.keys())
+pad.event(C.EV_ABS, C.ABS_RZ, 0)
+check("right trigger let go: click up", s.keys() == [(C.BTN_LEFT, True), (C.BTN_LEFT, False)], s.keys())
+pad, s = fresh()
+pad.event(C.EV_ABS, C.ABS_Z, 255)
+pad.event(C.EV_ABS, C.ABS_Z, 0)
+check("left trigger right-clicks", s.keys() == [(C.BTN_RIGHT, True), (C.BTN_RIGHT, False)], s.keys())
+
+pad, s = fresh()
+pad.event(C.EV_KEY, C.BTN_A, 1)
+pad.event(C.EV_ABS, C.ABS_RZ, 255)
+pad.event(C.EV_KEY, C.BTN_A, 0)
+check("A and RT together: one click, held until both let go", s.keys() == [(C.BTN_LEFT, True)], s.keys())
+pad.event(C.EV_ABS, C.ABS_RZ, 0)
+check("  and up when the second lets go", s.keys()[-1] == (C.BTN_LEFT, False), s.keys())
+
+# d-pad
+pad, s = fresh()
+for code, value, key in [(C.ABS_HAT0Y, -1, C.KEY_UP), (C.ABS_HAT0Y, 1, C.KEY_DOWN),
+                         (C.ABS_HAT0X, -1, C.KEY_LEFT), (C.ABS_HAT0X, 1, C.KEY_RIGHT)]:
+    s.out.clear()
+    pad.event(C.EV_ABS, code, value)
+    pad.event(C.EV_ABS, code, 0)
+    check(f"d-pad {value:+d} on {'Y' if code == C.ABS_HAT0Y else 'X'} is that arrow key",
+          s.keys() == [(key, True), (key, False)], s.keys())
+s.out.clear()
+pad.event(C.EV_ABS, C.ABS_HAT0Y, -1)
+pad.event(C.EV_ABS, C.ABS_HAT0Y, 1)
+check("d-pad rocked up to down: up let go, down pressed",
+      s.keys() == [(C.KEY_UP, True), (C.KEY_UP, False), (C.KEY_DOWN, True)], s.keys())
+
+# bumpers: window switching
+pad, s = fresh()
+pad.event(C.EV_KEY, C.BTN_TR, 1, now=10.0)
+pad.event(C.EV_KEY, C.BTN_TR, 0, now=10.1)
+pad.event(C.EV_KEY, C.BTN_TR, 1, now=10.3)
+check("RB: Alt held, Tab twice",
+      s.keys() == [(C.KEY_LEFTALT, True), (C.KEY_TAB, True), (C.KEY_TAB, False), (C.KEY_TAB, True), (C.KEY_TAB, False)], s.keys())
+pad.tick(10.9)
+check("  Alt still held 0.6 s after the last bumper", (C.KEY_LEFTALT, False) not in s.keys())
+pad.tick(11.2)
+check("  Alt let go 0.8 s after it (the window is picked)", s.keys()[-1] == (C.KEY_LEFTALT, False), s.keys())
+pad, s = fresh()
+pad.event(C.EV_KEY, C.BTN_TL, 1, now=1.0)
+check("LB: Alt+Shift+Tab",
+      s.keys() == [(C.KEY_LEFTALT, True), (C.KEY_LEFTSHIFT, True), (C.KEY_TAB, True), (C.KEY_TAB, False), (C.KEY_LEFTSHIFT, False)], s.keys())
+s.out.clear()
+press(pad, C.BTN_A)
+check("A while switching picks the window at once and doesn't click", s.keys() == [(C.KEY_LEFTALT, False)], s.keys())
+s.out.clear()
+press(pad, C.BTN_A)
+check("  the next A clicks again", s.keys() == [(C.BTN_LEFT, True), (C.BTN_LEFT, False)], s.keys())
+
+# -- sticks
+def run_stick(axis_x, axis_y, x, y, seconds=1.0):
+    pad, s = fresh()
+    pad.event(C.EV_ABS, axis_x, x)
+    pad.event(C.EV_ABS, axis_y, y)
+    t = 0.0
+    while t <= seconds + 1e-9:
+        pad.tick(t)
+        t += 0.01
+    return pad, s
+
+pad, s = run_stick(C.ABS_RX, C.ABS_RY, 32767, 0)
+check("right stick full right: pointer about 1200 to the right in 1 s",
+      1150 <= s.rel_sum(C.REL_X) <= 1210 and s.rel_sum(C.REL_Y) == 0, (s.rel_sum(C.REL_X), s.rel_sum(C.REL_Y)))
+pad, s = run_stick(C.ABS_RX, C.ABS_RY, 0, -32767)
+check("right stick up: pointer up", s.rel_sum(C.REL_Y) < -1100, s.rel_sum(C.REL_Y))
+pad, s = run_stick(C.ABS_RX, C.ABS_RY, 16384, 0)
+half = s.rel_sum(C.REL_X)
+check("half a push is much slower than half speed (the curve)", 50 < half < 300, half)
+pad, s = run_stick(C.ABS_RX, C.ABS_RY, 3000, -3000)
+check("a stick resting off centre (dead zone) doesn't move the pointer",
+      s.rel_sum(C.REL_X) == 0 and s.rel_sum(C.REL_Y) == 0 and not pad.busy())
+pad, s = run_stick(C.ABS_X, C.ABS_Y, 0, -32767)
+check("left stick up scrolls up about 12 notches a second",
+      1300 <= s.rel_sum(C.REL_WHEEL_HI_RES) <= 1450 and 11 <= s.rel_sum(C.REL_WHEEL) <= 12,
+      (s.rel_sum(C.REL_WHEEL_HI_RES), s.rel_sum(C.REL_WHEEL)))
+check("  and doesn't move the pointer", s.rel_sum(C.REL_X) == 0 and s.rel_sum(C.REL_Y) == 0)
+pad, s = run_stick(C.ABS_X, C.ABS_Y, 32767, 0)
+check("left stick right scrolls sideways", s.rel_sum(C.REL_HWHEEL_HI_RES) > 1300, s.rel_sum(C.REL_HWHEEL_HI_RES))
+pad, _ = run_stick(C.ABS_RX, C.ABS_RY, 32767, 0)
+check("busy while a stick is pushed", pad.busy())
+pad.event(C.EV_ABS, C.ABS_RX, 0)
+check("not busy once it is back", not pad.busy())
+
+# -- game mode
+pad, s = fresh()
+pad.event(C.EV_KEY, C.BTN_A, 1)
+pad.event(C.EV_ABS, C.ABS_HAT0X, 1)
+pad.event(C.EV_KEY, C.BTN_TR, 1, now=0)
+s.out.clear()
+pad.set_desktop(False)
+check("into game mode: everything held is let go",
+      sorted(s.keys()) == sorted([(C.BTN_LEFT, False), (C.KEY_RIGHT, False), (C.KEY_LEFTALT, False)]), s.keys())
+s.out.clear()
+press(pad, C.BTN_A)
+press(pad, C.BTN_X)
+pad.event(C.EV_ABS, C.ABS_RX, 32767)
+pad.tick(0.0)
+pad.tick(0.5)
+pad.tick(0.7)   # a long gap: one step is capped at 0.1 s, so no jump
+check("game mode sends nothing", s.out == [] and not pad.busy(), s.out)
+pad.set_desktop(True)
+pad.event(C.EV_ABS, C.ABS_RX, 32767)
+for i in range(51):
+    pad.tick(1.0 + i * 0.01)
+check("back in desktop mode the pointer moves again, from a fresh start",
+      500 <= s.rel_sum(C.REL_X) <= 620, s.rel_sum(C.REL_X))
+
+# -- the mode rule
+for setting, game, want in [("auto", False, "desktop"), ("auto", True, "game"),
+                            ("desktop", True, "desktop"), ("game", False, "game"), ("odd", True, "desktop")]:
+    check(f"mode: {setting} with{'' if game else 'out'} a game in front -> {want}", C.mode(setting, game) == want)
+
+# -- the pad pick, on a made-up /sys
+root = tempfile.mkdtemp()
+
+
+def usb(port, vendor, product, removable, event):
+    d = os.path.join(root, "devices/pci0000:00/usb1", port)
+    os.makedirs(os.path.join(d, f"{port}:1.0/input/input{event}/{'event' + str(event)}"))
+    for f, v in (("idVendor", vendor), ("idProduct", product), ("removable", removable)):
+        open(os.path.join(d, f), "w").write(v + "\n")
+    os.makedirs(os.path.join(root, "class/input", f"event{event}"), exist_ok=True)
+    os.symlink(os.path.join(d, f"{port}:1.0/input/input{event}"),
+               os.path.join(root, "class/input", f"event{event}", "device"))
+
+usb("1-2", "045e", "028e", "fixed", 8)          # the Ally's own pad
+usb("1-7", "045e", "028e", "removable", 20)     # an Xbox 360 pad plugged in
+usb("1-3", "0b05", "1abe", "fixed", 5)          # the N-KEY device
+check("pad pick: only the Ally's own pad", C.pads(root) == ["/dev/input/event8"], C.pads(root))
+check("pad pick: none on a PC without one", C.pads(tempfile.mkdtemp()) == [])
+
+os.makedirs(os.path.join(root, "class/dmi/id"))
+open(os.path.join(root, "class/dmi/id/product_name"), "w").write("ROG Ally RC71L_RC71L\n")
+check("is_ally on the Ally", C.is_ally(root))
+open(os.path.join(root, "class/dmi/id/product_name"), "w").write("ThinkPad T14\n")
+check("not on a ThinkPad", not C.is_ally(root))
+
+print("ALL PASSED" if not failed else f"{failed} FAILED")
+sys.exit(1 if failed else 0)

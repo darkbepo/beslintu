@@ -1,0 +1,369 @@
+#!/usr/bin/python3
+# Beslintu controller helper (beslintu-handheld, spec 024): on a ROG Ally the
+# built-in controller works the desktop. Started at login (XDG autostart); on
+# any other PC it exits at once.
+#
+# Desktop mode: the Ally's own pad (the fixed 045e:028e USB device; a pad
+# plugged in is removable and left alone) is grabbed, so nothing else reads
+# it, and a virtual mouse and keyboard (uinput) follow this table:
+#   right stick  pointer, faster the further it is pushed
+#   left stick   scroll
+#   A, RT        click            B, LT   right-click
+#   X            on-screen keyboard (Beslintu's keyboard-toggle)
+#   Y            Enter            View    Escape
+#   d-pad        arrow keys       Menu    overview (Super)
+#   RB, LB       next / previous window (Alt+Tab, Alt held until 0.8 s
+#                after the last bumper, or A picks the window at once)
+# Game mode: the grab is let go and nothing is sent; games get the pad as an
+# Xbox 360 controller. The mode comes from the setting controller-mode
+# (org.beslintu.handheld: auto | desktop | game); in auto it is game while a
+# game window is in front (ticket 02 tells the helper; until then desktop).
+#
+# Pad, Mode and pads() hold the rules and touch no device; tests/controller.py
+# drives them with recorded events. BESLINTU_SYS replaces /sys in tests.
+import math
+import os
+import sys
+
+# Linux input codes (linux/input-event-codes.h).
+EV_SYN, EV_KEY, EV_REL, EV_ABS = 0, 1, 2, 3
+BTN_A, BTN_B, BTN_X, BTN_Y = 304, 305, 307, 308
+BTN_TL, BTN_TR, BTN_SELECT, BTN_START = 310, 311, 314, 315
+ABS_X, ABS_Y, ABS_Z, ABS_RX, ABS_RY, ABS_RZ = 0, 1, 2, 3, 4, 5
+ABS_HAT0X, ABS_HAT0Y = 16, 17
+BTN_LEFT, BTN_RIGHT = 0x110, 0x111
+KEY_ESC, KEY_TAB, KEY_ENTER, KEY_LEFTSHIFT, KEY_LEFTALT = 1, 15, 28, 42, 56
+KEY_UP, KEY_LEFT, KEY_RIGHT, KEY_DOWN, KEY_LEFTMETA = 103, 105, 106, 108, 125
+REL_X, REL_Y, REL_HWHEEL, REL_WHEEL = 0, 1, 6, 8
+REL_WHEEL_HI_RES, REL_HWHEEL_HI_RES = 11, 12
+
+OUT_KEYS = [BTN_LEFT, BTN_RIGHT, KEY_ESC, KEY_TAB, KEY_ENTER, KEY_LEFTSHIFT,
+            KEY_LEFTALT, KEY_UP, KEY_LEFT, KEY_RIGHT, KEY_DOWN, KEY_LEFTMETA]
+OUT_RELS = [REL_X, REL_Y, REL_HWHEEL, REL_WHEEL, REL_WHEEL_HI_RES, REL_HWHEEL_HI_RES]
+
+BUTTONS = {BTN_A: BTN_LEFT, BTN_B: BTN_RIGHT, BTN_Y: KEY_ENTER,
+           BTN_SELECT: KEY_ESC, BTN_START: KEY_LEFTMETA}
+TRIGGERS = {ABS_RZ: BTN_LEFT, ABS_Z: BTN_RIGHT}
+STICK_MAX = 32767
+DEAD = 0.15              # of a full push, round the centre
+POINTER = 1200.0         # pointer units per second at a full push
+SCROLL = 12.0            # wheel notches per second at a full push
+NOTCH = 120              # hi-res wheel units per notch
+TRIGGER_ON, TRIGGER_OFF = 100, 60   # of 255
+SWITCH_HOLD = 0.8        # s Alt stays held after the last bumper
+VENDOR, PRODUCT = "045e", "028e"
+
+
+def stick(x, y):
+    """A stick's raw values -> (x, y) in -1..1 after a round dead zone, on a
+    curve: small pushes move slowly, a full push at full speed."""
+    x, y = x / STICK_MAX, y / STICK_MAX
+    m = math.hypot(x, y)
+    if m < DEAD:
+        return 0.0, 0.0
+    f = ((min(m, 1.0) - DEAD) / (1 - DEAD)) ** 2 / m
+    return x * f, y * f
+
+
+class Pad:
+    """The pad's events in, the virtual mouse and keyboard out (sink.key,
+    sink.rel, sink.syn, sink.osk). tick(now) moves the pointer and scrolls;
+    the caller runs it often while busy() is true."""
+
+    def __init__(self, sink):
+        self.sink = sink
+        self.desktop = True
+        self.axes = {}
+        self.held = {}        # out code -> set of what holds it
+        self.trigger = {}     # ABS_Z / ABS_RZ -> pressed
+        self.rest = [0.0, 0.0, 0.0, 0.0]   # fractions of x, y, h-wheel, v-wheel
+        self.last = None      # time of the last tick
+        self.switch_until = None
+        self.swallow_a = False
+
+    # -- output
+    def _hold(self, source, out, down):
+        holders = self.held.setdefault(out, set())
+        was = bool(holders)
+        (holders.add if down else holders.discard)(source)
+        if bool(holders) != was:
+            self.sink.key(out, bool(holders))
+            self.sink.syn()
+
+    def _tap(self, out):
+        self.sink.key(out, True)
+        self.sink.syn()
+        self.sink.key(out, False)
+        self.sink.syn()
+
+    def release_all(self):
+        for out, holders in self.held.items():
+            if holders:
+                holders.clear()
+                self.sink.key(out, False)
+        self.sink.syn()
+        self.trigger.clear()
+        self.axes.clear()
+        self.rest = [0.0, 0.0, 0.0, 0.0]
+        self.switch_until = None
+
+    # -- mode
+    def set_desktop(self, on):
+        if on == self.desktop:
+            return
+        if not on:
+            self.release_all()
+        self.desktop = on
+        self.last = None
+
+    # -- input
+    def event(self, type_, code, value, now=0.0):
+        if not self.desktop:
+            return
+        if type_ == EV_KEY:
+            if code == BTN_A and value == 1 and self.switch_until is not None:
+                self._end_switch()      # A picks the window, and doesn't click
+                self.swallow_a = True
+                return
+            if code == BTN_A and value == 0 and self.swallow_a:
+                self.swallow_a = False
+                return
+            if code in BUTTONS and value in (0, 1):
+                self._hold(("button", code), BUTTONS[code], value == 1)
+            elif code == BTN_X and value == 1:
+                self.sink.osk()
+            elif code in (BTN_TR, BTN_TL) and value == 1:
+                self._switch(code == BTN_TL, now)
+        elif type_ == EV_ABS:
+            if code in TRIGGERS:
+                on = self.trigger.get(code, False)
+                on = value >= (TRIGGER_OFF if on else TRIGGER_ON)
+                self.trigger[code] = on
+                self._hold(("trigger", code), TRIGGERS[code], on)
+            elif code == ABS_HAT0X:
+                self._hold("hat", KEY_LEFT, value < 0)
+                self._hold("hat", KEY_RIGHT, value > 0)
+            elif code == ABS_HAT0Y:
+                self._hold("hat", KEY_UP, value < 0)
+                self._hold("hat", KEY_DOWN, value > 0)
+            elif code in (ABS_X, ABS_Y, ABS_RX, ABS_RY):
+                self.axes[code] = value
+
+    def _switch(self, back, now):
+        if not self.held.get(KEY_LEFTALT):
+            self._hold("switch", KEY_LEFTALT, True)
+        if back:
+            self.sink.key(KEY_LEFTSHIFT, True)
+        self._tap(KEY_TAB)
+        if back:
+            self.sink.key(KEY_LEFTSHIFT, False)
+            self.sink.syn()
+        self.switch_until = now + SWITCH_HOLD
+
+    def _end_switch(self):
+        self.switch_until = None
+        self._hold("switch", KEY_LEFTALT, False)
+
+    # -- time
+    def busy(self):
+        if not self.desktop:
+            return False
+        moving = any(stick(self.axes.get(a, 0), self.axes.get(b, 0)) != (0.0, 0.0)
+                     for a, b in ((ABS_RX, ABS_RY), (ABS_X, ABS_Y)))
+        return moving or self.switch_until is not None
+
+    def tick(self, now):
+        if not self.desktop:
+            return
+        if self.switch_until is not None and now >= self.switch_until:
+            self._end_switch()
+        dt = 0.0 if self.last is None else min(now - self.last, 0.1)
+        self.last = now
+        px, py = stick(self.axes.get(ABS_RX, 0), self.axes.get(ABS_RY, 0))
+        sx, sy = stick(self.axes.get(ABS_X, 0), self.axes.get(ABS_Y, 0))
+        # Pushing the stick up scrolls up (wheel +); stick up is negative.
+        want = [px * POINTER * dt, py * POINTER * dt,
+                sx * SCROLL * NOTCH * dt, -sy * SCROLL * NOTCH * dt]
+        sent = False
+        out = []
+        for i, w in enumerate(want):
+            self.rest[i] = self.rest[i] + w if w else 0.0
+            n = int(self.rest[i])
+            self.rest[i] -= n
+            out.append(n)
+        if out[0] or out[1]:
+            if out[0]:
+                self.sink.rel(REL_X, out[0])
+            if out[1]:
+                self.sink.rel(REL_Y, out[1])
+            sent = True
+        for i, hi, lo in ((2, REL_HWHEEL_HI_RES, REL_HWHEEL), (3, REL_WHEEL_HI_RES, REL_WHEEL)):
+            if out[i]:
+                self.sink.rel(hi, out[i])
+                # Old-style notches for programs that read only those.
+                total = self.axes.get(("wheel", i), 0) + out[i]
+                notches = int(total / NOTCH)
+                self.axes[("wheel", i)] = total - notches * NOTCH
+                if notches:
+                    self.sink.rel(lo, notches)
+                sent = True
+        if sent:
+            self.sink.syn()
+
+
+def mode(setting, game_in_front):
+    """controller-mode and whether a game window is in front -> 'desktop' or 'game'."""
+    if setting == "game" or (setting == "auto" and game_in_front):
+        return "game"
+    return "desktop"
+
+
+def pads(sysroot="/sys"):
+    """The Ally's own pad: event device paths of fixed 045e:028e USB devices
+    (a pad plugged into the Ally is removable and not listed)."""
+    found = []
+    base = os.path.join(sysroot, "class/input")
+    for name in sorted(os.listdir(base)) if os.path.isdir(base) else []:
+        if not name.startswith("event"):
+            continue
+        d = os.path.realpath(os.path.join(base, name, "device"))
+        while d.startswith(sysroot) and d != sysroot:
+            if os.path.exists(os.path.join(d, "idVendor")):
+                def read(f):
+                    try:
+                        return open(os.path.join(d, f)).read().strip()
+                    except OSError:
+                        return ""
+                if (read("idVendor"), read("idProduct"), read("removable")) == (VENDOR, PRODUCT, "fixed"):
+                    found.append("/dev/input/" + name)
+                break
+            d = os.path.dirname(d)
+    return found
+
+
+def is_ally(sysroot="/sys"):
+    try:
+        return open(os.path.join(sysroot, "class/dmi/id/product_name")).read().startswith("ROG Ally")
+    except OSError:
+        return False
+
+
+# -- running it -----------------------------------------------------------
+
+class UinputSink:
+    def __init__(self):
+        import evdev
+        from evdev import ecodes as e
+        self.ui = evdev.UInput({e.EV_KEY: OUT_KEYS, e.EV_REL: OUT_RELS},
+                               name="Beslintu controller (desktop mode)")
+
+    def key(self, code, down):
+        self.ui.write(EV_KEY, code, 1 if down else 0)
+
+    def rel(self, code, value):
+        self.ui.write(EV_REL, code, value)
+
+    def syn(self):
+        self.ui.syn()
+
+    def osk(self):
+        import subprocess
+        subprocess.Popen(["/usr/lib/beslintu/keyboard-toggle"],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+class Helper:
+    def __init__(self):
+        import evdev
+        from gi.repository import Gio, GLib
+        self.evdev, self.Gio, self.GLib = evdev, Gio, GLib
+        self.pad = Pad(UinputSink())
+        self.dev = None
+        self.watch = None
+        self.timer = None
+        self.game_in_front = False
+        src = Gio.SettingsSchemaSource.get_default()
+        self.settings = Gio.Settings.new("org.beslintu.handheld") \
+            if src and src.lookup("org.beslintu.handheld", True) else None
+        if self.settings:
+            self.settings.connect("changed::controller-mode", lambda *a: self.apply())
+        self.find()
+
+    def setting(self):
+        return self.settings.get_string("controller-mode") if self.settings else "auto"
+
+    def apply(self):
+        desktop = mode(self.setting(), self.game_in_front) == "desktop"
+        self.pad.set_desktop(desktop)
+        if self.dev:
+            try:
+                self.dev.grab() if desktop else self.dev.ungrab()
+            except OSError:
+                pass      # already grabbed or let go
+        self.wake()
+
+    def find(self):
+        for path in pads():
+            try:
+                self.dev = self.evdev.InputDevice(path)
+            except OSError:
+                continue
+            self.watch = self.GLib.io_add_watch(
+                self.dev.fd, self.GLib.PRIORITY_DEFAULT,
+                self.GLib.IO_IN | self.GLib.IO_HUP | self.GLib.IO_ERR, self.read)
+            self.apply()
+            return False
+        # Not there (yet, or gone across sleep): look again in 2 s.
+        self.GLib.timeout_add_seconds(2, self.find)
+        return False
+
+    def lost(self):
+        self.pad.release_all()
+        try:
+            self.dev.close()
+        except OSError:
+            pass
+        self.dev = None
+        self.watch = None
+        self.GLib.timeout_add_seconds(2, self.find)
+        return False
+
+    def read(self, _fd, cond):
+        if cond & (self.GLib.IO_HUP | self.GLib.IO_ERR):
+            return self.lost()
+        now = self.GLib.get_monotonic_time() / 1e6
+        try:
+            for ev in self.dev.read():
+                self.pad.event(ev.type, ev.code, ev.value, now)
+        except BlockingIOError:
+            pass
+        except OSError:
+            return self.lost()
+        self.wake()
+        return True
+
+    def wake(self):
+        if self.timer is None and self.pad.busy():
+            self.pad.tick(self.GLib.get_monotonic_time() / 1e6)
+            self.timer = self.GLib.timeout_add(10, self.step)
+
+    def step(self):
+        self.pad.tick(self.GLib.get_monotonic_time() / 1e6)
+        if self.pad.busy():
+            return True
+        self.pad.last = None
+        self.timer = None
+        return False
+
+
+def main():
+    if not is_ally(os.environ.get("BESLINTU_SYS", "/sys")):
+        return 0
+    from gi.repository import GLib
+    Helper()
+    GLib.MainLoop().run()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

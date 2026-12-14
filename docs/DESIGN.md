@@ -472,6 +472,23 @@ receives them as ordinary system updates.
   package's gschema override, next to Super+S. Neither works on the lock
   screen. `tests/headless-shell/run buttons` presses them with GNOME's
   shortcut daemon running.
+  **The Ally's controller** (spec 024): Linux sees it as an Xbox 360 pad
+  (`xpad`, the fixed 045e:028e USB device), which games get as is. The
+  controller helper (`/usr/lib/beslintu/handheld/controller`, Python with
+  `python3-evdev`, started by XDG autostart, exits at once on anything but
+  a ROG Ally) gives it a desktop mode: it grabs the pad and drives a
+  virtual mouse and keyboard (uinput): right stick pointer (dead zone 15 %,
+  squared speed curve, 1200 units/s), left stick scroll (12 notches/s, hi-res
+  wheel), A/RT click, B/LT right-click, X the on-screen keyboard, Y Enter,
+  d-pad arrows, View Escape, Menu Super, RB/LB Alt+Tab forward and back
+  (Alt held 0.8 s after the last bumper, A picks at once). In game mode it
+  lets go and sends nothing. `controller-mode` (`org.beslintu.handheld`:
+  auto, desktop, game) picks; in auto, a game window in front means game.
+  The pad is the user's through systemd's joystick rule and uinput through
+  the package's own Ally-only udev rule (uaccess; Steam has one too), so no
+  root part. A pad plugged into the Ally
+  is removable and left alone. The rules are a pure core tested with
+  recorded events (`tests/controller.py`).
 - Quiet boot (`beslintu-base`, every machine): kernel options in
   `/etc/default/grub.d/80-beslintu-quiet.cfg`, appended after Ubuntu's and
   the owner's own, hide the text the splash doesn't cover (`loglevel=3`,

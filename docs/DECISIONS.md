@@ -443,3 +443,6 @@ DING (GTK 3) opens its menus only on the right mouse button, so by touch nothing
 
 ## 0064: qBittorrent is the torrent client
 The owner asked for the best torrent client on every PC. qBittorrent (Ubuntu universe) is the most complete free client, with no ads, and opens magnet links; Fragments fits GNOME better but pulls in transmission-daemon, a system service that runs all the time. It is a Recommends of beslintu-apps and installed once on existing machines.
+
+## 0065: The Ally's controller modes are Beslintu's own helper
+The Ally's controller worked only in games. Handheld Daemon and InputPlumber add desktop modes but are big root services outside Ubuntu with their own settings screens; a small user-session helper on Ubuntu's python3-evdev grabs the pad and drives a virtual mouse and keyboard, as decision 0057 did for power (spec 024). Back paddles, gyro and remapping may still come from elsewhere later.

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Beslintu handheld (a ROG Ally): the user's own settings. -->
+<schemalist>
+  <enum id="org.beslintu.handheld.ControllerMode">
+    <value nick="auto" value="0"/>
+    <value nick="desktop" value="1"/>
+    <value nick="game" value="2"/>
+  </enum>
+  <schema id="org.beslintu.handheld" path="/org/beslintu/handheld/">
+    <key name="controller-mode" enum="org.beslintu.handheld.ControllerMode">
+      <default>'auto'</default>
+      <summary>What the Ally's controller does (spec 024)</summary>
+      <description>auto: works the desktop (pointer, clicks, keys) and is a plain Xbox controller while a game is in front; desktop or game: always that.</description>
+    </key>
+  </schema>
+</schemalist>

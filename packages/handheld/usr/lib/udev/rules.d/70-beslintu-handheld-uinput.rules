@@ -1,0 +1,4 @@
+# Beslintu (spec 024): on a ROG Ally the person at it may use uinput, so the
+# controller helper can drive a virtual mouse and keyboard without Steam's
+# rule (60-steam-input). Before 73-seat-late, which applies uaccess.
+KERNEL=="uinput", SUBSYSTEM=="misc", ATTR{[dmi/id]product_name}=="ROG Ally*", TAG+="uaccess", OPTIONS+="static_node=uinput"

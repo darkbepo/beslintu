@@ -79,7 +79,7 @@ Description: Beslintu hardware: RGB lights and fan modes on desktops
 
 Package: beslintu-handheld
 Architecture: all
-Depends: ${misc:Depends}, beslintu-apps (= ${binary:Version}), python3, power-profiles-daemon, pkexec, gjs, gir1.2-gtk-4.0, gir1.2-adw-1, gir1.2-pango-1.0, gnome-session-bin
+Depends: ${misc:Depends}, beslintu-apps (= ${binary:Version}), python3, power-profiles-daemon, pkexec, gjs, gir1.2-gtk-4.0, gir1.2-adw-1, gir1.2-pango-1.0, gnome-session-bin, python3-evdev, python3-gi
 Description: Beslintu handheld: the ROG Ally's performance controls
  Manual power limits (on battery and plugged in), a fan curve that is always
  at full speed by 85 °C, CPU boost and the GPU's memory, on the kernel's

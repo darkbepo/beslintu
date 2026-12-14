@@ -547,9 +547,16 @@ check "Ally Control Center's libraries are there (GTK 4, libadwaita)" gjs -c "im
 check "the Command Center button (XF86Launch7) opens Quick Settings, Super+S still does" bash -c "grep -A1 -x '\\[org.gnome.shell.keybindings\\]' /usr/share/glib-2.0/schemas/92_beslintu-handheld.gschema.override | grep -qx \"toggle-quick-settings = \\['<Super>s', 'XF86Launch7'\\]\""
 check "status works here without the driver: unavailable" bash -c '/usr/lib/beslintu/handheld/handheld status | grep -q "\"available\": false"'
 check "removing it leaves Manual first (firmware fan curve back)" grep -q "handheld manual off" /var/lib/dpkg/info/beslintu-handheld.prerm
+# Spec 024: the controller works the desktop on an Ally.
+OUT=$(python3 /tests/controller.py /usr/lib/beslintu/handheld/controller 2>&1); RC=$?
+if [ $RC -eq 0 ]; then pass "controller helper: the table, the mode rule, the pad pick"; else fail "controller helper: the table, the mode rule, the pad pick"; grep '^FAIL' <<<"$OUT"; fi
+check "controller helper's libraries are there (evdev, GLib)" python3 -c "import evdev; from gi.repository import GLib, Gio"
+check "controller helper starts at login and exits at once here (not an Ally)" bash -c 'desktop-file-validate /etc/xdg/autostart/beslintu-controller.desktop && grep -qx "Exec=/usr/lib/beslintu/handheld/controller" /etc/xdg/autostart/beslintu-controller.desktop && timeout 5 /usr/lib/beslintu/handheld/controller'
+check "uinput is the Ally user's (uaccess, only on an Ally, before seat-late)" grep -q 'KERNEL=="uinput".*ATTR{\[dmi/id\]product_name}=="ROG Ally\*".*TAG+="uaccess"' /usr/lib/udev/rules.d/70-beslintu-handheld-uinput.rules
+check "controller mode setting: auto by default" bash -c 'test "$(gsettings get org.beslintu.handheld controller-mode)" = "'"'auto'"'"'
 apt-get remove -y -qq beslintu-handheld >/dev/null 2>&1
 BESLINTU_DMI=/tmp/dmi-ally $HELPER >/dev/null 2>&1
-check "removed by the user: stays removed" bash -c '! dpkg -s beslintu-handheld 2>/dev/null | grep -q "ok installed" && ! test -e /usr/lib/beslintu/handheld/handheld && ! test -e /usr/share/applications/org.beslintu.AllyControlCenter.desktop && ! test -e '$HHX
+check "removed by the user: stays removed" bash -c '! dpkg -s beslintu-handheld 2>/dev/null | grep -q "ok installed" && ! test -e /usr/lib/beslintu/handheld/handheld && ! test -e /usr/lib/beslintu/handheld/controller && ! test -e /usr/share/applications/org.beslintu.AllyControlCenter.desktop && ! test -e '$HHX
 fi
 
 # Crash dumps hold back RAM: purged once, with their GRUB setting.

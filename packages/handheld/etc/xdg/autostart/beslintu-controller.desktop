@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Beslintu controller
+Comment=The ROG Ally's controller works the desktop (spec 024); exits at once on other PCs
+Exec=/usr/lib/beslintu/handheld/controller
+TryExec=/usr/lib/beslintu/handheld/controller
+OnlyShowIn=GNOME;
+NoDisplay=true
+X-GNOME-AutoRestart=true
+X-GNOME-Autostart-Phase=Applications
