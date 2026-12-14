@@ -21,7 +21,8 @@ receives them as ordinary system updates.
   udisks (GNOME's own disk warning reads only SATA SMART); GNOME's 30-day
   trash and temp cleanup on and apt's weekly autoclean. `beslintu-apps`:
   LibreOffice, the free fonts with Microsoft's metrics (Carlito, Caladea,
-  Liberation 2), GSConnect and the iPhone tools as Recommends, and
+  Liberation 2), GSConnect, the iPhone tools and qBittorrent (torrents and
+  magnet links) as Recommends, and
   `/usr/lib/libreoffice/share/registry/beslintu.xcd` (LibreOffice only reads
   registry layers there) with Office save formats and the format question
   off. `look-setup` turns GSConnect on once per user. Controllers need

@@ -440,3 +440,6 @@ Ubuntu's desktop icons offer delete only in a right-click menu, which touch can'
 
 ## 0063: Beslintu patches Ubuntu's desktop icons for touch, only when the patch fits
 DING (GTK 3) opens its menus only on the right mouse button, so by touch nothing could be renamed or deleted on the desktop. Beslintu adds a long press with a patch applied at install and after each Ubuntu update of DING, only when `patch --dry-run` succeeds, keeping Ubuntu's files to put back; an update it doesn't fit leaves DING as Ubuntu shipped it, so an update can never break the desktop (G2), at worst the long press is missing until Beslintu catches up.
+
+## 0064: qBittorrent is the torrent client
+The owner asked for the best torrent client on every PC. qBittorrent (Ubuntu universe) is the most complete free client, with no ads, and opens magnet links; Fragments fits GNOME better but pulls in transmission-daemon, a system service that runs all the time. It is a Recommends of beslintu-apps and installed once on existing machines.
