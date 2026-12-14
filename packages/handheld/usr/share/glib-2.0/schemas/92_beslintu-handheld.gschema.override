@@ -1,0 +1,9 @@
+# Beslintu handheld (a ROG Ally, spec 021): the Command Center button
+# (KEY_F16 under Linux 7.0, which the keymap calls XF86Launch7) opens GNOME's
+# Quick Settings, as it opens Command Center
+# on Windows; Super+S keeps doing it too. The Armoury Crate button
+# (XF86Launch1) is a custom shortcut that look-setup adds once per user, so
+# it shows in Settings > Keyboard.
+
+[org.gnome.shell.keybindings]
+toggle-quick-settings = ['<Super>s', 'XF86Launch7']

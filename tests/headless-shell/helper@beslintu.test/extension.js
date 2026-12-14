@@ -40,6 +40,44 @@ export default class X {
             return;
         }
 
+        if (GLib.getenv('SCENARIO') === 'buttons') {
+            // The Ally's two buttons, as the kernel sends them (evdev codes).
+            const ARMOURY = 148, COMMAND = 186;   // KEY_PROG1, KEY_F16
+            const kbd = Clutter.get_default_backend().get_default_seat()
+                .create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+            const press = code => {
+                const t = GLib.get_monotonic_time();
+                kbd.notify_key(t, code, Clutter.KeyState.PRESSED);
+                kbd.notify_key(t + 30000, code, Clutter.KeyState.RELEASED);
+            };
+            const app = () => global.display.list_all_windows().find(w => w.get_title() === 'Ally Control Center');
+            const appState = () => app() ? `shown focused=${global.display.focus_window === app()}` : 'gone';
+            const qs = () => Main.panel.statusArea.quickSettings.menu.isOpen;
+            at(1500, () => {
+                const K = 'org.gnome.settings-daemon.plugins.media-keys';
+                const list = new Gio.Settings({schema_id: K}).get_strv('custom-keybindings');
+                const ours = list.map(p => new Gio.Settings({schema_id: `${K}.custom-keybinding`, path: p}))
+                    .find(c => c.get_string('command') === 'ally-control-center --toggle');
+                note(ours ? `custom shortcut: name='${ours.get_string('name')}' command='${ours.get_string('command')}' binding='${ours.get_string('binding')}'`
+                    : 'custom shortcut: none');
+                const qsKeys = new Gio.Settings({schema_id: 'org.gnome.shell.keybindings'}).get_strv('toggle-quick-settings');
+                note(`Quick Settings shortcut: [${qsKeys.map(k => `'${k}'`).join(', ')}]`);
+            });
+            at(3000, () => press(ARMOURY));
+            at(8000, () => { note(`Armoury Crate: app ${appState()}`); shot('app'); press(ARMOURY); });
+            at(11000, () => { note(`Armoury Crate again: app ${appState()}`); press(COMMAND); });
+            at(12500, () => { note(`Command Center: Quick Settings open=${qs()}`); shot('qs'); press(COMMAND); });
+            at(14000, () => { note(`Command Center again: Quick Settings open=${qs()}`); Main.screenShield.lock(false); });
+            at(16000, () => press(ARMOURY));
+            at(17000, () => press(COMMAND));
+            at(20000, () => {
+                note(`locked: active=${Main.screenShield.locked} app ${appState()} Quick Settings open=${qs()}`);
+                shot('after');
+                shot('done');
+            });
+            return;
+        }
+
         if (GLib.getenv('SCENARIO') === 'ally-app') {
             // Ally Control Center (spec 021) on a fake status and helper.
             const launch = args => {

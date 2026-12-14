@@ -1,5 +1,5 @@
 #!/bin/bash
-# tests/headless-shell/run [keyboard|lock|brave|ssh|rename|desktop|fans|fans-bios|volume|names|clipboard|wallpaper|handheld|ally-app] [OUTDIR]: starts a throwaway
+# tests/headless-shell/run [keyboard|lock|brave|ssh|rename|desktop|fans|fans-bios|volume|names|clipboard|wallpaper|handheld|ally-app|buttons] [OUTDIR]: starts a throwaway
 # headless GNOME Shell (1280x800) with Beslintu's extensions and settings
 # straight from packages/, drives it with a helper extension and saves
 # before.png / after.png (and helper.txt) in OUTDIR. Needs gnome-shell on
@@ -49,6 +49,10 @@
 #             helper with the new watts; --toggle (through the handheld
 #             extension) closes it in front, opens it when closed, and brings
 #             it forward from behind a game and when minimized.
+#   buttons:  the Ally's Armoury Crate (XF86Launch1) and Command Center (XF86Launch7)
+#             buttons (spec 021), with look-setup's shortcut and GNOME's
+#             shortcut daemon: they open and close Ally Control Center and
+#             Quick Settings; on the lock screen neither does anything.
 #   wallpaper: the living wallpaper (spec 020) on the eclipse: the first frame
 #             matches the still picture, the corona moves, the stars twinkle
 #             without moving, nothing else changes, the black disc stays black; another wallpaper
@@ -75,6 +79,7 @@ if [ "${BESLINTU_INNER:-}" != 1 ]; then
   mkdir -p "$T"/{cfg,rt,schemas,bin,data/gnome-shell/extensions}; chmod 700 "$T/rt"
   cp /usr/share/glib-2.0/schemas/*.xml /usr/share/glib-2.0/schemas/*.override "$T/schemas/" 2>/dev/null || true
   cp "$REPO"/packages/look/usr/share/glib-2.0/schemas/* "$T/schemas/"
+  cp "$REPO"/packages/handheld/usr/share/glib-2.0/schemas/* "$T/schemas/"
   glib-compile-schemas "$T/schemas"
   cp -r "$REPO/tests/headless-shell/helper@beslintu.test" "$T/data/gnome-shell/extensions/"
   printf '#!/bin/sh\necho "$*" >> "%s/terminal.txt"\n' "$OUT" > "$T/bin/xdg-terminal-exec"; chmod +x "$T/bin/xdg-terminal-exec"
@@ -210,6 +215,14 @@ EOS
               grep -qx "toggle while minimized: shown focused=true attention=false" "$OUT/helper.txt" &&
               [ "$(grep -cx "toggle: by the shell" "$OUT/acc.txt")" = 4 ] &&
               ! grep -q "JS ERROR\|Gjs-CRITICAL\|Gtk-CRITICAL" "$OUT/shell.log" "$OUT/acc-app.log" ;;
+    buttons) grep -qx "custom shortcut: name='Ally Control Center' command='ally-control-center --toggle' binding='XF86Launch1'" "$OUT/helper.txt" &&
+             grep -qx "Quick Settings shortcut: \['<Super>s', 'XF86Launch7'\]" "$OUT/helper.txt" &&
+             grep -qx "Armoury Crate: app shown focused=true" "$OUT/helper.txt" &&
+             grep -qx "Armoury Crate again: app gone" "$OUT/helper.txt" &&
+             grep -qx "Command Center: Quick Settings open=true" "$OUT/helper.txt" &&
+             grep -qx "Command Center again: Quick Settings open=false" "$OUT/helper.txt" &&
+             grep -qx "locked: active=true app gone Quick Settings open=false" "$OUT/helper.txt" &&
+             ! { grep -h "JS ERROR" -A3 "$OUT/shell.log" | grep -q "handheld@"; } ;;   # GNOME's own unlock dialog errors when killed locked
     fans-bios) grep -qx "fans toggle: visible=true subtitle=BIOS control checked=false" "$OUT/helper.txt" &&
                grep -qx "menu items: Control case fans too…" "$OUT/helper.txt" ;;
     volume) grep -qx "start: shown=true checked=false setting=false slider max=1.00 volume=0.50" "$OUT/helper.txt" &&
@@ -263,6 +276,8 @@ case $SCENARIO in
   fans|fans-bios) EXT="'fans@beslintu.github.io'" ;;
   handheld) EXT="'handheld@beslintu.github.io'" ;;
   ally-app) EXT="'handheld@beslintu.github.io'" ;;
+  buttons) EXT="'handheld@beslintu.github.io'"
+    "$REPO/packages/look/usr/lib/beslintu/look-setup" ;;
   clipboard) EXT="'clipboard@beslintu.github.io'" ;;
   wallpaper) EXT="'living-wallpaper@beslintu.github.io'" ;;
   names) EXT="'full-names@beslintu.github.io'"
@@ -287,6 +302,9 @@ esac
 gsettings set org.gnome.shell enabled-extensions "[${EXT:+$EXT,}'helper@beslintu.test']"
 gnome-shell --headless --wayland --no-x11 --virtual-monitor "${SCREEN:-1280x800}" > "$OUT/shell.log" 2>&1 &
 P=$!
+if [ "$SCENARIO" = buttons ]; then   # GNOME's own shortcut daemon, as on the Ally
+  /usr/libexec/gsd-media-keys > "$OUT/gsd.log" 2>&1 & SND=$!
+fi
 sleep 9
 if [ "$SCENARIO" = brave ]; then
   # Brave as the menu would start it ($BRAVE_ARGS: extra flags), on a page

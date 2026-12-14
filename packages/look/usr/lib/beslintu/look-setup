@@ -57,17 +57,23 @@ enable_once look-setup-12 living-wallpaper@beslintu.github.io
 # 14: Super+Shift+D hides the desktop icons and cards (spec 022).
 enable_once look-setup-14 desktop-items@beslintu.github.io
 
-# 10: Ctrl+Shift+Esc opens the Task Manager (Resources), as on Windows. A custom
-# shortcut, added once; skipped where the user already uses those keys.
+# Adds custom shortcut $2 (dconf folder name) once (marker $1): name $3,
+# command $4, keys $5; skipped where the user already uses any of the keys
+# given after it ($5 included). It shows in Settings > Keyboard, where it can
+# be changed or removed, and is never added back.
 K=org.gnome.settings-daemon.plugins.media-keys
-if [ ! -e "$STATE/look-setup-10" ] && list=$(gsettings get $K custom-keybindings 2>/dev/null); then
-  D=/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/beslintu-task-manager/
+add_shortcut_once() {
+  local marker="$1" D="/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/$2/" name="$3" command="$4" binding="$5" list taken p used k
+  shift 4
+  [ -e "$STATE/$marker" ] && return 0
+  list=$(gsettings get $K custom-keybindings 2>/dev/null) || return 0
   taken=
   for p in $(printf '%s' "$list" | grep -o "'[^']*'" | tr -d "'"); do
     [ "$p" = "$D" ] && continue
-    case "$(gsettings get $K.custom-keybinding:$p binding 2>/dev/null)" in
-      *"<Primary><Shift>Escape"*|*"<Control><Shift>Escape"*|*"<Shift><Control>Escape"*) taken=1 ;;
-    esac
+    used=$(gsettings get $K.custom-keybinding:$p binding 2>/dev/null)
+    for k in "$@"; do
+      case "$used" in *"'$k'"*) taken=1 ;; esac
+    done
   done
   if [ -z "$taken" ]; then
     case "$list" in
@@ -75,14 +81,23 @@ if [ ! -e "$STATE/look-setup-10" ] && list=$(gsettings get $K custom-keybindings
       "[]"|"@as []") list="['$D']" ;;
       *) list=$(printf '%s' "$list" | sed "s|]\$|, '$D']|") ;;
     esac
-    gsettings set $K.custom-keybinding:$D name 'Task Manager' &&
-      gsettings set $K.custom-keybinding:$D command 'resources' &&
-      gsettings set $K.custom-keybinding:$D binding '<Primary><Shift>Escape' &&
-      gsettings set $K custom-keybindings "$list" && : > "$STATE/look-setup-10"
+    gsettings set $K.custom-keybinding:$D name "$name" &&
+      gsettings set $K.custom-keybinding:$D command "$command" &&
+      gsettings set $K.custom-keybinding:$D binding "$binding" &&
+      gsettings set $K custom-keybindings "$list" && : > "$STATE/$marker"
   else
-    : > "$STATE/look-setup-10"
+    : > "$STATE/$marker"
   fi
-fi
+}
+
+# 10: Ctrl+Shift+Esc opens the Task Manager (Resources), as on Windows.
+add_shortcut_once look-setup-10 beslintu-task-manager 'Task Manager' resources '<Primary><Shift>Escape' \
+  '<Primary><Shift>Escape' '<Control><Shift>Escape' '<Shift><Control>Escape'
+# 15: the ROG Ally's Armoury Crate button (XF86Launch1) opens or closes Ally
+# Control Center, only where beslintu-handheld installed it (spec 021).
+command -v ally-control-center >/dev/null &&
+  add_shortcut_once look-setup-15 beslintu-ally-control-center 'Ally Control Center' \
+    'ally-control-center --toggle' XF86Launch1 XF86Launch1
 
 # 8: the System Tools folder in Show Apps, instead of GNOME's System and
 # Utilities. Other folders stay; the folder list is set last, so it never

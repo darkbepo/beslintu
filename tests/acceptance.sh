@@ -534,6 +534,7 @@ printf '#!/bin/sh\ncase $1 in get) cat /tmp/ks/$3;; set) printf %%s "$4" > /tmp/
 printf "%s" "['x@y']" > /tmp/ks/enabled-extensions; printf "%s" "@as []" > /tmp/ks/favorite-apps; printf "%s" "@as []" > /tmp/ks/custom-keybindings
 HOME=/tmp/u PATH=/tmp/ks:$PATH /usr/lib/beslintu/look-setup
 check "look login script turns the Power Mode additions on where beslintu-handheld is installed" grep -q "'handheld@beslintu.github.io'" /tmp/ks/enabled-extensions
+check "look login script: the Armoury Crate button (XF86Launch1) opens or closes Ally Control Center" bash -c "grep -q beslintu-ally-control-center /tmp/ks/custom-keybindings && grep -qx 'ally-control-center --toggle' /tmp/ks/command && grep -qx XF86Launch1 /tmp/ks/binding"
 printf "%s" "['x@y']" > /tmp/ks/enabled-extensions; HOME=/tmp/u PATH=/tmp/ks:$PATH /usr/lib/beslintu/look-setup
 check "look login script: the Power Mode additions turned off stay off" grep -qx "\['x@y'\]" /tmp/ks/enabled-extensions
 rm -rf /tmp/u /tmp/ks
@@ -542,6 +543,7 @@ OUT=$(gjs -m /tests/ally-control-center.js $ACC 2>&1); RC=$?
 if [ $RC -eq 0 ]; then pass "Ally Control Center: what the page shows and runs (gjs)"; else fail "Ally Control Center: what the page shows and runs (gjs)"; grep FAIL <<<"$OUT"; fi
 check "Ally Control Center in Show Apps, with its icon" bash -c 'desktop-file-validate /usr/share/applications/org.beslintu.AllyControlCenter.desktop && grep -qx "Exec=ally-control-center" /usr/share/applications/org.beslintu.AllyControlCenter.desktop && test -x /usr/bin/ally-control-center && test -s /usr/share/icons/hicolor/scalable/apps/org.beslintu.AllyControlCenter.svg'
 check "Ally Control Center's libraries are there (GTK 4, libadwaita)" gjs -c "imports.gi.versions.Gtk = '4.0'; imports.gi.versions.Adw = '1'; imports.gi.Gtk; imports.gi.Adw; imports.gi.PangoCairo"
+check "the Command Center button (XF86Launch7) opens Quick Settings, Super+S still does" bash -c "gsettings get org.gnome.shell.keybindings toggle-quick-settings | grep -qx \"\\['<Super>s', 'XF86Launch7'\\]\""
 check "status works here without the driver: unavailable" bash -c '/usr/lib/beslintu/handheld/handheld status | grep -q "\"available\": false"'
 check "removing it leaves Manual first (firmware fan curve back)" grep -q "handheld manual off" /var/lib/dpkg/info/beslintu-handheld.prerm
 apt-get remove -y -qq beslintu-handheld >/dev/null 2>&1
