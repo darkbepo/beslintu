@@ -757,6 +757,15 @@ check "look login script: touchscreen, one tap opens things (Files and desktop)"
 printf "%s" "'double'" > /tmp/ks/click-policy; look
 check "look login script: double-click chosen later stays" grep -qx "'double'" /tmp/ks/click-policy
 rm -f /tmp/ks/touch /tmp/ks/udevadm
+# Decision 0062: users still on Beslintu's old icon theme get Beslintu's (the
+# Trash's bin), once; another theme someone picked is kept.
+rm -f /tmp/u/.local/state/beslintu/look-setup-17; printf "%s" "'Yaru-red-dark'" > /tmp/ks/icon-theme; look
+check "look login script: old Yaru-red-dark icons become Beslintu's, once" grep -qx "'Beslintu'" /tmp/ks/icon-theme
+printf "%s" "'Yaru-red-dark'" > /tmp/ks/icon-theme; look
+check "look login script: Yaru-red-dark chosen again later stays" grep -qx "'Yaru-red-dark'" /tmp/ks/icon-theme
+rm -rf /tmp/u2; mkdir -p /tmp/u2; printf "%s" "'Papirus'" > /tmp/ks/icon-theme; HOME=/tmp/u2 PATH=/tmp/ks:$PATH /usr/lib/beslintu/look-setup
+check "look login script: another icon theme someone picked is kept" grep -qx "'Papirus'" /tmp/ks/icon-theme
+rm -rf /tmp/u2 /tmp/ks/icon-theme
 check "look login script starts at login" grep -qx 'Exec=/usr/lib/beslintu/look-setup' /etc/xdg/autostart/beslintu-look-setup.desktop
 # TV colour (spec 007): full range on TVs that can show it; logic tested with gjs.
 TVC=/usr/lib/beslintu/tv-colour

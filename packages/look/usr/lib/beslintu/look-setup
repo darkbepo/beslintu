@@ -67,6 +67,15 @@ if [ ! -e "$STATE/look-setup-16" ] &&
     : > "$STATE/look-setup-16"
 fi
 
+# 17: Beslintu's icon theme (the Trash's bin, decision 0062) for users whose
+# icon theme is still Beslintu's old default, stored by Settings or Dark
+# Style; another theme someone picked is kept. Once.
+if [ ! -e "$STATE/look-setup-17" ]; then
+  [ "$(gsettings get org.gnome.desktop.interface icon-theme)" = "'Yaru-red-dark'" ] &&
+    gsettings set org.gnome.desktop.interface icon-theme "'Beslintu'"
+  : > "$STATE/look-setup-17"
+fi
+
 # Adds custom shortcut $2 (dconf folder name) once (marker $1): name $3,
 # command $4, keys $5; skipped where the user already uses any of the keys
 # given after it ($5 included). It shows in Settings > Keyboard, where it can
