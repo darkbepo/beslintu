@@ -1,0 +1,7 @@
+{
+  "uuid": "desktop-items@beslintu.github.io",
+  "name": "Beslintu desktop items",
+  "description": "Super+Shift+D or Desktop Items in the system menu hides the desktop icons and cards, so only the wallpaper shows; again to bring them back.",
+  "shell-version": ["50"],
+  "url": "https://github.com/darkbepo/beslintu"
+}

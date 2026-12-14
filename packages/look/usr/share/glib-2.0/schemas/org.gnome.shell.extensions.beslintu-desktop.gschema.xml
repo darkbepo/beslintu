@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Desktop items (spec 022): hide Ubuntu's desktop icons and Beslintu's
+     desktop cards so only the wallpaper shows. -->
+<schemalist>
+  <schema id="org.gnome.shell.extensions.beslintu-desktop" path="/org/gnome/shell/extensions/beslintu-desktop/">
+    <key name="items-hidden" type="b">
+      <default>false</default>
+      <summary>Desktop icons and cards hidden</summary>
+    </key>
+    <key name="toggle-items" type="as">
+      <default><![CDATA[['<Super><Shift>d']]]></default>
+      <summary>Hide or show the desktop icons and cards</summary>
+    </key>
+  </schema>
+</schemalist>

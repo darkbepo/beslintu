@@ -192,7 +192,7 @@ export default class X {
             return;
         }
 
-        if (GLib.getenv('SCENARIO') === 'ssh' || GLib.getenv('SCENARIO') === 'rename') {
+        if (['ssh', 'rename', 'desktop'].includes(GLib.getenv('SCENARIO'))) {
             // Wait (up to 25 s) for DING's desktop window, then test.
             const isDesk = a => a instanceof Meta.WindowActor &&
                 (a.get_meta_window()?.get_window_type() === Meta.WindowType.DESKTOP ||
@@ -204,6 +204,8 @@ export default class X {
                     return true;
                 if (GLib.getenv('SCENARIO') === 'rename')
                     this._rename(at, click, shot);
+                else if (GLib.getenv('SCENARIO') === 'desktop')
+                    this._desktop(at, click, shot, isDesk);
                 else
                     this._ssh(at, click, shot, isDesk);
                 return false;
@@ -359,6 +361,91 @@ export default class X {
     }
 
     // Rename the first host (alpha) to gamma; first try a taken name (beta).
+    // Desktop items (spec 022), with DING, the status card and the SSH card
+    // (a made-up ~/.ssh/config): Super+Shift+D hides them and clicks reach
+    // the background; its menu's Show Desktop Items, the Quick Settings tile
+    // and the shortcut switch them; a card made while hidden starts hidden;
+    // the state is kept when the extension is turned off and on (a login).
+    _desktop(at, click, shot, isDesk) {
+        const UUID = 'desktop-items@beslintu.github.io';
+        const settings = new Gio.Settings({schema_id: 'org.gnome.shell.extensions.beslintu-desktop'});
+        const kb = Clutter.get_default_backend().get_default_seat()
+            .create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+        const keys = (...names) => {
+            const syms = names.map(n => Clutter[`KEY_${n}`]);
+            for (const k of syms)
+                kb.notify_keyval(GLib.get_monotonic_time(), k, Clutter.KeyState.PRESSED);
+            for (const k of syms.reverse())
+                kb.notify_keyval(GLib.get_monotonic_time(), k, Clutter.KeyState.RELEASED);
+        };
+        const centre = a => {
+            const [x, y] = a.get_transformed_position(), [w, h] = a.get_transformed_size();
+            return [Math.round(x + w / 2), Math.round(y + h / 2)];
+        };
+        const cls = c => a => a.has_style_class_name?.(c);
+        const status = () => Main.layoutManager._backgroundGroup.get_children().find(cls('beslintu-status-card'));
+        const ssh = () => global.window_group.get_children().find(cls('beslintu-ssh-card'));
+        const desks = () => global.window_group.get_children().filter(isDesk);
+        const items = () => [...desks(), status(), ssh()].filter(a => a);
+        const hidden = a => a.opacity === 0 && a.has_clip;
+        const shown = a => a.opacity === 255 && !a.has_clip;
+        const state = () => {
+            const all = items();
+            return all.every(hidden) ? 'hidden' : all.every(shown) ? 'shown' : `mixed(${all.map(a => `${a.opacity}${a.has_clip ? 'c' : ''}`)})`;
+        };
+        const menu = () => Main.layoutManager._bgManagers[0].backgroundActor._backgroundMenu;
+        const entry = () => menu()._getMenuItems().find(i => i.label?.text === 'Show Desktop Items');
+        const find = (a, test) => test(a) ? a : a.get_children().reduce((r, c) => r ?? find(c, test), null);
+        const tile = () => find(Main.panel.statusArea.quickSettings.menu.actor, cls('beslintu-desktop-items'));
+        let row;
+        at(1000, () => {
+            note(`items: icon windows=${desks().length} status card=${!!status()?.visible} ssh card=${!!ssh()?.visible}`);
+            note(`start: ${state()} setting=${settings.get_boolean('items-hidden')}`);
+            note(`menu entry while shown: ${entry()?.visible}`);
+            row = ssh()?.get_child_at_index(1)?.get_child_at_index(0);
+            shot('before');
+        });
+        at(1500, () => keys('Super_L', 'Shift_L', 'd'));
+        at(2600, () => note(`after Super+Shift+D: ${state()} setting=${settings.get_boolean('items-hidden')}`));
+        // A click where the SSH card's first host was: nothing runs; a
+        // right-click there opens GNOME's background menu with the entry.
+        at(3000, () => row && click(0, ...centre(row), Clutter.BUTTON_PRIMARY));
+        at(3600, () => row && click(0, ...centre(row), Clutter.BUTTON_SECONDARY));
+        at(4500, () => {
+            note(`right-click opens the background menu: ${!!menu()?.isOpen}`);
+            note(`menu entry while hidden: ${entry()?.visible} first=${menu()._getMenuItems()[0] === entry()}`);
+            shot('hidden-menu');
+        });
+        at(4800, () => entry() && click(0, ...centre(entry()), Clutter.BUTTON_PRIMARY));
+        at(5800, () => note(`after Show Desktop Items: ${state()} menu open=${!!menu()?.isOpen}`));
+        // The tile in the system menu.
+        at(6000, () => {
+            note(`tile: checked=${tile()?.checked} subtitle=${tile()?.subtitle}`);
+            Main.panel.statusArea.quickSettings.menu.open();
+        });
+        at(7000, () => tile() && click(0, ...centre(tile()), Clutter.BUTTON_PRIMARY));
+        at(8000, () => {
+            note(`after the tile: ${state()} checked=${tile()?.checked} subtitle=${tile()?.subtitle}`);
+            shot('tile');
+            Main.panel.statusArea.quickSettings.menu.close();
+        });
+        // A card made while hidden starts hidden.
+        at(8500, () => Main.extensionManager.disableExtension('status-card@beslintu.github.io'));
+        at(9000, () => Main.extensionManager.enableExtension('status-card@beslintu.github.io'));
+        at(11800, () => note(`card made while hidden: ${status() && hidden(status())}`));
+        // Off: everything back; on again: still hidden (as after a login).
+        at(12000, () => Main.extensionManager.disableExtension(UUID));
+        at(12500, () => note(`turned off: ${state()}`));
+        at(13000, () => Main.extensionManager.enableExtension(UUID));
+        at(13600, () => note(`turned on again: ${state()} setting=${settings.get_boolean('items-hidden')}`));
+        at(14000, () => keys('Super_L', 'Shift_L', 'd'));
+        at(15000, () => {
+            note(`Super+Shift+D again: ${state()} setting=${settings.get_boolean('items-hidden')}`);
+            shot('after');
+        });
+        at(15500, () => shot('done'));
+    }
+
     _rename(at, click, shot) {
         const card = () => global.window_group.get_children().find(a => a.has_style_class_name?.('beslintu-ssh-card'));
         const firstRow = () => card()?.get_child_at_index(1)?.get_child_at_index(0);

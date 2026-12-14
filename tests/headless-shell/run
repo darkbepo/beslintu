@@ -1,5 +1,5 @@
 #!/bin/bash
-# tests/headless-shell/run [keyboard|lock|brave|ssh|rename|fans|fans-bios|volume|names|clipboard|wallpaper|handheld|ally-app] [OUTDIR]: starts a throwaway
+# tests/headless-shell/run [keyboard|lock|brave|ssh|rename|desktop|fans|fans-bios|volume|names|clipboard|wallpaper|handheld|ally-app] [OUTDIR]: starts a throwaway
 # headless GNOME Shell (1280x800) with Beslintu's extensions and settings
 # straight from packages/, drives it with a helper extension and saves
 # before.png / after.png (and helper.txt) in OUTDIR. Needs gnome-shell on
@@ -22,6 +22,12 @@
 #   rename:   SSH card with a throwaway home and a made-up ~/.ssh/config
 #             (one host with a home/Tailscale Match block): renames it from
 #             the right-click menu, tries a taken name, reads the file back.
+#   desktop:  desktop items (spec 022) with DING, the status card and the SSH
+#             card (throwaway home, made-up ~/.ssh/config): Super+Shift+D hides
+#             them, a click where a card was reaches the desktop and a
+#             right-click opens GNOME's menu with Show Desktop Items; that
+#             entry, the Desktop Items tile and the shortcut switch them; a
+#             card made while hidden starts hidden; kept when turned off and on.
 #   volume:   the Volume boost button, with a private sound server that has
 #             one fake speaker (no real sound device is opened): on, up to
 #             140 %, off again (back to 100 %).
@@ -80,6 +86,12 @@ if [ "${BESLINTU_INNER:-}" != 1 ]; then
       'Match originalhost alpha exec "nc -z -w 1 127.0.0.1 9 2>/dev/null"' '    HostName 127.0.0.1' '' \
       'Host alpha' '    # alpha over Tailscale' '    HostName 127.0.0.2' '    User tester' '' \
       'Host beta' '    HostName 127.0.0.3' > "$T/home/.ssh/config"
+    HOMEARG=(HOME="$T/home")
+  fi
+  if [ "$SCENARIO" = desktop ]; then
+    mkdir -p "$T/home/.ssh" "$T/home/Desktop"; chmod 700 "$T/home/.ssh"
+    printf '%s\n' 'Host alpha' '    HostName 127.0.0.2' 'Host beta' '    HostName 127.0.0.3' > "$T/home/.ssh/config"
+    printf 'note\n' > "$T/home/Desktop/note.txt"
     HOMEARG=(HOME="$T/home")
   fi
   # Fans menu: a fake status file and fake helpers; calls go to fans-calls.txt.
@@ -150,7 +162,7 @@ EOS
   [ "$SCENARIO" = rename ] && cp "$T/home/.ssh/config" "$OUT/config.after" && ls "$T/home/.ssh" > "$OUT/ssh-dir.txt"
   cp "$T/fans/status.json" "$OUT/fans-status.after"
   cat "$OUT"/result.txt "$OUT"/helper.txt "$OUT"/terminal.txt "$OUT"/fans-calls.txt "$OUT"/handheld-calls.txt "$OUT"/acc.txt 2>/dev/null || true
-  grep -h "JS ERROR" -A2 "$OUT/shell.log" | grep -i "beslintu\|ssh-card\|status-card\|gjsosk\|fans@\|handheld@\|volume-boost\|full-names\|clipboard@\|living-wallpaper" || true
+  grep -h "JS ERROR" -A2 "$OUT/shell.log" | grep -i "beslintu\|desktop-items\|ssh-card\|status-card\|gjsosk\|fans@\|handheld@\|volume-boost\|full-names\|clipboard@\|living-wallpaper" || true
   case $SCENARIO in
     keyboard) grep -q "keyboard-visible=true" "$OUT/result.txt" ;;
     brave) grep -qx "text field reported: true" "$OUT/helper.txt" && grep -qx "keyboard opened by a tap: true" "$OUT/helper.txt" &&
@@ -163,6 +175,13 @@ EOS
     ssh) grep -q "card above desktop window: true" "$OUT/helper.txt" && grep -q "^ssh " "$OUT/terminal.txt" &&
          grep -q "^clipboard=ssh " "$OUT/helper.txt" &&
          grep -q "hidden ok: true" "$OUT/helper.txt" && grep -q "shown again: true" "$OUT/helper.txt" ;;
+    desktop) for w in "items: icon windows=[1-9] status card=true ssh card=true" "start: shown setting=false" "menu entry while shown: false" \
+               "after Super+Shift+D: hidden setting=true" "right-click opens the background menu: true" "menu entry while hidden: true first=true" \
+               "after Show Desktop Items: shown menu open=false" "tile: checked=true subtitle=Shown" \
+               "after the tile: hidden checked=false subtitle=Hidden" "card made while hidden: true" "turned off: shown" \
+               "turned on again: hidden setting=true" "Super+Shift+D again: shown setting=false"; do
+               grep -qx "$w" "$OUT/helper.txt" || { echo "missing: $w" >&2; exit 1; }; done &&
+             ! test -e "$OUT/terminal.txt" && ! grep -q "JS ERROR" "$OUT/shell.log" ;;
     rename) grep -q "taken refused: true" "$OUT/helper.txt" && grep -q "card shows: gamma" "$OUT/helper.txt" &&
             grep -qx 'Host gamma' "$OUT/config.after" && grep -q '^Match originalhost gamma exec' "$OUT/config.after" &&
             grep -qx 'Host beta' "$OUT/config.after" && grep -qx '    # alpha over Tailscale' "$OUT/config.after" &&
@@ -240,6 +259,7 @@ case $SCENARIO in
   keyboard|lock) EXT="'gjsosk@vishram1123.com'" ;;
   brave) EXT="'gjsosk@vishram1123.com'" ;;
   ssh|rename) EXT="'status-card@beslintu.github.io','ssh-card@beslintu.github.io','ding@rastersoft.com'" ;;
+  desktop) EXT="'status-card@beslintu.github.io','ssh-card@beslintu.github.io','ding@rastersoft.com','desktop-items@beslintu.github.io'" ;;
   fans|fans-bios) EXT="'fans@beslintu.github.io'" ;;
   handheld) EXT="'handheld@beslintu.github.io'" ;;
   ally-app) EXT="'handheld@beslintu.github.io'" ;;
