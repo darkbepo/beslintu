@@ -8,7 +8,15 @@
 const ECLIPSE_DIR = '/usr/share/backgrounds/beslintu/';
 const ECLIPSE_FILES = ['beslintu-eclipse.jpg', 'beslintu-eclipse-lock.jpg'];
 
-export const FPS = 10;   // the corona turns about 1°/s: 10 frames a second look smooth
+export const FPS = 20;   // round 3: at 10 the drifting stars and the swelling corona stepped visibly
+// The stars move 10 times a second (under half a pixel a step at their
+// speed), the sun 20: the stars are spread over the whole screen, so each of
+// their steps redraws all of it, while the sun is a small part. While an
+// event plays on a screen its stars move every frame, so they react smoothly.
+export const STAR_FPS = 10;
+export function starsDue(t, last) {
+    return last === undefined || t < last || t - last >= 1000 / STAR_FPS - 1;
+}
 
 // The wallpaper in effect: GNOME uses picture-uri-dark under the dark style.
 export function wallpaperInEffect({colorScheme, uri, uriDark}) {
@@ -80,7 +88,9 @@ export function screenModes(state, covered) {
 
 // Frames a second for a mode, and the timer's rate for all screens at once
 // (battery and power profile are the same for every screen); 0 = no timer.
-export const RATES = {full: FPS, slow: FPS / 2, stopped: 0};
+// On battery ("slow") the frames are as smooth as on power (at 5 fps the
+// corona jerked, round 3); only the events come half as often.
+export const RATES = {full: FPS, slow: FPS, stopped: 0};
 export function rate(modes) {
     return Math.max(0, ...modes.map(m => RATES[m] ?? 0));
 }
@@ -165,6 +175,18 @@ export function corona(t) {
         opacity: Math.round(255 * fade * Math.min(1, STRENGTH * k * breath)),
         scale: 1 + grow * (1 + b) / 2,
     }));
+}
+
+// The ring round the disc ripples (round 3): in a square 2 x RIM_Q disc radii
+// round the sun, GNOME's own background is drawn bent just outside the
+// disc's edge, by a slow wave of three and five lobes turning round it, up
+// to RIM_AMP disc radii, with a soft light running round it. The edge itself
+// never moves, so the disc stays a perfect circle, and it is the picture's
+// own single ring that ripples, so no copy is drawn beside it. Fades in like
+// everything else.
+export const RIM_Q = 1.3, RIM_AMP = 0.025;
+export function rim(t) {
+    return {phase: t / 1000 * 0.8, amp: RIM_AMP * Math.min(1, Math.max(0, t / FADE_IN_MS))};
 }
 
 // The picture's own brightest stars (stars.json, made by
@@ -273,16 +295,15 @@ export function starAt(arc, [cx, cy], ridge, t, [w, h] = [Infinity, Infinity]) {
     const x = cx + r * Math.cos(th), y = cy + r * Math.sin(th);
     if (x < 0 || x >= w || y < 0 || y >= h)
         return {x, y, fade: 0};
-    // and to nothing over the last 30 px of each part of its way, so passing on
+    // and to nothing over the last 60 px of each part of its way, so passing on
     // to the next part never shows (a frame's step reaches into the fade)
-    const fade = arc.whole ? 1 : Math.min(1, Math.max(0, (ridgeY(ridge, x) - RIDGE_HIDE - y) / RIDGE_FADE), toEnd / 30);
+    const fade = arc.whole ? 1 : Math.min(1, Math.max(0, (ridgeY(ridge, x) - RIDGE_HIDE - y) / RIDGE_FADE), toEnd / 60);
     return {x, y, fade};
 }
 
 // A star's square on a screen, relative to the screen's corner, or null when
 // the picture's "zoom" cuts that star off this screen.
-export function starBox(screen, image, [x, y], cell) {
-    const c = cover(screen, image);
+export function starBox(screen, image, [x, y], cell, c = cover(screen, image)) {
     const size = cell * c.scale;
     const box = {x: c.x - screen.x + x * c.scale - size / 2, y: c.y - screen.y + y * c.scale - size / 2, size};
     if (box.x + size <= 0 || box.y + size <= 0 || box.x >= screen.width || box.y >= screen.height)
@@ -362,13 +383,13 @@ export function eventDone(s) {
     return {...s, busy: false};
 }
 
-// The frame rate with an event playing: smoother while something moves
-// (half that on battery), never while every screen is stopped.
+// The frame rate with an event playing: smoother while something moves,
+// never while every screen is stopped.
 export function rateWith(modes, event) {
     const base = rate(modes);
     if (!base || !event || !MOVING.includes(event))
         return base;
-    return base === RATES.full ? MOVING_FPS : MOVING_FPS / 2;
+    return MOVING_FPS;
 }
 
 // ---- Where events may go: the sky of one screen ------------------------------

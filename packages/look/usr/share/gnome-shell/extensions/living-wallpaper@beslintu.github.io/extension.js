@@ -71,6 +71,50 @@ const LensEffect = GObject.registerClass(class LensEffect extends Shell.GLSLEffe
     }
 });
 
+// The ring round the sun ripples: in the square round the disc, just outside
+// the disc's edge (at 1 / RIM_Q of the square's half, `ring`), GNOME's
+// background is read a little further in or out, by a slow wave of three
+// and five lobes, and a soft light runs round it. Inside the edge nothing
+// moves, so the disc stays a perfect circle; the ripple is 0 at the edge and
+// 0 again 0.15 further out.
+const RIM_DECLARATIONS = `
+uniform float phase;
+uniform float amp;
+uniform float ring;
+uniform float side;
+`;
+const RIM_CODE = `
+vec2 c = vec2(0.5, 0.5);
+vec2 d = cogl_tex_coord_in[0].xy - c;
+float r = length(d) * 2.0;
+float a = atan(d.y, d.x);
+float t = clamp((r - ring) / 0.15, 0.0, 1.0);
+float w = sin(3.14159 * t);
+float wave = 0.6 * sin(3.0 * a + phase) + 0.4 * sin(5.0 * a - 1.3 * phase + 1.0);
+float rs = r - amp * w * wave;
+float glow = 1.0 + 0.6 * (amp / 0.0193) * w * pow(0.5 + 0.5 * sin(a - 0.5 * phase), 3.0);
+vec2 p = r > 0.0001 ? c + d / r * rs : c;
+// blended between the four nearest pixels, so the bent edge stays smooth
+vec2 q = p * side - 0.5;
+vec2 f = fract(q);
+vec2 b = (floor(q) + 0.5) / side;
+float e = 1.0 / side;
+vec4 col = mix(mix(texture2D(cogl_sampler0, b), texture2D(cogl_sampler0, b + vec2(e, 0.0)), f.x),
+               mix(texture2D(cogl_sampler0, b + vec2(0.0, e)), texture2D(cogl_sampler0, b + vec2(e, e)), f.x), f.y);
+cogl_color_out = vec4(min(col.rgb * glow, vec3(col.a)), col.a);
+`;
+const RimEffect = GObject.registerClass(class RimEffect extends Shell.GLSLEffect {
+    vfunc_build_pipeline() {
+        this.add_glsl_snippet(Cogl.SnippetHook.FRAGMENT, RIM_DECLARATIONS, RIM_CODE, true);
+    }
+
+    setValues(phase, amp, ring, side) {
+        this._loc ??= ['phase', 'amp', 'ring', 'side'].map(n => this.get_uniform_location(n));
+        [phase, amp, ring, side].forEach((v, i) => this.set_uniform_float(this._loc[i], 1, [v]));
+        this.queue_repaint();
+    }
+});
+
 export default class LivingWallpaper extends Extension {
     enable() {
         this._info = null;
@@ -285,8 +329,9 @@ export default class LivingWallpaper extends Extension {
                 layer.add_child(copy);
                 return copy;
             });
+            const rim = this._buildRim(m, layer, box, stars);
             group.add_child(layer);
-            this._layers.push({layer, copies, stars, monitor: m, t: 0, mode: 'stopped'});
+            this._layers.push({layer, copies, stars, rim, monitor: m, t: 0, mode: 'stopped'});
         }
         this._raise();
         this._last = GLib.get_monotonic_time() / 1000;
@@ -336,6 +381,47 @@ export default class LivingWallpaper extends Extension {
             s.glow = actor(this._starContents[s.index].bright, null);
         }
         return out;
+    }
+
+    // The bending ring: a copy of this screen's background in the square
+    // round the disc, at the bottom of the layer, drawn through RimEffect.
+    // The stars' sky pictures in that square move into it, so they bend with
+    // the ring; those on the ring itself (a smoothed sky, which would show
+    // a blurred piece of its edge) are left out: in the glare no star shows
+    // there anyway. Without it (no
+    // background actor, no shader) the ring just stays still.
+    _buildRim(m, layer, box, stars) {
+        try {
+            const source = Main.layoutManager._backgroundGroup.get_children()
+                .filter(c => c instanceof Meta.BackgroundActor && c.monitor === m.index).pop();
+            if (!source)
+                return null;
+            const cx = box.x + box.size / 2, cy = box.y + box.size / 2;
+            const half = Motion.RIM_Q * this._info.disc[2] * Motion.cover(m, this._info.image).scale;
+            const actor = new Clutter.Actor({x: cx - half, y: cy - half, width: 2 * half, height: 2 * half, clip_to_allocation: true});
+            actor.add_child(new Clutter.Clone({source, x: -(cx - half), y: -(cy - half), width: m.width, height: m.height}));
+            const R = half / Motion.RIM_Q;
+            for (const s of stars) {
+                const dark = s.dark;
+                if (dark && Math.abs(Math.hypot(dark.x + dark.width / 2 - cx, dark.y + dark.height / 2 - cy) - R) < 0.16 * R + dark.width) {
+                    dark.destroy();
+                    s.dark = null;
+                    continue;
+                }
+                if (dark && dark.x + dark.width > cx - half && dark.y + dark.height > cy - half && dark.x < cx + half && dark.y < cy + half) {
+                    layer.remove_child(dark);
+                    actor.add_child(dark);
+                    dark.set_position(dark.x - (cx - half), dark.y - (cy - half));
+                }
+            }
+            const effect = new RimEffect();
+            actor.add_effect(effect);
+            layer.insert_child_at_index(actor, 0);
+            return {actor, effect};
+        } catch (e) {
+            console.warn(`living-wallpaper: the ring stays still: ${e}`);
+            return null;
+        }
     }
 
     // Just above the topmost background actor, so the status card and the
@@ -583,9 +669,13 @@ export default class LivingWallpaper extends Extension {
                     // has them; they drift elsewhere (ticket 09), so their sky
                     // pictures cover them in the lens too
                     for (const st of this._layers[screen]?.stars ?? []) {
-                        const d = st.dark;
-                        if (d && d.x + d.width > x - L && d.y + d.height > y - L && d.x < x + L && d.y < y + L)
-                            lens.add_child(new Clutter.Actor({content: d.content, x: d.x - (x - L), y: d.y - (y - L), width: d.width, height: d.height}));
+                        if (!st.dark)
+                            continue;
+                        // (those near the sun sit in the bending ring's square)
+                        const p = st.dark.get_parent() === layer ? null : st.dark.get_parent();
+                        const d = {x: st.dark.x + (p?.x ?? 0), y: st.dark.y + (p?.y ?? 0), width: st.dark.width, height: st.dark.height};
+                        if (d.x + d.width > x - L && d.y + d.height > y - L && d.x < x + L && d.y < y + L)
+                            lens.add_child(new Clutter.Actor({content: st.dark.content, x: d.x - (x - L), y: d.y - (y - L), width: d.width, height: d.height}));
                     }
                     effect = new LensEffect();
                     lens.add_effect(effect);
@@ -660,22 +750,32 @@ export default class LivingWallpaper extends Extension {
             const ev = this._event?.screen === i && this._event.react ? this._event : null;
             if (runningOnly && l.mode === 'stopped')
                 continue;
+            if (l.rim) {
+                const r = Motion.rim(l.t);
+                // the square's side in pixels, as the effect draws it (the screen's scale)
+                l.rim.effect.setValues(r.phase, r.amp / Motion.RIM_Q, 1 / Motion.RIM_Q, l.rim.actor.width * l.monitor.geometry_scale);
+            }
             const now = Motion.corona(l.t);
             l.copies.forEach((copy, i) => {
                 copy.rotation_angle_z = now[i].angle;
                 copy.opacity = now[i].opacity;
                 copy.set_scale(now[i].scale, now[i].scale);
             });
-            const fadeIn = Motion.starFadeIn(l.t);
+            if (runningOnly && !ev && !Motion.starsDue(l.t, l.starT))
+                continue;
+            l.starT = l.t;
+            const fadeIn = Motion.starFadeIn(l.t), dark = Math.round(255 * fadeIn);
+            const c = Motion.cover(l.monitor, this._info.image);
             for (const s of l.stars) {
-                const tw = Motion.twinkle(l.t, s.star);
-                if (s.dark)
-                    s.dark.opacity = Math.round(255 * fadeIn);
+                if (s.dark && s.dark.opacity !== dark)
+                    s.dark.opacity = dark;
                 const at = Motion.starAt(s.arc, this._info.disc, this._stars.ridge, l.t, this._info.image);
-                const box = at.fade > 0 ? Motion.starBox(l.monitor, this._info.image, [at.x, at.y], this._stars.cell) : null;
-                s.sprite.visible = s.glow.visible = !!box;
-                if (!box)
+                const box = at.fade > 0 ? Motion.starBox(l.monitor, this._info.image, [at.x, at.y], this._stars.cell, c) : null;
+                if (!box) {
+                    s.sprite.visible = s.glow.visible = false;
                     continue;
+                }
+                const tw = Motion.twinkle(l.t, s.star);
                 // an event playing here may move it, light it up or hide it
                 const half = box.size / 2;
                 const re = ev ? Motion.reactionIn(ev.sky, ev.react, ev.t, [box.x + half, box.y + half]) : null;
@@ -691,8 +791,11 @@ export default class LivingWallpaper extends Extension {
                     s.sprite.set_scale(grow, grow);
                     s.glow.set_scale(grow, grow);
                 }
+                // a picture at opacity 0 is hidden, so the Shell skips it
                 s.sprite.opacity = Math.round(255 * fadeIn * at.fade * show * (1 - tw.dark / 255));
                 s.glow.opacity = Math.round(255 * Math.min(1, light) * fadeIn * at.fade * show);
+                s.sprite.visible = s.sprite.opacity > 0;
+                s.glow.visible = s.glow.opacity > 0;
             }
         }
     }

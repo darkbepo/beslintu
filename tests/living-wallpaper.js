@@ -63,7 +63,7 @@ check('off beats battery', M.mode({...ON, enabled: false, onBattery: true}), 'st
 check('maximized on one of two screens stops only that one', M.screenModes(ON, [true, false]), ['stopped', 'full']);
 check('the overview stops both screens', M.screenModes({...ON, overview: true}, [false, false]), ['stopped', 'stopped']);
 check('battery slows both screens', M.screenModes({...ON, onBattery: true}, [false, true]), ['slow', 'stopped']);
-check('timer rate: full 10, slow 5', [M.rate(['full', 'stopped']), M.rate(['slow', 'slow'])], [10, 5]);
+check('timer rate: 20 on power and on battery', [M.rate(['full', 'stopped']), M.rate(['slow', 'slow'])], [20, 20]);
 check('no timer when every screen is stopped (or none)', [M.rate(['stopped', 'stopped']), M.rate([])], [0, 0]);
 check('events at half the rate on battery, none when stopped', [M.eventRate('full'), M.eventRate('slow'), M.eventRate('stopped')], [1, 0.5, 0]);
 const win = o => ({monitor: 0, normal: true, onActiveWorkspace: true, minimized: false, maximized: false, fullscreen: false, ...o});
@@ -94,7 +94,11 @@ const star = [1000, 500, 1, 1.3, 0.4];
 const arcs = ST.stars.map(st => M.starArc(st, SI.disc, ST.ridge, SI.image, ST.cell));
 const at = t => ST.stars.map((_, i) => M.starAt(arcs[i], SI.disc, ST.ridge, t, SI.image));
 const a0 = at(0);
-check('at t=0 every star is at its own place, fully shown', a0.every((p, i) => Math.hypot(p.x - ST.stars[i][0], p.y - ST.stars[i][1]) < 0.01 && p.fade === 1), true);
+check('at t=0 every star is at its own place', a0.every((p, i) => Math.hypot(p.x - ST.stars[i][0], p.y - ST.stars[i][1]) < 0.01), true);
+// fully shown, but for a few within 60 px of the end of a part of their way
+// (at the picture's top edge or by the hills): dimmed a little, never gone
+const dim = a0.filter(p => p.fade < 1);
+check(`at t=0 nearly every star fully shown (${dim.length} dimmed, least ${Math.min(...a0.map(p => p.fade)).toFixed(2)})`, dim.length <= 15 && dim.every(p => p.fade >= 0.5), true);
 check('stars turn clockwise: right of the sun they sink, left of it they rise',
     ST.stars.map((st, i) => [st, M.starAt(arcs[i], SI.disc, ST.ridge, 20000, SI.image)]).filter(([st, p]) => p.fade > 0 && Math.abs(st[1] - dcy) < 200)
         .every(([st, p]) => (st[0] > dcx) === (p.y > st[1])), true);
@@ -195,8 +199,8 @@ check('cells: bright above dark, rows of cols', [M.starCells(0, 20, 25), M.starC
     check('half as often on battery', Math.abs(run(['slow'], 3600000).started.length - hour.started.length / 2) <= 8, true);
     check('no events while stopped', run(['stopped', 'stopped'], 3600000).started.length, 0);
     check('events only on a running screen', run(['stopped', 'full'], 3600000).started.every(e => e.screen === 1), true);
-    check('30 fps while something moves, 15 on battery, 10 otherwise',
-        [M.rateWith(['full'], 'meteor'), M.rateWith(['slow'], 'ship'), M.rateWith(['full'], 'nova'), M.rateWith(['full'], null)], [30, 15, 10, 10]);
+    check('30 fps while something moves (on battery too), 20 otherwise',
+        [M.rateWith(['full'], 'meteor'), M.rateWith(['slow'], 'ship'), M.rateWith(['full'], 'nova'), M.rateWith(['full'], null)], [30, 30, 20, 20]);
     check('no frames for an event while stopped', M.rateWith(['stopped'], 'meteor'), 0);
     // placement on many screens: 16:9, 16:10, 21:9 and 3:2 at scales 1-2
     const screens = [];
@@ -356,7 +360,11 @@ const sc = [0, 1250, 2500, 3750].map(t => M.corona(t).map(c => +c.scale.toFixed(
 check('the corona swells with each breath: first copy 1-1.08, second 1-1.04', sc, [[1.04, 1.02], [1.08, 1.04], [1.04, 1.02], [1, 1]]);
 check('second copy is fainter', M.corona(1234).every((c, i, a) => i === 0 || c.opacity < a[0].opacity), true);
 check('breath repeats every 5 s', M.corona(8750)[0].opacity === M.corona(13750)[0].opacity, true);
-check('frame rate is 10', M.FPS, 10);
+check('frame rate is 20', M.FPS, 20);
+check('the stars move 10 times a second: due after 100 ms, not after 50', [M.starsDue(1000, undefined), M.starsDue(1050, 1000), M.starsDue(1100, 1000), M.starsDue(500, 1000)], [true, false, true, true]);
+// the ring round the disc bends (round 3): not at the start, gently after
+check('the ring is still at the start, bends by 0.025 disc radii after', [M.rim(0).amp, M.rim(5000).amp], [0, 0.025]);
+check('its wave turns slowly (under 1 rad a second)', M.rim(1000).phase - M.rim(0).phase < 1, true);
 
 // the same picture in another file (the owner's own version with a name on it)
 check('local path from a file URI', M.localPath('file:///home/me/My%20Pictures/a.png'), '/home/me/My Pictures/a.png');

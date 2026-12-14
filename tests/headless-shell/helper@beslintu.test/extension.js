@@ -770,6 +770,42 @@ export default class X {
         });
         at(7000, () => { boxesA = spriteBoxes(); shot('a'); });
         at(10000, () => { boxesB = spriteBoxes(); shot('b'); });
+        // the ring round the disc ripples (round 3): between shots a and b the
+        // thin band just outside the disc's edge changes, where the corona's
+        // turning copies are see-through, so only the ring can change it; the
+        // disc stays a circle (black just inside its edge, bright just outside)
+        at(10400, () => {
+            const e = live(), l = e?._layers[0];
+            if (!l) {
+                note('ring bends: false (no layer)');
+                return;
+            }
+            const c = l.copies[0], cx = c.x + c.width / 2, cy = c.y + c.height / 2;
+            const R = e._info.disc[2] * c.width / e._info.size;
+            const A = read('a'), B = read('b');
+            let band = 0, moved = 0, lit = 0, dark = 0;
+            for (let y = Math.floor(cy - 1.1 * R); y < cy + 1.1 * R; y++)
+                for (let x = Math.floor(cx - 1.1 * R); x < cx + 1.1 * R; x++) {
+                    const r = Math.hypot(x - cx, y - cy) / R;
+                    if (y <= Main.panel.height || x < 0 || y >= A.h || x >= A.w)
+                        continue;
+                    const lum = Math.max(...at_(B, x, y));
+                    if (r < 0.95 && lum > 40)
+                        lit++;
+                    if (r > 1.02 && r < 1.04 && lum < 60)
+                        dark++;
+                    if (r < 1.0 || r > 1.12)
+                        continue;
+                    band++;
+                    const p = at_(A, x, y), q = at_(B, x, y);
+                    if (Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) + Math.abs(p[2] - q[2]) > 30)
+                        moved++;
+                }
+            note(`  ring: ${moved} of ${band} px round the disc's edge changed, effect ${!!l.rim}`);
+            note(`  disc: ${lit} px lit just inside its edge, ${dark} dark just outside`);
+            note(`ring bends: ${!!l.rim && moved > band * 0.05}`);
+            note(`the disc stays a circle: ${lit === 0 && dark === 0}`);
+        });
         at(10500, () => {
             const still = read('still'), start = read('start'), a = read('a'), b = read('b');
             const all = {x: 0, y: 0, w: still.w, h: still.h};
@@ -925,13 +961,17 @@ export default class X {
         // The far-away ship and the nova (ticket 05), started by the debug
         // hook: each seen in open sky; the ship looks the same at two
         // moments once faded in (nothing on it blinks).
-        const changes = (pre, im, box, M, sk) => {
+        // the stars drift between two shots (since round 3 several px a
+        // second): the squares of the stars in either shot, left out
+        const starsAt = {};
+        const isStar = (x, y, names) => names.some(k => (starsAt[k] ?? []).some(b => b && x >= b.x - 1 && y >= b.y - 1 && x <= b.x + b.w && y <= b.y + b.h));
+        const changes = (pre, im, box, M, sk, names = []) => {
             let n = 0, sum = 0, wrong = 0;
             for (let y = Math.max(Main.panel.height + 1, Math.floor(box.y)); y < Math.min(im.h, box.y + box.h); y++)
                 for (let x = Math.max(0, Math.floor(box.x)); x < Math.min(im.w, box.x + box.w); x++) {
                     const a = at_(pre, x, y), b_ = at_(im, x, y);
                     const d = Math.abs(b_[0] - a[0]) + Math.abs(b_[1] - a[1]) + Math.abs(b_[2] - a[2]);
-                    if (d > 30) {
+                    if (d > 30 && !isStar(x, y, names)) {
                         n++;
                         sum += d;
                         if (!M.inSky(sk, x, y, 0))
@@ -945,19 +985,21 @@ export default class X {
             return {x: x - 4, y: y - 4, w: a.width + 8, h: a.height + 8};
         };
         let boxes = {};
-        at(40300, () => shot('preship'));
+        at(40300, () => { starsAt.preship = spriteBoxes(); shot('preship'); });
         at(40500, () => {
             note(`debug hook starts a ship: ${live()?.startEvent('ship') === true}`);
             note(`frame rate while it drifts: ${live()?._rate}`);
         });
-        at(47000, () => { boxes.ship1 = shipBox(); shot('ship1'); });
-        at(50000, () => { boxes.ship2 = shipBox(); shot('ship2'); });
+        at(47000, () => { boxes.ship1 = shipBox(); starsAt.ship1 = spriteBoxes(); shot('ship1'); });
+        at(50000, () => { boxes.ship2 = shipBox(); starsAt.ship2 = spriteBoxes(); shot('ship2'); });
         at(50800, () => import(`file://${live().path}/motion.js`).then(M => {
             const pre = read('preship'), sk = live()._event.sky;
-            const c1 = changes(pre, read('ship1'), boxes.ship1, M, sk), c2 = changes(pre, read('ship2'), boxes.ship2, M, sk);
+            const c1 = changes(pre, read('ship1'), boxes.ship1, M, sk, ['preship', 'ship1']), c2 = changes(pre, read('ship2'), boxes.ship2, M, sk, ['preship', 'ship2']);
             note(`ship seen: ${c1.n > 10 && c2.n > 10} (${c1.n} and ${c2.n} px at ${Math.round(boxes.ship1.x)},${Math.round(boxes.ship1.y)} and ${Math.round(boxes.ship2.x)},${Math.round(boxes.ship2.y)})`);
             note(`ship only in open sky: ${c1.wrong === 0 && c2.wrong === 0}`);
-            const ratio = c2.sum / Math.max(1, c1.sum);
+            // how bright its pixels are on average: the stars it passes (left
+            // out) and the top bar may hide a different part of it each time
+            const ratio = (c2.sum / Math.max(1, c2.n)) / Math.max(1, c1.sum / Math.max(1, c1.n));
             note(`ship steady (no blinking): ${ratio > 0.75 && ratio < 1.33} (${ratio.toFixed(2)})`);
         }).catch(e => note(`ERROR ${e}`)));
         // The reactions (ticket 10): each shown star, how far its picture is
@@ -1001,13 +1043,14 @@ export default class X {
         const holes = {};
         const lum = (im, x, y) => { const c = at_(im, x, y); return c[0] + c[1] + c[2]; };
         at(57000, () => live()?._event && live()._end());
-        at(57400, () => shot('prehole'));
+        let preBoxes = [];
+        at(57400, () => { preBoxes = spriteBoxes(); shot('prehole'); });
         const startHole = (name, opts, when) => {
             at(when, () => {
                 const ok = live()?.startEvent('hole', typeof opts === 'function' ? opts() : opts) === true;
                 holes[name] = {ok, plan: live()?._event?.plan, sky: live()?._event?.sky, lens: live()?._event?.lens};
             });
-            at(when + 600, () => shot(`hole-${name}`));
+            at(when + 600, () => { holes[name].boxes = spriteBoxes(); shot(`hole-${name}`); });
             if (name === 'full')
                 at(when + 700, () => import(`file://${live().path}/motion.js`).then(M => {
                     const {x, y, L} = holes.full.plan, near = onPath(M, x, y).filter(q => q.dist < 3 * L);
@@ -1055,7 +1098,11 @@ export default class X {
                         if (xx < 0 || yy < 0 || xx >= im.w || yy >= im.h)
                             continue;
                         const d = lum(im, xx, yy) - lum(pre, xx, yy), r = Math.hypot(xx - x, yy - y);
-                        if (Math.abs(d) > 30 && !M.inSky(h.sky, xx, yy, 0))
+                        // the stars drift meanwhile (some in the sun's glare): their squares left out
+                        const star = [...preBoxes, ...(h.boxes ?? [])].some(b => b && xx >= b.x - 1 && yy >= b.y - 1 && xx <= b.x + b.w && yy <= b.y + b.h);
+                        // and the corona, which swells since round 3, its copies up to 1.08 x
+                        const corona = Math.hypot(xx - h.sky.sun.x, yy - h.sky.sun.y) < live()._layers[0].copies[0].width / 2 * 1.08;
+                        if (Math.abs(d) > 30 && !star && !corona && !M.inSky(h.sky, xx, yy, 0))
                             outSky++;
                         if (d > 60 && r < 5 * R)
                             bright++;
@@ -1085,10 +1132,10 @@ export default class X {
         // (about 17 px here), stays in the sky, and is drawn there.
         let drift0 = [], dt0 = 0, dt1 = 0;
         at(63000, () => { live()?._event && live()._end(); drift0 = live()._layers[0].stars.map(st => boxOf(st.sprite)); dt0 = live()._layers[0].t; });
-        at(63200, () => { live()._layers[0].t += 10000; });
+        at(63200, () => { note(`  layer mode before the drift: ${live()._layers[0].mode}`); live()._layers[0].t += 10000; live()._draw(); });
         let d1 = [];
         at(63900, () => { d1 = live()._layers[0].stars.map(st => boxOf(st.sprite)); dt1 = live()._layers[0].t; shot('drift'); });
-        at(64300, () => {
+        at(64900, () => {   // the screenshot is written a little later
             const im = read('drift');
             import(`file://${live().path}/motion.js`).then(M => {
                 const l = live()._layers[0], sky = M.sky(l.monitor, live()._info, live()._stars.ridge);
@@ -1112,7 +1159,35 @@ export default class X {
                 note(`drifted stars are drawn there: ${off2 <= both.length / 20}`);
             }).catch(e => note(`ERROR ${e}`));
         });
-        at(64800, () => shot('done'));
+        // What the wallpaper costs the Shell (round 3): its processor time
+        // over 10 s on an empty desktop, with the wallpaper on and off. Only
+        // noted, as a guide; the power is measured on the laptop.
+        const cpu = () => {
+            const f = new TextDecoder().decode(GLib.file_get_contents('/proc/self/stat')[1]).split(') ')[1].split(' ');
+            return (Number(f[11]) + Number(f[12])) * 10;   // ms (100 ticks a second)
+        };
+        let c0 = 0, onMs = 0;
+        let jsMs = 0, frames = 0;
+        at(65300, () => {
+            live()?._event && live()._end();
+            c0 = cpu();
+            // the time spent in the extension's own frame code
+            const e = live(), orig = e._frame.bind(e);
+            e._frame = () => {
+                const t0 = GLib.get_monotonic_time();
+                orig();
+                jsMs += (GLib.get_monotonic_time() - t0) / 1000;
+                frames++;
+            };
+        });
+        at(75300, () => { onMs = cpu() - c0; Main.extensionManager.disableExtension(UUID); });
+        at(76000, () => { c0 = cpu(); });
+        at(86000, () => {
+            const offMs = cpu() - c0;
+            note(`  processor: ${(onMs / 10).toFixed(0)} ms a second with the wallpaper, ${(offMs / 10).toFixed(0)} without; its frame code ${(jsMs / 10).toFixed(1)} ms a second over ${frames} frames`);
+            Main.extensionManager.enableExtension(UUID);
+        });
+        at(87000, () => shot('done'));
     }
 
     disable() {}
