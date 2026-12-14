@@ -4,7 +4,7 @@ Newest at the top.
 
 ## 2026-12-14: Living wallpaper round 2 on stable (M15 done)
 - By: Claude Code · manly-nvme
-- Done: Spec 020 done. Ticket 09: the stars drift round the sun once in 3 hours, setting behind the hills and rising on the other side, so the sky never empties. Ticket 10: they react to the events (swirled by the black hole, lit by the nova's light, flaring after a shooting star, shimmering in a ship's wake). 2026.12.14.1 released and promoted to stable, with all container tests passed. On this laptop on battery it costs about 0.13 W.
+- Done: Spec 020 done. Ticket 09: the stars drift round the sun once in 3 hours, setting behind the hills and rising on the other side, so the sky never empties. Ticket 10: they react to the events (swirled by the black hole, lit by the nova's light, flaring after a shooting star, shimmering in a ship's wake). 2026.12.14.1 released and promoted to stable, with all container tests passed. On this laptop on battery it costs about 0.13 W. Round 3 after the owner saw too little: every star swirls at the same visible speed (about 3 px/s) and the corona turns faster and swells with each breath; 2026.12.14.2 released and promoted, all tests passed.
 - Next: The Ally release no longer waits for spec 020: the friend's Ally gets 2026.12.14.1 from stable, then spec 019 ticket 05 on the Ally. The desktop PC power check is still in BACKLOG.md.
 - Blockers: None.
 - Spec status: 020 done (01-10).
