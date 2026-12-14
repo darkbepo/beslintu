@@ -13,3 +13,4 @@ A `beslintu-handheld` package with the helper, a polkit rule letting the active 
 - [ ] The container acceptance test checks the files, polkit rule and units, that it is not installed on a non-Ally, and that removal turns the firmware curve back on.
 
 ## Comments
+- 2026-12-14: Built (2026.12.14.3 local build); the container test runs with the next release (needs the owner's GPG password).
