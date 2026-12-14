@@ -993,14 +993,14 @@ export default class X {
             note(`black hole shows without the lens: ${!n.lens && n.dark && n.bright > 40}`);
             note(`black hole only in open sky: ${f.outSky + u.outSky + n.outSky === 0}`);
         }).catch(e => note(`ERROR ${e}`)));
-        // The drift (ticket 09): a minute later on the stars' clock, each star
-        // has moved a little along its way round the sun, stays in the sky,
-        // and is drawn there.
-        let drift0 = [];
-        at(63000, () => { live()?._event && live()._end(); drift0 = live()._layers[0].stars.map(st => boxOf(st.sprite)); });
-        at(63200, () => { live()._layers[0].t += 60000; });
+        // The drift (ticket 09): 10 s later on the stars' clock, each star has
+        // moved STAR_SPEED picture px a second along its way round the sun
+        // (about 17 px here), stays in the sky, and is drawn there.
+        let drift0 = [], dt0 = 0, dt1 = 0;
+        at(63000, () => { live()?._event && live()._end(); drift0 = live()._layers[0].stars.map(st => boxOf(st.sprite)); dt0 = live()._layers[0].t; });
+        at(63200, () => { live()._layers[0].t += 10000; });
         let d1 = [];
-        at(63900, () => { d1 = live()._layers[0].stars.map(st => boxOf(st.sprite)); shot('drift'); });
+        at(63900, () => { d1 = live()._layers[0].stars.map(st => boxOf(st.sprite)); dt1 = live()._layers[0].t; shot('drift'); });
         at(64300, () => {
             const im = read('drift');
             import(`file://${live().path}/motion.js`).then(M => {
@@ -1014,8 +1014,13 @@ export default class X {
                     if (Math.hypot(pk[1] - q.cx, pk[2] - q.cy) > 2)
                         off2++;
                 }
-                note(`  drift over a minute: ${both.length} stars, moved ${moved[0]?.toFixed(1)}-${moved[moved.length - 1]?.toFixed(1)} px (median ${moved[moved.length >> 1]?.toFixed(1)}), ${inHills} in the hills, ${off2} not drawn there`);
-                note(`stars drift a little in a minute: ${both.length > 50 && moved[0] > 0.3 && moved[moved.length - 1] < 40}`);
+                note(`  drift over 10 s: ${both.length} stars, moved ${moved[0]?.toFixed(1)}-${moved[moved.length - 1]?.toFixed(1)} px (median ${moved[moved.length >> 1]?.toFixed(1)}), ${inHills} in the hills, ${off2} not drawn there`);
+                // (the stars that passed on to the next part of their way, behind
+                // the hills or off the picture, left out)
+                const want = M.STAR_SPEED * (dt1 - dt0) / 1000 * M.cover(l.monitor, live()._info.image).scale;
+                const wraps = moved.filter(d => d > want + 1).length;
+                note(`  expected ${want.toFixed(1)} px, ${wraps} passed on`);
+                note(`stars drift at their speed: ${both.length > 50 && Math.abs(moved[moved.length >> 1] - want) < 1 && wraps <= both.length / 20}`);
                 note(`drifting stars stay in the sky: ${inHills === 0}`);
                 note(`drifted stars are drawn there: ${off2 <= both.length / 20}`);
             }).catch(e => note(`ERROR ${e}`));
