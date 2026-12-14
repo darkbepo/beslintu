@@ -101,6 +101,7 @@ check("status: available, not manual, plugged in", s["available"] and not s["man
 check("status: limit range from the driver (7-30 W)", (s["limit"]["min"], s["limit"]["max"]) == (7, 30), s["limit"])
 check("status: fan curve available, firmware in charge", s["fan_curve_available"] and s["fan"] == "firmware", s)
 check("status: boost on", s["boost"] is True, s)
+check("status: the default fan curve, for Reset", s["fan_curve_default"] == [[30, 10], [45, 15], [55, 25], [62, 35], [68, 45], [74, 60], [80, 80], [85, 100]], s)
 check("status: GPU memory choices and current", s["gpu_memory"]["choices"] == ["0", "1", "2", "3", "4", "5", "6", "7", "8"]
       and s["gpu_memory"]["current"] == "3" and s["gpu_memory"]["pending"] is None, s["gpu_memory"])
 check("status file written for the menu, readable by all", os.stat(f"{a.root}/run/status.json").st_mode & 0o004 != 0)

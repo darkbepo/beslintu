@@ -185,6 +185,7 @@ def status(s):
         'limit': {'battery': s['limit']['battery'], 'plugged': s['limit']['plugged'],
                   'min': spl.get('min'), 'max': spl.get('max'), 'current': spl.get('current')},
         'fan_curve': s['fan_curve'],
+        'fan_curve_default': DEFAULT_CURVE,
         'fan_curve_available': bool(fans(hw)),
         'fan': 'custom' if any(read(f'{hw}/pwm{n}_enable') == '1' for n in fans(hw)) else 'firmware',
         'boost': None if boost is None else boost == '1',
