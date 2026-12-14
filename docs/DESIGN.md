@@ -271,11 +271,20 @@ receives them as ordinary system updates.
   `scripts/make-living-wallpaper`, turn opposite ways over the picture's own
   corona (150°/min and 90°/min) and breathe (±55 % over 5 s), 10 times a
   second (round 2 of the prototype, "Middle"). The picture's 300 brightest stars
-  (above the hills, clear of the glare) twinkle in place, each with its own
-  rhythm: over each lies a "bright" picture (the star with its own light
-  added) and a "dark" one (the sky behind it, from a median filter); fading
-  one of them in makes the star brighter or fainter, by at most 0.45 of its
-  light. At opacity 0 nothing changes, so the still picture is untouched.
+  (above the hills, clear of the glare) twinkle, each with its own rhythm,
+  and drift: the sky turns clockwise round the sun once in 3 hours (at most
+  about 1 px/s on screen). Over each star's place in the picture lies the
+  sky behind it (from a median filter), which hides it once faded in; the
+  star itself is a picture of the star alone (on transparent, made so that
+  over its own sky it gives the star back) that moves along its circle,
+  twice: once for the star, dimmed by up to 0.45 for the twinkle, once more
+  in part for the twinkle's extra light. A star keeps its distance from the
+  sun; only the parts of its circle in the sky count (`starArc`): it fades
+  out as it sinks behind the hills (on the right) and comes back where its
+  circle next rises out of them (on the left) or comes back onto the
+  picture (off screen), so the sky never empties. The stars' clock is the
+  screen's, so they don't drift while unseen. Everything starts at opacity 0
+  and fades in over 3 s, so the first frame is the still picture.
   Events play one at a time on one running screen, on average every
   25 s (12.5-37.5 s, weights ship 3, shooting star 3, nova 2, black hole 1, only
   those that exist; half as often on battery, never while stopped), placed

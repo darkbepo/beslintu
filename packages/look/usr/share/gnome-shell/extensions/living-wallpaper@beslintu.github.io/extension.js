@@ -286,20 +286,23 @@ export default class LivingWallpaper extends Extension {
                 return copy;
             });
             group.add_child(layer);
-            this._layers.push({layer, copies, stars, t: 0, mode: 'stopped'});
+            this._layers.push({layer, copies, stars, monitor: m, t: 0, mode: 'stopped'});
         }
         this._raise();
         this._last = GLib.get_monotonic_time() / 1000;
         this._draw();
     }
 
-    // Each star on this screen gets its two pictures, invisible until the
-    // twinkle starts; the pictures (small textures) are made once and shared
-    // by all screens.
+    // Each star on this screen gets its pictures, invisible until they fade
+    // in: the sky behind it, which covers it where the picture has it, and
+    // the star alone twice (the second for the twinkle's extra light), which
+    // drift (ticket 09). The pictures (small textures) and each star's
+    // circle are made once and shared by all screens.
     _buildStars(m, layer) {
         if (!this._stars)
             return [];
-        const {cell, cols, stars} = this._stars;
+        const {cell, cols, stars, ridge} = this._stars;
+        this._arcs ??= stars.map(st => Motion.starArc(st, this._info.disc, ridge, this._info.image, cell));
         if (!this._starContents) {
             const ctx = global.stage.context.get_backend().get_cogl_context();
             const make = ([x, y]) => {
@@ -316,17 +319,21 @@ export default class LivingWallpaper extends Extension {
             });
         }
         const out = [];
+        const size = Motion.cover(m, this._info.image).scale * cell;
+        const actor = (content, at) => {
+            const a = new Clutter.Actor({content, x: at?.x ?? 0, y: at?.y ?? 0, width: size, height: size, opacity: 0, visible: !!at});
+            layer.add_child(a);
+            return a;
+        };
         stars.forEach((star, i) => {
             const box = Motion.starBox(m, this._info.image, star, cell);
-            if (!box)
-                return;
-            const actor = content => {
-                const a = new Clutter.Actor({content, x: box.x, y: box.y, width: box.size, height: box.size, opacity: 0});
-                layer.add_child(a);
-                return a;
-            };
-            out.push({star, bright: actor(this._starContents[i].bright), dark: actor(this._starContents[i].dark)});
+            // the sky cells first, so no star ever passes under one
+            out.push({star, index: i, arc: this._arcs[i], dark: box ? actor(this._starContents[i].dark, box) : null});
         });
+        for (const s of out) {
+            s.sprite = actor(this._starContents[s.index].bright, null);
+            s.glow = actor(this._starContents[s.index].bright, null);
+        }
         return out;
     }
 
@@ -486,9 +493,14 @@ export default class LivingWallpaper extends Extension {
     _startNova(layer, sky, monitor) {
         if (!this._stars)
             return null;
-        const at = Motion.novaStar(sky, monitor, this._info, this._stars, Math.random);
+        // the stars where they are now; the nova stays on its star as it drifts
+        const l = this._layers.find(x => x.layer === layer);
+        const now = l.stars.filter(s => s.sprite.visible && s.sprite.opacity > 0);
+        const at = Motion.novaStar(sky, monitor, this._info,
+            {cell: this._stars.cell, stars: now.map(s => [...this._pic(s.sprite, monitor), ...s.star.slice(2)])}, Math.random);
         if (!at)
             return null;
+        const host = now[at[2]].sprite;
         const cell = 70, px = 280;
         const make = i => {
             const a = this._piece('nova.png', [i * px, 0, px, px], {width: cell, height: cell,
@@ -500,12 +512,14 @@ export default class LivingWallpaper extends Extension {
         for (const a of [ring, ...halos, ...spikes])
             group.add_child(a);
         layer.add_child(group);
+        const c0 = [host.x, host.y];
         return {
             actor: group,
             at,
             sky,
             step: t => {
                 const n = Motion.nova(t);
+                group.set_position(host.x - c0[0], host.y - c0[1]);
                 halos.forEach((a, i) => {
                     a.set_scale(n.haloScale, n.haloScale);
                     a.opacity = Math.round(255 * n.haloAlpha * n.colours[i]);
@@ -520,6 +534,13 @@ export default class LivingWallpaper extends Extension {
                 return !n.done;
             },
         };
+    }
+
+    // A star picture's place back in picture px (for novaStar, which wants
+    // places as in stars.json).
+    _pic(sprite, m) {
+        const c = Motion.cover(m, this._info.image);
+        return [(m.x + sprite.x + sprite.width / 2 - c.x) / c.scale, (m.y + sprite.y + sprite.height / 2 - c.y) / c.scale];
     }
 
     // The black hole: its pictures in a frame tilted with its disc (and
@@ -627,10 +648,21 @@ export default class LivingWallpaper extends Extension {
                 copy.rotation_angle_z = now[i].angle;
                 copy.opacity = now[i].opacity;
             });
+            const fadeIn = Motion.starFadeIn(l.t);
             for (const s of l.stars) {
                 const tw = Motion.twinkle(l.t, s.star);
-                s.bright.opacity = tw.bright;
-                s.dark.opacity = tw.dark;
+                if (s.dark)
+                    s.dark.opacity = Math.round(255 * fadeIn);
+                const at = Motion.starAt(s.arc, this._info.disc, this._stars.ridge, l.t, this._info.image);
+                const box = at.fade > 0 ? Motion.starBox(l.monitor, this._info.image, [at.x, at.y], this._stars.cell) : null;
+                s.sprite.visible = s.glow.visible = !!box;
+                if (!box)
+                    continue;
+                s.sprite.set_position(box.x, box.y);
+                s.glow.set_position(box.x, box.y);
+                // dimmer: less of the star; brighter: the star once more, in part
+                s.sprite.opacity = Math.round(255 * fadeIn * at.fade * (1 - tw.dark / 255));
+                s.glow.opacity = Math.round(tw.bright * at.fade);
             }
         }
     }
@@ -701,7 +733,7 @@ export default class LivingWallpaper extends Extension {
             obj.disconnect(id);
         this._signals = [];
         this._bg = this._iface = this._info = null;
-        this._stars = this._starContents = this._starSheet = null;
+        this._stars = this._starContents = this._starSheet = this._arcs = null;
         this._sheets = null;
     }
 }

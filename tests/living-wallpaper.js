@@ -89,6 +89,53 @@ check('every star above the hills', ST.stars.every(([x, y]) => y < ridgeAt(x)), 
 check('the hills are where they are (about 55-75 % down)', ST.ridge.y.every(y => y > 0.5 * SI.image[1] && y < 0.8 * SI.image[1]), true);
 check('every star is inside the picture', ST.stars.every(([x, y]) => x >= 0 && y >= 0 && x < SI.image[0] && y < SI.image[1]), true);
 const star = [1000, 500, 1, 1.3, 0.4];
+
+// the stars drift round the sun, setting and rising behind the hills (ticket 09)
+const arcs = ST.stars.map(st => M.starArc(st, SI.disc, ST.ridge, SI.image, ST.cell));
+const at = t => ST.stars.map((_, i) => M.starAt(arcs[i], SI.disc, ST.ridge, t, SI.image));
+const a0 = at(0);
+check('at t=0 every star is at its own place, fully shown', a0.every((p, i) => Math.hypot(p.x - ST.stars[i][0], p.y - ST.stars[i][1]) < 0.01 && p.fade === 1), true);
+check('stars turn clockwise: right of the sun they sink, left of it they rise',
+    ST.stars.map((st, i) => [st, M.starAt(arcs[i], SI.disc, ST.ridge, 600000, SI.image)]).filter(([st, p]) => p.fade > 0 && Math.abs(st[1] - dcy) < 200)
+        .every(([st, p]) => (st[0] > dcx) === (p.y > st[1])), true);
+let fastest = 0;
+for (const [w, h] of [[2560, 1440], [2560, 1600], [3440, 1440], [2256, 1504], [1920, 1080], [1280, 800]])
+    for (const sc of [1, 1.25, 1.5, 2]) {
+        const c = M.cover({x: 0, y: 0, width: w / sc, height: h / sc}, SI.image);
+        fastest = Math.max(fastest, ...arcs.map(a => a.r * 2 * Math.PI / M.STAR_LAP_MS * 1000 * c.scale));
+    }
+// the outermost stars on a 2560x1600 screen at 1x reach 1.1 px/s; the rest slower
+check(`stars drift at most about 1 px a second on 24 screens (fastest ${fastest.toFixed(2)})`, fastest <= 1.15, true);
+let bad = 0, jumps = 0;
+for (let t = 0; t < 12 * 3600000; t += 97000) {
+    const p = at(t), q = at(t + 100);
+    p.forEach((s, i) => {
+        if (s.fade > 0 && (s.y > ridgeAt(s.x) - 12 || Math.hypot(s.x - dcx, s.y - dcy) < ddr + ST.cell))
+            bad++;
+        // where it passes from one part of its circle to the next it has
+        // faded to under 1 % (less than one step of light): not shown
+        if (s.fade > 0.02 && q[i].fade > 0.02 && Math.hypot(s.x - q[i].x, s.y - q[i].y) > 0.5)
+            jumps++;
+        // off the picture a star is off the screen: it may pass from 1 to 0 there
+        const onPic = u => u.x >= 0 && u.y >= 0 && u.x < SI.image[0] && u.y < SI.image[1];
+        if (onPic(s) && onPic(q[i]) && Math.abs(s.fade - q[i].fade) > 0.05)
+            jumps++;
+    });
+}
+check('over 12 hours no shown star is on the disc or in the hills', bad, 0);
+check('over 12 hours no star jumps between frames while shown', jumps, 0);
+const spread = p => {
+    const shown = p.filter(s => s.fade > 0.5 && s.x >= 0 && s.x < SI.image[0] && s.y >= 0);
+    const rs = shown.map(s => Math.hypot(s.x - dcx, s.y - dcy));
+    return {n: shown.length, left: shown.filter(s => s.x < dcx).length / shown.length, near: rs.filter(r => r < 1850).length / shown.length};
+};
+const s0 = spread(a0);
+for (const hours of [1, 3, 12]) {
+    const sh = spread(at(hours * 3600000));
+    check(`after ${hours} h about as many stars, as spread out (${sh.n} vs ${s0.n}, left ${sh.left.toFixed(2)} vs ${s0.left.toFixed(2)}, near ${sh.near.toFixed(2)} vs ${s0.near.toFixed(2)})`,
+        [Math.abs(sh.n - s0.n) <= 0.15 * s0.n, Math.abs(sh.left - s0.left) <= 0.12, Math.abs(sh.near - s0.near) <= 0.12], [true, true, true]);
+}
+check('a star stays at its distance from the sun', at(5000000).every((p, i) => Math.abs(Math.hypot(p.x - dcx, p.y - dcy) - arcs[i].r) < 0.01), true);
 check('no twinkle at t=0', M.twinkle(0, star), {bright: 0, dark: 0});
 const tw = Array.from({length: 600}, (_, i) => M.twinkle(5000 + i * 100, star));
 check('only one of the two pictures shows at a time', tw.every(o => !(o.bright && o.dark)), true);

@@ -247,13 +247,25 @@ def make_stars(cx, cy, dr):
     sheet = Image.new('RGBA', (STAR_COLS * n, 2 * rows * n), (0, 0, 0, 0))
     for i, (x, y, *_rest) in enumerate(stars):
         box = (x - c, y - c, x + c + 1, y + c + 1)
-        bright = ImageChops.add(full.crop(box), light.crop(box))
-        dark = sky.crop(box)
         col, row = i % STAR_COLS, i // STAR_COLS
-        for k, part in enumerate((bright, dark)):
-            cell = part.convert('RGBA')
-            cell.putalpha(win)
-            sheet.paste(cell, (col * n, (2 * row + k) * n))
+        # the star alone (ticket 09): drawn over the sky it came from it
+        # gives the star back exactly, so it can be moved anywhere; per
+        # pixel the least alpha that adds its light: a = max L / (255 - S),
+        # colour S + L / a
+        L, S = light.crop(box).load(), sky.crop(box).load()
+        star = Image.new('RGBA', (n, n))
+        sp = star.load()
+        for yy in range(n):
+            for xx in range(n):
+                l, k = L[xx, yy], S[xx, yy]
+                a = max(l[j] / max(1, 255 - k[j]) for j in range(3))
+                if a > 0:
+                    a = min(1.0, a)
+                    sp[xx, yy] = tuple(min(255, round(k[j] + l[j] / a)) for j in range(3)) + (round(255 * a * wp[xx, yy] / 255),)
+        sheet.paste(star, (col * n, 2 * row * n))
+        dark = sky.crop(box).convert('RGBA')
+        dark.putalpha(win)
+        sheet.paste(dark, (col * n, (2 * row + 1) * n))
     sheet.save(os.path.join(OUT, 'stars.png'), optimize=True)
     info = {'cell': n, 'cols': STAR_COLS, 'stars': stars,
             'ridge': {'step': RIDGE_STEP, 'y': ridge[::RIDGE_STEP]}}

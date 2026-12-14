@@ -367,3 +367,12 @@ doesn't have (spec 020, ticket 06). Decoding the 6880 px wallpaper again would
 stall the Shell, so a `Clutter.Clone` of the screen's own background actor,
 clipped to the hole's small square, goes through a `Shell.GLSLEffect`: only
 that square is rendered offscreen, only while space is bent.
+
+## 0054: Drifting stars keep their distance and wrap round the sky's parts of their circle
+A plain turn of the sky (spec 020, ticket 09) would empty it within an hour:
+the picture has no stars below the hills to rise in their place, and most far
+stars' circles run off the picture's top. So each star moves only along the
+parts of its circle that are in the sky, end to end: it sets behind the
+hills and rises again on the other side, or leaves the picture and comes
+back elsewhere, always out of sight. The original stars stay hidden under
+their sky pictures; the moving star is the star alone on transparent.

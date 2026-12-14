@@ -168,13 +168,105 @@ export function corona(t) {
 // (1 - a) times its own light. Each star has its own slow rhythm (the
 // prototype's: two sines, 0.6 strength), weaker near the corona's glare, and
 // fades in over the first 3 s like the corona, so the start is the still
-// picture. Stars never move.
+// picture. (Since ticket 09 the stars also drift: starArc, starAt.)
 export const TWINKLE = 0.6;
+// How far the stars' pictures have faded in (0..1), the first 3 s.
+export function starFadeIn(t) {
+    return Math.min(1, Math.max(0, t / FADE_IN_MS));
+}
 export function twinkle(t, [, , near, f, ph]) {
     const fade = Math.min(1, Math.max(0, t / FADE_IN_MS));
     const s = t / 1000;
     const a = TWINKLE * 0.75 * near * fade * Math.sin(f * s + ph) * Math.sin(f * 0.37 * s + ph * 2);
     return {bright: Math.round(255 * Math.max(0, a)), dark: Math.round(255 * Math.max(0, -a))};
+}
+
+// The stars drift (ticket 09): the whole sky turns slowly clockwise round the
+// sun, once in 3 hours (round 2, "Middle"). A star keeps its distance from
+// the sun. Only the parts of its circle on the picture and above the hills
+// count: where it sinks behind the hills it fades out, where it leaves the
+// picture (always off screen, since the picture covers the screen) it just
+// goes on, and it comes back where its circle next rises out of the hills or
+// comes back onto the picture, so the sky never empties. Picture px.
+export const STAR_LAP_MS = 3 * 3600000;
+const RIDGE_HIDE = 16, RIDGE_FADE = 12, ARC_STEP = 0.002;   // px above the ridge: gone / fading
+// The ridge's height at x, between its samples (every ridge.step px) a
+// straight line, so nothing following it jumps.
+export function ridgeY(ridge, x) {
+    const n = ridge.y.length, f = Math.min(n - 1, Math.max(0, x / ridge.step)), i = Math.min(n - 2, Math.floor(f));
+    return ridge.y[i] + (ridge.y[i + 1] - ridge.y[i]) * (f - i);
+}
+// A star's circle, worked out once per star: its distance r and the parts
+// of it in the sky (angles, y down, so growing angles turn clockwise) laid
+// end to end, `total` long, the star at `s0` along them at t=0.
+export function starArc([x, y], [cx, cy], ridge, [w] = [Infinity], cell = 25) {
+    const r = Math.hypot(x - cx, y - cy), th0 = Math.atan2(y - cy, x - cx);
+    const sky = th => {
+        const px = cx + r * Math.cos(th), py = cy + r * Math.sin(th);
+        return py < ridgeY(ridge, px) - RIDGE_HIDE && py > -cell && px > -cell && px < w + cell;
+    };
+    // sample the circle from th0 round once, so th0 starts the first part
+    const n = Math.ceil(2 * Math.PI / ARC_STEP), step = 2 * Math.PI / n;
+    const parts = [];
+    let open = null;
+    for (let k = 0; k <= n; k++) {
+        const th = th0 + k * step, inSky = k === 0 || k === n ? sky(th0) : sky(th);
+        if (inSky && open === null)
+            open = th;
+        if ((!inSky || k === n) && open !== null) {
+            parts.push([open, inSky ? th : th - step]);
+            open = null;
+        }
+    }
+    if (!parts.length)
+        return {r, th0, parts: [], total: 0, s0: 0};
+    // each end exactly where the circle meets the hills or the picture's edge
+    const edge = (inside, outside) => {
+        for (let k = 0; k < 30; k++) {
+            const m = (inside + outside) / 2;
+            if (sky(m))
+                inside = m;
+            else
+                outside = m;
+        }
+        return inside;
+    };
+    for (const part of parts) {
+        if (part[0] !== th0)
+            part[0] = edge(part[0], part[0] - step);
+        if (part[1] < th0 + 2 * Math.PI - step / 2)
+            part[1] = edge(part[1], part[1] + step);
+    }
+    // the part round th0 was cut in two at th0: join its end back to its start
+    if (parts.length > 1 && parts[0][0] === th0 && parts[parts.length - 1][1] >= th0 + 2 * Math.PI - step * 1.5) {
+        const last = parts.pop();
+        parts[0] = [last[0] - 2 * Math.PI, parts[0][1]];
+    } else if (parts.length === 1 && parts[0][1] - parts[0][0] >= 2 * Math.PI - step * 1.5) {
+        return {r, th0, parts: [[th0, th0 + 2 * Math.PI]], total: 2 * Math.PI, s0: 0, whole: true};
+    }
+    const total = parts.reduce((a, [p, q]) => a + q - p, 0);
+    return {r, th0, parts, total, s0: th0 - parts[0][0]};
+}
+// Where the star is at time t (ms) and how much of it shows (0..1: fading
+// near the hills, 0 off the picture).
+export function starAt(arc, [cx, cy], ridge, t, [w, h] = [Infinity, Infinity]) {
+    const {r, parts, total} = arc;
+    let th = arc.th0;
+    if (total > 0) {
+        let s = (((arc.s0 + 2 * Math.PI * t / STAR_LAP_MS) % total) + total) % total;
+        for (const [p, q] of parts) {
+            if (s <= q - p) {
+                th = p + s;
+                break;
+            }
+            s -= q - p;
+        }
+    }
+    const x = cx + r * Math.cos(th), y = cy + r * Math.sin(th);
+    if (x < 0 || x >= w || y < 0 || y >= h)
+        return {x, y, fade: 0};
+    const fade = arc.whole ? 1 : Math.min(1, Math.max(0, (ridgeY(ridge, x) - RIDGE_HIDE - y) / RIDGE_FADE));
+    return {x, y, fade};
 }
 
 // A star's square on a screen, relative to the screen's corner, or null when
@@ -189,7 +281,8 @@ export function starBox(screen, image, [x, y], cell) {
 }
 
 // Where star i's two pictures are in stars.png: rows of `cols` stars, each
-// row of stars a "bright" row of cells over a "dark" one.
+// row of stars a "bright" row of cells (since ticket 09 the star alone, on
+// transparent) over a "dark" one (the sky behind it).
 export function starCells(i, cols, cell) {
     const x = (i % cols) * cell, y = Math.floor(i / cols) * 2 * cell;
     return {bright: [x, y], dark: [x, y + cell]};
@@ -410,9 +503,11 @@ export function nova(t) {
 
 // Which of the picture's stars may go nova on this screen: clear of the
 // glare, in open sky with room for its shell. Returns [x, y] (screen) or null.
+// `stars` as in stars.json, the places where the stars are now (ticket 09:
+// they drift); the third value is the star's index there.
 export function novaStar(s, screen, info, stars, rand) {
     const cand = [];
-    for (const st of stars.stars) {
+    for (const [i, st] of stars.stars.entries()) {
         if (st[2] < 1)
             continue;
         const box = starBox(screen, info.image, st, stars.cell);
@@ -420,7 +515,7 @@ export function novaStar(s, screen, info, stars, rand) {
             continue;
         const x = box.x + box.size / 2, y = box.y + box.size / 2;
         if (inSky(s, x, y, NOVA_R + 10))
-            cand.push([x, y]);
+            cand.push([x, y, i]);
     }
     return cand.length ? cand[Math.floor(rand() * cand.length)] : null;
 }
