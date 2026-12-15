@@ -6,5 +6,4 @@ Exec=/usr/lib/beslintu/handheld/controller
 TryExec=/usr/lib/beslintu/handheld/controller
 OnlyShowIn=GNOME;
 NoDisplay=true
-X-GNOME-AutoRestart=true
-X-GNOME-Autostart-Phase=Applications
+X-GNOME-Autostart-enabled=true

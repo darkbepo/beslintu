@@ -555,6 +555,9 @@ if [ $RC -eq 0 ]; then pass "controller helper: the table, the mode rule, the pa
 check "controller helper's libraries are there (evdev, GLib)" python3 -c "import evdev; from gi.repository import GLib, Gio"
 check "controller helper starts at login and exits at once here (not an Ally)" bash -c 'desktop-file-validate /etc/xdg/autostart/beslintu-controller.desktop && grep -qx "Exec=/usr/lib/beslintu/handheld/controller" /etc/xdg/autostart/beslintu-controller.desktop && timeout 5 /usr/lib/beslintu/handheld/controller'
 check "uinput is the Ally user's (uaccess, only on an Ally, before seat-late)" grep -q 'KERNEL=="uinput".*ATTR{\[dmi/id\]product_name}=="ROG Ally\*".*TAG+="uaccess"' /usr/lib/udev/rules.d/70-beslintu-handheld-uinput.rules
+# GNOME 50's gnome-session skips autostart entries with a phase (it no longer
+# runs session services); the controller helper never started on the Ally.
+check "no Beslintu autostart entry is skipped by GNOME 50 (no X-GNOME-Autostart-Phase)" bash -c '! grep -l "^X-GNOME-Autostart-Phase=" /etc/xdg/autostart/beslintu-*.desktop'
 check "controller mode setting: auto by default" bash -c 'test "$(gsettings get org.beslintu.handheld controller-mode)" = "'"'auto'"'"'
 apt-get remove -y -qq beslintu-handheld >/dev/null 2>&1
 BESLINTU_DMI=/tmp/dmi-ally $HELPER >/dev/null 2>&1
