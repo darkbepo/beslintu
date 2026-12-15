@@ -204,6 +204,7 @@ EOS
           grep -qx "menu items: Quiet, Balanced\*, Performance, Control case fans too…" "$OUT/helper.txt" &&
           grep -qx "case-fans " "$OUT/fans-calls.txt" ;;
     handheld) grep -qx "menu: Performance, Balanced, Power Saver, Manual, Settings…" "$OUT/helper.txt" &&
+              grep -qx "keyboard light toggle found: true, hidden: true" "$OUT/helper.txt" &&
               grep -qx "after Manual: profile=performance subtitle=Manual icon=speedometer-symbolic manual=checked gnome=none panel=speedometer-symbolic shown" "$OUT/helper.txt" &&
               grep -qx "after Balanced: profile=balanced subtitle=Balanced manual=unchecked" "$OUT/helper.txt" &&
               grep -qx "after a mode chosen elsewhere: profile=power-saver subtitle=Power Saver manual=unchecked" "$OUT/helper.txt" &&

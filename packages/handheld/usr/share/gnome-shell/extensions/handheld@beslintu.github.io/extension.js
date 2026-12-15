@@ -110,6 +110,7 @@ export default class HandheldExtension extends Extension {
     }
 
     _setup(toggle) {
+        this._hideKeyboardLight();
         this._toggle = toggle;
         this._status = {available: false, manual: false};
         this._statusPath = M.statusPath(GLib.getenv('BESLINTU_HANDHELD_STATUS'));
@@ -161,6 +162,10 @@ export default class HandheldExtension extends Extension {
     }
 
     disable() {
+        const kbd = this._kbdLight;
+        this._kbdLight = null;
+        kbd?.disconnectObject(this);
+        kbd?._sync?.();   // GNOME's own rule back
         this._ctlToggle?._settings.disconnectObject(this._ctlToggle);
         this._ctlIndicator?.quickSettingsItems.forEach(i => i.destroy());
         this._ctlIndicator?.destroy();
@@ -194,6 +199,21 @@ export default class HandheldExtension extends Extension {
         this._toggle = this._section = this._manualItem = this._appItem = null;
         this._signals = this._itemIds = this._injections = this._monitor = this._cancel = this._timer = null;
         toggle._sync();   // GNOME's own look back
+    }
+
+    // The Ally's ASUS driver reports a keyboard light (asus::kbd_backlight)
+    // that lights nothing (checked on the Ally, 2026-12-15), so GNOME's
+    // Keyboard toggle is hidden here; disable gives it back.
+    _hideKeyboardLight() {
+        const items = Main.panel.statusArea.quickSettings._backlight?.quickSettingsItems ?? [];
+        this._kbdLight = items.find(i => i._proxy?.g_interface_name === 'org.gnome.SettingsDaemon.Power.Keyboard') ?? null;
+        if (!this._kbdLight)
+            return;
+        this._kbdLight.visible = false;
+        this._kbdLight.connectObject('notify::visible', () => {
+            if (this._kbdLight?.visible)
+                this._kbdLight.visible = false;
+        }, this);
     }
 
     // Spec 024: follow the focused window (and its fullscreen state and

@@ -204,6 +204,13 @@ export default class X {
                 .filter(i => !(i instanceof PopupMenu.PopupSeparatorMenuItem) && label(i)).map(label);
             const checked = item => item._ornament === PopupMenu.Ornament.CHECK;
             const gnomeChecked = () => [...toggle()._profileItems].filter(([, i]) => checked(i)).map(([p]) => p).join(',') || 'none';
+            // The Ally's keyboard light lights nothing: GNOME's toggle is
+            // found and kept hidden even when GNOME shows it.
+            at(4200, () => {
+                const k = ext()?._kbdLight;
+                k?.set({visible: true});
+                note(`keyboard light toggle found: ${!!k}, hidden: ${k ? !k.visible : 'n/a'}`);
+            });
             const manualState = () => checked(ext()._manualItem) ? 'checked' : 'unchecked';
             at(3000, () => note(`menu: ${menu().filter(l => l !== 'Power Settings').join(', ')}`));
             at(3500, () => ext()._manualItem.activate(null));
