@@ -8,3 +8,4 @@ ssd-health.txt
 /debian/*.substvars
 /debian/debhelper-build-stamp
 /debian/changelog
+__pycache__/

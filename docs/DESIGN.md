@@ -496,6 +496,11 @@ receives them as ordinary system updates.
   desktop (subtitle "Auto · Desktop", "Desktop", "Game"); a tap flips that,
   its menu picks Automatic, Desktop or Game. Ally Control Center has a
   Controller page with the same choice and the desktop table.
+  The Ally's ASUS driver reports a keyboard light (`asus::kbd_backlight`)
+  that lights nothing, so the handheld extension hides GNOME's Keyboard
+  toggle there (found by its `org.gnome.SettingsDaemon.Power.Keyboard`
+  proxy; disable gives it back). Other PCs show it only where the driver
+  reports a light.
   The pad is the user's through systemd's joystick rule and uinput through
   the package's own Ally-only udev rule (uaccess; Steam has one too), so no
   root part. A pad plugged into the Ally
