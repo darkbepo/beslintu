@@ -446,3 +446,6 @@ The owner asked for the best torrent client on every PC. qBittorrent (Ubuntu uni
 
 ## 0065: The Ally's controller modes are Beslintu's own helper
 The Ally's controller worked only in games. Handheld Daemon and InputPlumber add desktop modes but are big root services outside Ubuntu with their own settings screens; a small user-session helper on Ubuntu's python3-evdev grabs the pad and drives a virtual mouse and keyboard, as decision 0057 did for power (spec 024). Back paddles, gyro and remapping may still come from elsewhere later.
+
+## 0066: Beslintu's Proton lives in /var/lib, not /usr
+Windows programs stopped starting (exit 127): umu now runs Proton in Steam's steamrt4 container, which refuses paths under /usr as reserved, so Proton in /usr/lib/beslintu/proton was invisible inside it. It moves to /var/lib/beslintu/proton (data the helper downloads and manages); a copy in the old place is moved once, not downloaded again. Amends 0031.

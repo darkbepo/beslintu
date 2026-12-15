@@ -6,7 +6,10 @@ GAMES=/usr/lib/beslintu/games
 HEROIC_REPO=${HEROIC_REPO:-https://github.com/Heroic-Games-Launcher/HeroicGamesLauncher}
 UMU_REPO=${UMU_REPO:-https://github.com/Open-Wine-Components/umu-launcher}
 PROTON_REPO=${PROTON_REPO:-https://github.com/GloriousEggroll/proton-ge-custom}
-PROTON_DIR=/usr/lib/beslintu/proton      # current -> GE-Proton<version>/
+# Outside /usr: umu runs Proton in Steam's container (steamrt4), which won't
+# take in anything under /usr ("reserved by the container framework").
+PROTON_DIR=/var/lib/beslintu/proton      # current -> GE-Proton<version>/
+OLD_PROTON_DIR=/usr/lib/beslintu/proton  # where it was before 2026-12-15
 PROTON_CACHE=/var/cache/beslintu/proton  # downloads (too big for /tmp)
 
 # i386 is needed by Steam and by 32-bit graphics libraries. Turned on once,
@@ -70,6 +73,15 @@ games_umu(){
 # per user through GitHub's API, which some networks refuse.
 games_proton(){
   local tag url sum f new
+  # Machines from before: move the copy already there (no new download).
+  if [ -d "$OLD_PROTON_DIR" ]; then
+    mkdir -p "${PROTON_DIR%/*}"
+    if [ ! -e "$PROTON_DIR" ] && mv "$OLD_PROTON_DIR" "$PROTON_DIR"; then
+      log "proton moved to $PROTON_DIR"
+    else
+      rm -rf "$OLD_PROTON_DIR"
+    fi
+  fi
   tag=$(gh_latest_tag "$PROTON_REPO") || { log "proton: no answer from GitHub, will retry"; return 0; }
   case $tag in */*|.*|"") log "proton: odd release name '$tag'"; return 0 ;; esac
   if [ -d "$PROTON_DIR/$tag" ] && [ "$(readlink "$PROTON_DIR/current")" = "$tag" ]; then

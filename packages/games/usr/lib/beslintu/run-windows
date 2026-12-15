@@ -25,7 +25,11 @@ LOG = os.path.join(PREFIX, "beslintu-run.log")
 DATA = os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local", "share")
 MENU = os.path.join(DATA, "applications", "beslintu-windows")
 SELF = "/usr/lib/beslintu/run-windows"
-PROTON = os.environ.get("BESLINTU_PROTON", "/usr/lib/beslintu/proton/current")
+# Outside /usr: Steam's container (steamrt4) won't take in /usr paths. Until
+# the daily helper has moved it, the old place is used.
+PROTON = os.environ.get("BESLINTU_PROTON") or next(
+    (p for p in ("/var/lib/beslintu/proton/current", "/usr/lib/beslintu/proton/current")
+     if os.path.exists(p)), "/var/lib/beslintu/proton/current")
 QUICK_FAIL_S = 10  # a non-zero exit this soon means the program didn't start
 
 

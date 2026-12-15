@@ -399,7 +399,7 @@ check "controllers: Steam's rules let games use PlayStation, Xbox, Nintendo, 8Bi
 check "GameMode installed" bash -c 'dpkg -s gamemode && test -x /usr/games/gamemoderun'
 check "Heroic installed" bash -c 'dpkg -s heroic && test -s /usr/share/applications/heroic.desktop'
 check "umu-launcher installed" bash -c 'dpkg -s umu-launcher python3-umu-launcher && command -v umu-run'
-check "Proton installed from the newest release" bash -c '[ "$(readlink /usr/lib/beslintu/proton/current)" = GE-Proton11-1 ] && test -x /usr/lib/beslintu/proton/current/proton'
+check "Proton installed from the newest release" bash -c '[ "$(readlink /var/lib/beslintu/proton/current)" = GE-Proton11-1 ] && test -x /var/lib/beslintu/proton/current/proton'
 N0=$(grep -c ' install \| upgrade ' /var/log/dpkg.log)
 OUT=$($HELPER 2>&1); RC=$?
 if [ $RC -eq 0 ] && [ "$N0" -eq "$(grep -c ' install \| upgrade ' /var/log/dpkg.log)" ] \
@@ -407,11 +407,20 @@ if [ $RC -eq 0 ] && [ "$N0" -eq "$(grep -c ' install \| upgrade ' /var/log/dpkg.
   pass "games: nothing to do when current"; else fail "games: nothing to do when current"; echo "$OUT"; fi
 fake_proton GE-Proton11-2
 OUT=$($HELPER 2>&1)
-check "a newer Proton replaces the old one" bash -c '[ "$(readlink /usr/lib/beslintu/proton/current)" = GE-Proton11-2 ] && test -x /usr/lib/beslintu/proton/current/proton && ! test -e /usr/lib/beslintu/proton/GE-Proton11-1 && ! ls /var/cache/beslintu/proton/*.tar.gz'
+check "a newer Proton replaces the old one" bash -c '[ "$(readlink /var/lib/beslintu/proton/current)" = GE-Proton11-2 ] && test -x /var/lib/beslintu/proton/current/proton && ! test -e /var/lib/beslintu/proton/GE-Proton11-1 && ! ls /var/cache/beslintu/proton/*.tar.gz'
 fake_proton GE-Proton11-3 bad
 OUT=$($HELPER 2>&1)
-if grep -q "doesn't match its checksum" <<<"$OUT" && [ "$(readlink /usr/lib/beslintu/proton/current)" = GE-Proton11-2 ]; then pass "a Proton download with the wrong checksum is refused"
+if grep -q "doesn't match its checksum" <<<"$OUT" && [ "$(readlink /var/lib/beslintu/proton/current)" = GE-Proton11-2 ]; then pass "a Proton download with the wrong checksum is refused"
 else fail "a Proton download with the wrong checksum is refused"; grep proton <<<"$OUT"; fi
+# Machines from before 2026-12-15 kept Proton under /usr, which Steam's
+# container (steamrt4) won't take in: the copy there moves, no download.
+mv /var/lib/beslintu/proton /usr/lib/beslintu/proton
+OUT=$($HELPER 2>&1)
+if [ "$(readlink /var/lib/beslintu/proton/current)" = GE-Proton11-2 ] && test -x /var/lib/beslintu/proton/current/proton && ! test -e /usr/lib/beslintu/proton \
+   && grep -q "proton moved to /var/lib/beslintu/proton" <<<"$OUT" && grep -q "proton GE-Proton11-2 is up to date" <<<"$OUT"; then
+  pass "Proton from the old place (/usr) is moved to /var/lib, not downloaded again"
+else fail "Proton from the old place (/usr) is moved to /var/lib, not downloaded again"; grep proton <<<"$OUT"; fi
+check "Windows programs run with the Proton outside /usr" grep -q '"/var/lib/beslintu/proton/current"' /usr/lib/beslintu/run-windows
 fake_proton GE-Proton11-2
 OUT=$(HEROIC_REPO=http://127.0.0.1:9/x UMU_REPO=http://127.0.0.1:9/x PROTON_REPO=http://127.0.0.1:9/x $HELPER 2>&1); RC=$?
 if [ $RC -eq 0 ] && [ "$(grep -c 'no answer from GitHub' <<<"$OUT")" -ge 3 ]; then pass "games: exits 0 when GitHub can't be reached"
@@ -446,12 +455,12 @@ check "one terminal in the menu: Steam's xterm is hidden, still runs" bash -c 'd
 check "games: launchers the user removed (Heroic, Steam) stay removed" bash -c 'for p in heroic steam-launcher; do ! dpkg -s $p 2>/dev/null | grep -q "Status: install ok installed" || exit 1; done'
 apt-get remove -y beslintu-games >/dev/null 2>&1
 $HELPER >/dev/null 2>&1
-check "removing beslintu-games keeps umu-launcher and Proton; it isn't put back" bash -c '! dpkg -s beslintu-games 2>/dev/null | grep -q "Status: install ok installed" && dpkg -s umu-launcher >/dev/null && test -x /usr/lib/beslintu/proton/current/proton && ! test -e /usr/lib/beslintu/run-windows'
+check "removing beslintu-games keeps umu-launcher and Proton; it isn't put back" bash -c '! dpkg -s beslintu-games 2>/dev/null | grep -q "Status: install ok installed" && dpkg -s umu-launcher >/dev/null && test -x /var/lib/beslintu/proton/current/proton && ! test -e /usr/lib/beslintu/run-windows'
 check "removing beslintu-games shows xterm in the menu again" bash -c '! dpkg -s xterm >/dev/null 2>&1 || test -e /usr/share/applications/debian-xterm.desktop'
 check "beslintu-desktop stays installed without beslintu-games" bash -c 'dpkg -s beslintu-desktop | grep -q "Status: install ok installed"'
 check "apt still works without beslintu-games" apt-get update -qq
 apt-get purge -y beslintu-games >/dev/null 2>&1
-check "purged: Beslintu's Proton copy and the runner's settings gone" bash -c '! ls /usr/lib/beslintu/proton /var/cache/beslintu/proton /etc/xdg/mimeapps.list /etc/apt/apt.conf.d/52beslintu-games-unattended /etc/apparmor.d/beslintu-umu-run 2>/dev/null'
+check "purged: Beslintu's Proton copy and the runner's settings gone" bash -c '! ls /var/lib/beslintu/proton /var/cache/beslintu/proton /etc/xdg/mimeapps.list /etc/apt/apt.conf.d/52beslintu-games-unattended /etc/apparmor.d/beslintu-umu-run 2>/dev/null'
 fi
 
 if dpkg -s beslintu-look >/dev/null 2>&1; then

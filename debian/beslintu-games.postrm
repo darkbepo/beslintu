@@ -9,7 +9,7 @@ if [ "$1" = purge ]; then
      ! systemd-detect-virt --container --quiet 2>/dev/null; then
     echo "profile beslintu-umu-run {}" | apparmor_parser -R >/dev/null 2>&1 || true
   fi
-  rm -rf /usr/lib/beslintu/proton /var/cache/beslintu/proton
+  rm -rf /var/lib/beslintu/proton /usr/lib/beslintu/proton /var/cache/beslintu/proton
   rmdir /var/cache/beslintu 2>/dev/null || true
 fi
 if [ "$1" = remove ] || [ "$1" = purge ]; then

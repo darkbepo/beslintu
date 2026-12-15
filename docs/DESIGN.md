@@ -107,7 +107,9 @@ receives them as ordinary system updates.
   adds the repo and apt keeps it current; unattended-upgrades allows Valve's
   origin); install Heroic and umu-launcher from their GitHub release `.deb`s
   and keep them current; keep one GE-Proton per machine in
-  `/usr/lib/beslintu/proton/current` (checked against its release checksum);
+  `/var/lib/beslintu/proton/current` (checked against its release checksum;
+  not under `/usr`, which Steam's container, steamrt4, won't take in; a copy
+  in the old `/usr/lib/beslintu/proton` is moved there once);
   add `libnvidia-gl-<N>:i386` where the NVIDIA driver's amd64 half is
   installed. Newest releases come from GitHub's releases-page redirect, not
   its API. `run-windows`, the default app for `.exe` and `.msi`, runs a file
