@@ -113,8 +113,8 @@ export function controllerIndex(nick) {
 
 // What the controller does in desktop mode, as the page lists it.
 export const DESKTOP_MAP = [
-    ['Right stick', 'Moves the pointer'], ['Left stick', 'Scrolls'],
-    ['A or right trigger', 'Click'], ['B or left trigger', 'Right-click'],
-    ['X', 'On-screen keyboard'], ['Y', 'Enter'], ['D-pad', 'Arrow keys'],
-    ['View', 'Escape'], ['Menu', 'App overview'], ['Bumpers', 'Switch windows'],
+    ['Right stick', 'Moves the pointer'], ['D-pad or left stick', 'Arrow keys: pick things'],
+    ['A', 'Opens what is picked, or clicks after the pointer moved'], ['Right trigger', 'Click'],
+    ['B or left trigger', 'Right-click'], ['X', 'On-screen keyboard'], ['Y', 'Enter'],
+    ['View', 'Escape'], ['Menu', 'App grid'], ['Bumpers', 'Switch windows'],
 ];

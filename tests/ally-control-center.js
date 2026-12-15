@@ -79,8 +79,8 @@ check('controller: modes in order', M.CONTROLLER_MODES.map(m => m[0]), ['auto', 
 check('controller: index of each', ['auto', 'desktop', 'game'].map(M.controllerIndex), [0, 1, 2]);
 check('controller: unknown shows as Automatic', M.controllerIndex('odd'), 0);
 check('controller: the desktop table has every control',
-    M.DESKTOP_MAP.map(r => r[0]), ['Right stick', 'Left stick', 'A or right trigger', 'B or left trigger',
-        'X', 'Y', 'D-pad', 'View', 'Menu', 'Bumpers']);
+    M.DESKTOP_MAP.map(r => r[0]), ['Right stick', 'D-pad or left stick', 'A', 'Right trigger',
+        'B or left trigger', 'X', 'Y', 'View', 'Menu', 'Bumpers']);
 
 print(failed ? `${failed} FAILED` : 'ALL PASSED');
 system.exit(failed ? 1 : 0);

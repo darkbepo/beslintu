@@ -7,11 +7,13 @@
 # plugged in is removable and left alone) is grabbed, so nothing else reads
 # it, and a virtual mouse and keyboard (uinput) follow this table:
 #   right stick  pointer, faster the further it is pushed
-#   left stick   scroll
-#   A, RT        click            B, LT   right-click
+#   left stick   arrow keys, like the d-pad (held: the keys repeat)
+#   A            Enter after the d-pad or left stick picked something,
+#                a click after the pointer moved
+#   RT           click            B, LT   right-click
 #   X            on-screen keyboard (Beslintu's keyboard-toggle)
 #   Y            Enter            View    Escape
-#   d-pad        arrow keys       Menu    overview (Super)
+#   d-pad        arrow keys       Menu    the app grid (Super+A)
 #   RB, LB       next / previous window (Alt+Tab, Alt held until 0.8 s
 #                after the last bumper, or A picks the window at once)
 # Game mode: the grab is let go and nothing is sent; games get the pad as an
@@ -36,21 +38,20 @@ ABS_HAT0X, ABS_HAT0Y = 16, 17
 BTN_LEFT, BTN_RIGHT = 0x110, 0x111
 KEY_ESC, KEY_TAB, KEY_ENTER, KEY_LEFTSHIFT, KEY_LEFTALT = 1, 15, 28, 42, 56
 KEY_UP, KEY_LEFT, KEY_RIGHT, KEY_DOWN, KEY_LEFTMETA = 103, 105, 106, 108, 125
+KEY_A = 30
 REL_X, REL_Y, REL_HWHEEL, REL_WHEEL = 0, 1, 6, 8
 REL_WHEEL_HI_RES, REL_HWHEEL_HI_RES = 11, 12
 
 OUT_KEYS = [BTN_LEFT, BTN_RIGHT, KEY_ESC, KEY_TAB, KEY_ENTER, KEY_LEFTSHIFT,
-            KEY_LEFTALT, KEY_UP, KEY_LEFT, KEY_RIGHT, KEY_DOWN, KEY_LEFTMETA]
+            KEY_LEFTALT, KEY_UP, KEY_LEFT, KEY_RIGHT, KEY_DOWN, KEY_LEFTMETA, KEY_A]
 OUT_RELS = [REL_X, REL_Y, REL_HWHEEL, REL_WHEEL, REL_WHEEL_HI_RES, REL_HWHEEL_HI_RES]
 
-BUTTONS = {BTN_A: BTN_LEFT, BTN_B: BTN_RIGHT, BTN_Y: KEY_ENTER,
-           BTN_SELECT: KEY_ESC, BTN_START: KEY_LEFTMETA}
+BUTTONS = {BTN_B: BTN_RIGHT, BTN_Y: KEY_ENTER, BTN_SELECT: KEY_ESC}
 TRIGGERS = {ABS_RZ: BTN_LEFT, ABS_Z: BTN_RIGHT}
 STICK_MAX = 32767
 DEAD = 0.15              # of a full push, round the centre
 POINTER = 1200.0         # pointer units per second at a full push
-SCROLL = 12.0            # wheel notches per second at a full push
-NOTCH = 120              # hi-res wheel units per notch
+ARROW_ON, ARROW_OFF = 0.5, 0.35   # of a full push: the left stick's arrow key down, up
 TRIGGER_ON, TRIGGER_OFF = 100, 60   # of 255
 SWITCH_HOLD = 0.8        # s Alt stays held after the last bumper
 VENDOR, PRODUCT = "045e", "028e"
@@ -70,8 +71,8 @@ def stick(x, y):
 
 class Pad:
     """The pad's events in, the virtual mouse and keyboard out (sink.key,
-    sink.rel, sink.syn, sink.osk). tick(now) moves the pointer and scrolls;
-    the caller runs it often while busy() is true."""
+    sink.rel, sink.syn, sink.osk). tick(now) moves the pointer; the caller
+    runs it often while busy() is true."""
 
     def __init__(self, sink):
         self.sink = sink
@@ -79,8 +80,11 @@ class Pad:
         self.axes = {}
         self.held = {}        # out code -> set of what holds it
         self.trigger = {}     # ABS_Z / ABS_RZ -> pressed
-        self.rest = [0.0, 0.0, 0.0, 0.0]   # fractions of x, y, h-wheel, v-wheel
+        self.rest = [0.0, 0.0]   # fractions of the pointer's x, y
         self.last = None      # time of the last tick
+        self.picked = False   # the d-pad or left stick was used last (A is Enter)
+        self.a_out = None     # what A is holding down
+        self.lstick = None    # the left stick's arrow key down
         self.switch_until = None
         self.swallow_a = False
 
@@ -107,8 +111,9 @@ class Pad:
         self.sink.syn()
         self.trigger.clear()
         self.axes.clear()
-        self.rest = [0.0, 0.0, 0.0, 0.0]
+        self.rest = [0.0, 0.0]
         self.switch_until = None
+        self.a_out = self.lstick = None
 
     # -- mode
     def set_desktop(self, on):
@@ -131,7 +136,18 @@ class Pad:
             if code == BTN_A and value == 0 and self.swallow_a:
                 self.swallow_a = False
                 return
-            if code in BUTTONS and value in (0, 1):
+            if code == BTN_A and value == 1:
+                self.a_out = KEY_ENTER if self.picked else BTN_LEFT
+                self._hold("a", self.a_out, True)
+            elif code == BTN_A and value == 0 and self.a_out:
+                self._hold("a", self.a_out, False)
+                self.a_out = None
+            elif code == BTN_START and value == 1:
+                self.sink.key(KEY_LEFTMETA, True)
+                self._tap(KEY_A)
+                self.sink.key(KEY_LEFTMETA, False)
+                self.sink.syn()
+            elif code in BUTTONS and value in (0, 1):
                 self._hold(("button", code), BUTTONS[code], value == 1)
             elif code == BTN_X and value == 1:
                 self.sink.osk()
@@ -144,13 +160,35 @@ class Pad:
                 self.trigger[code] = on
                 self._hold(("trigger", code), TRIGGERS[code], on)
             elif code == ABS_HAT0X:
+                self.picked = self.picked or value != 0
                 self._hold("hat", KEY_LEFT, value < 0)
                 self._hold("hat", KEY_RIGHT, value > 0)
             elif code == ABS_HAT0Y:
+                self.picked = self.picked or value != 0
                 self._hold("hat", KEY_UP, value < 0)
                 self._hold("hat", KEY_DOWN, value > 0)
-            elif code in (ABS_X, ABS_Y, ABS_RX, ABS_RY):
+            elif code in (ABS_RX, ABS_RY):
                 self.axes[code] = value
+            elif code in (ABS_X, ABS_Y):
+                self.axes[code] = value
+                self._left_stick()
+
+    def _left_stick(self):
+        """The left stick as the d-pad: the arrow key of the way it leans
+        most, down past half a push, up again under a third."""
+        x, y = self.axes.get(ABS_X, 0) / STICK_MAX, self.axes.get(ABS_Y, 0) / STICK_MAX
+        m = math.hypot(x, y)
+        if abs(x) > abs(y):
+            key = KEY_RIGHT if x > 0 else KEY_LEFT
+        else:
+            key = KEY_DOWN if y > 0 else KEY_UP
+        if self.lstick is not None and (m < ARROW_OFF or key != self.lstick and m >= ARROW_ON):
+            self._hold("lstick", self.lstick, False)
+            self.lstick = None
+        if self.lstick is None and m >= ARROW_ON:
+            self.lstick = key
+            self.picked = True
+            self._hold("lstick", key, True)
 
     def _switch(self, back, now):
         if not self.held.get(KEY_LEFTALT):
@@ -171,8 +209,7 @@ class Pad:
     def busy(self):
         if not self.desktop:
             return False
-        moving = any(stick(self.axes.get(a, 0), self.axes.get(b, 0)) != (0.0, 0.0)
-                     for a, b in ((ABS_RX, ABS_RY), (ABS_X, ABS_Y)))
+        moving = stick(self.axes.get(ABS_RX, 0), self.axes.get(ABS_RY, 0)) != (0.0, 0.0)
         return moving or self.switch_until is not None
 
     def tick(self, now):
@@ -183,34 +220,18 @@ class Pad:
         dt = 0.0 if self.last is None else min(now - self.last, 0.1)
         self.last = now
         px, py = stick(self.axes.get(ABS_RX, 0), self.axes.get(ABS_RY, 0))
-        sx, sy = stick(self.axes.get(ABS_X, 0), self.axes.get(ABS_Y, 0))
-        # Pushing the stick up scrolls up (wheel +); stick up is negative.
-        want = [px * POINTER * dt, py * POINTER * dt,
-                sx * SCROLL * NOTCH * dt, -sy * SCROLL * NOTCH * dt]
-        sent = False
         out = []
-        for i, w in enumerate(want):
+        for i, w in enumerate((px * POINTER * dt, py * POINTER * dt)):
             self.rest[i] = self.rest[i] + w if w else 0.0
             n = int(self.rest[i])
             self.rest[i] -= n
             out.append(n)
         if out[0] or out[1]:
+            self.picked = False      # the pointer moved: A clicks again
             if out[0]:
                 self.sink.rel(REL_X, out[0])
             if out[1]:
                 self.sink.rel(REL_Y, out[1])
-            sent = True
-        for i, hi, lo in ((2, REL_HWHEEL_HI_RES, REL_HWHEEL), (3, REL_WHEEL_HI_RES, REL_WHEEL)):
-            if out[i]:
-                self.sink.rel(hi, out[i])
-                # Old-style notches for programs that read only those.
-                total = self.axes.get(("wheel", i), 0) + out[i]
-                notches = int(total / NOTCH)
-                self.axes[("wheel", i)] = total - notches * NOTCH
-                if notches:
-                    self.sink.rel(lo, notches)
-                sent = True
-        if sent:
             self.sink.syn()
 
 

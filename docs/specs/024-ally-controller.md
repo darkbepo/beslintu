@@ -17,11 +17,14 @@ modes either.
 ## Solution
 Two modes, switched automatically:
 - **Desktop mode** (no game in front): the controller works the system. Right
-  stick moves the pointer (faster the further it is pushed), left stick
-  scrolls, A or right trigger clicks, B or left trigger right-clicks, X opens
-  the on-screen keyboard, Y is Enter, the d-pad is the arrow keys, View is
-  Escape, Menu opens the overview (Super), the bumpers switch windows
-  (Alt+Tab). Games and other programs don't see these presses.
+  stick moves the pointer (faster the further it is pushed), the d-pad and
+  left stick are the arrow keys, A opens what they picked (Enter) or clicks
+  after the pointer moved, right trigger clicks, B or left trigger
+  right-clicks, X opens the on-screen keyboard, Y is Enter, View is Escape,
+  Menu opens the app grid (Super+A), the bumpers switch windows (Alt+Tab).
+  Games and other programs don't see these presses. (Changed after the first
+  Ally try: the left stick only scrolled, A clicked away from what the d-pad
+  picked, and the overview had nothing to pick.)
 - **Game mode** (a game window in front): games get the untouched Xbox
   controller, exactly as today.
 

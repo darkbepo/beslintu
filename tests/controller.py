@@ -55,9 +55,8 @@ def press(pad, code):
 
 
 # -- the table: buttons
-for name, button, out in [("A clicks", C.BTN_A, C.BTN_LEFT), ("B right-clicks", C.BTN_B, C.BTN_RIGHT),
-                          ("Y is Enter", C.BTN_Y, C.KEY_ENTER), ("View is Escape", C.BTN_SELECT, C.KEY_ESC),
-                          ("Menu is Super", C.BTN_START, C.KEY_LEFTMETA)]:
+for name, button, out in [("A clicks at first", C.BTN_A, C.BTN_LEFT), ("B right-clicks", C.BTN_B, C.BTN_RIGHT),
+                          ("Y is Enter", C.BTN_Y, C.KEY_ENTER), ("View is Escape", C.BTN_SELECT, C.KEY_ESC)]:
     pad, s = fresh()
     press(pad, button)
     check(name, s.keys() == [(out, True), (out, False)], s.keys())
@@ -65,6 +64,38 @@ for name, button, out in [("A clicks", C.BTN_A, C.BTN_LEFT), ("B right-clicks", 
 pad, s = fresh()
 pad.event(C.EV_KEY, C.BTN_A, 1)
 check("held A holds the click (drag)", s.keys() == [(C.BTN_LEFT, True)], s.keys())
+
+pad, s = fresh()
+press(pad, C.BTN_START)
+check("Menu opens the app grid (Super+A)", s.keys() == [(C.KEY_LEFTMETA, True), (C.KEY_A, True), (C.KEY_A, False), (C.KEY_LEFTMETA, False)], s.keys())
+
+# A follows what was used last: Enter after picking with the d-pad or left
+# stick, a click after the pointer moved.
+pad, s = fresh()
+pad.event(C.EV_ABS, C.ABS_HAT0X, 1); pad.event(C.EV_ABS, C.ABS_HAT0X, 0)
+s.out.clear(); press(pad, C.BTN_A)
+check("A after the d-pad opens what is picked (Enter)", s.keys() == [(C.KEY_ENTER, True), (C.KEY_ENTER, False)], s.keys())
+s.out.clear(); press(pad, C.BTN_A)
+check("  and again", s.keys() == [(C.KEY_ENTER, True), (C.KEY_ENTER, False)], s.keys())
+pad.event(C.EV_ABS, C.ABS_RX, 32767)
+for i in range(20):
+    pad.tick(i * 0.01)
+pad.event(C.EV_ABS, C.ABS_RX, 0)
+s.out.clear(); press(pad, C.BTN_A)
+check("A after the pointer moved clicks", s.keys() == [(C.BTN_LEFT, True), (C.BTN_LEFT, False)], s.keys())
+pad.event(C.EV_ABS, C.ABS_Y, 32767); pad.event(C.EV_ABS, C.ABS_Y, 0)
+s.out.clear(); press(pad, C.BTN_A)
+check("A after the left stick opens what is picked", s.keys() == [(C.KEY_ENTER, True), (C.KEY_ENTER, False)], s.keys())
+pad, s = fresh()
+pad.event(C.EV_KEY, C.BTN_A, 1)
+pad.event(C.EV_ABS, C.ABS_HAT0Y, 1)
+pad.event(C.EV_KEY, C.BTN_A, 0)
+check("A held across a d-pad press lets go of what it pressed (the click)",
+      [k for k in s.keys() if k[0] == C.BTN_LEFT] == [(C.BTN_LEFT, True), (C.BTN_LEFT, False)], s.keys())
+pad, s = fresh()
+pad.event(C.EV_ABS, C.ABS_HAT0X, 1); pad.event(C.EV_ABS, C.ABS_HAT0X, 0)
+s.out.clear(); pad.event(C.EV_ABS, C.ABS_RZ, 255); pad.event(C.EV_ABS, C.ABS_RZ, 0)
+check("the right trigger always clicks", s.keys() == [(C.BTN_LEFT, True), (C.BTN_LEFT, False)], s.keys())
 
 pad, s = fresh()
 press(pad, C.BTN_X)
@@ -151,13 +182,29 @@ check("half a push is much slower than half speed (the curve)", 50 < half < 300,
 pad, s = run_stick(C.ABS_RX, C.ABS_RY, 3000, -3000)
 check("a stick resting off centre (dead zone) doesn't move the pointer",
       s.rel_sum(C.REL_X) == 0 and s.rel_sum(C.REL_Y) == 0 and not pad.busy())
-pad, s = run_stick(C.ABS_X, C.ABS_Y, 0, -32767)
-check("left stick up scrolls up about 12 notches a second",
-      1300 <= s.rel_sum(C.REL_WHEEL_HI_RES) <= 1450 and 11 <= s.rel_sum(C.REL_WHEEL) <= 12,
-      (s.rel_sum(C.REL_WHEEL_HI_RES), s.rel_sum(C.REL_WHEEL)))
-check("  and doesn't move the pointer", s.rel_sum(C.REL_X) == 0 and s.rel_sum(C.REL_Y) == 0)
+# left stick: arrow keys like the d-pad
+pad, s = fresh()
+pad.event(C.EV_ABS, C.ABS_Y, -10000)
+check("left stick a little up: nothing", s.keys() == [], s.keys())
+pad.event(C.EV_ABS, C.ABS_Y, -20000)
+check("left stick past half up: Up held (the system repeats it)", s.keys() == [(C.KEY_UP, True)], s.keys())
+pad.event(C.EV_ABS, C.ABS_Y, -13000)
+check("  eased back a little: still held", s.keys() == [(C.KEY_UP, True)], s.keys())
+pad.event(C.EV_ABS, C.ABS_Y, -5000)
+check("  let go: Up let go", s.keys() == [(C.KEY_UP, True), (C.KEY_UP, False)], s.keys())
+pad, s = fresh()
+pad.event(C.EV_ABS, C.ABS_X, 30000); pad.event(C.EV_ABS, C.ABS_Y, 10000)
+check("left stick right and a bit down: Right only", s.keys() == [(C.KEY_RIGHT, True)], s.keys())
+pad.event(C.EV_ABS, C.ABS_X, 5000); pad.event(C.EV_ABS, C.ABS_Y, 30000)
+check("  swung to down: Right let go, Down held", s.keys() == [(C.KEY_RIGHT, True), (C.KEY_RIGHT, False), (C.KEY_DOWN, True)], s.keys())
+pad, s = fresh()
+pad.event(C.EV_ABS, C.ABS_HAT0Y, 1)
+pad.event(C.EV_ABS, C.ABS_Y, 30000)
+pad.event(C.EV_ABS, C.ABS_HAT0Y, 0)
+check("d-pad and left stick both down: Down held until both let go", s.keys() == [(C.KEY_DOWN, True)], s.keys())
 pad, s = run_stick(C.ABS_X, C.ABS_Y, 32767, 0)
-check("left stick right scrolls sideways", s.rel_sum(C.REL_HWHEEL_HI_RES) > 1300, s.rel_sum(C.REL_HWHEEL_HI_RES))
+check("left stick doesn't move the pointer or scroll",
+      s.rel_sum(C.REL_X) == 0 and s.rel_sum(C.REL_Y) == 0 and s.rel_sum(C.REL_WHEEL) == 0 and not pad.busy())
 pad, _ = run_stick(C.ABS_RX, C.ABS_RY, 32767, 0)
 check("busy while a stick is pushed", pad.busy())
 pad.event(C.EV_ABS, C.ABS_RX, 0)
@@ -167,11 +214,12 @@ check("not busy once it is back", not pad.busy())
 pad, s = fresh()
 pad.event(C.EV_KEY, C.BTN_A, 1)
 pad.event(C.EV_ABS, C.ABS_HAT0X, 1)
+pad.event(C.EV_ABS, C.ABS_Y, 32767)
 pad.event(C.EV_KEY, C.BTN_TR, 1, now=0)
 s.out.clear()
 pad.set_desktop(False)
 check("into game mode: everything held is let go",
-      sorted(s.keys()) == sorted([(C.BTN_LEFT, False), (C.KEY_RIGHT, False), (C.KEY_LEFTALT, False)]), s.keys())
+      sorted(s.keys()) == sorted([(C.BTN_LEFT, False), (C.KEY_RIGHT, False), (C.KEY_DOWN, False), (C.KEY_LEFTALT, False)]), s.keys())
 s.out.clear()
 press(pad, C.BTN_A)
 press(pad, C.BTN_X)
