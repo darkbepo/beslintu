@@ -1,6 +1,6 @@
 # 025: Parsec client works on every Beslintu PC
 
-Status: ready-for-agent
+Status: in-progress
 Blocked by: None
 Milestone: M17
 Goals: G6, G1, G2
@@ -72,7 +72,7 @@ on the home network (network 3.5 ms, decode 4.4 ms on average).
 - 4:4:4 colour, which needs software FFmpeg features Parsec asks for
   separately.
 
-## Tickets (after approval)
+## Tickets (approved 2026-12-16)
 01. Shim, wrapper, diversion and package (`beslintu-parsec`), with the build and container tests.
 02. Release to testing; the X13 updates by itself and connects; then stable; docs (decision, README, M17).
 
