@@ -162,8 +162,17 @@ export default class GjsOskExtension extends Extension {
                 // Beslintu: the keyboard has no parent while the shell shuts down.
                 this.Keyboard.get_parent()?.set_child_at_index(this.Keyboard, this.Keyboard.get_parent().get_n_children() - 1);
                 this.Keyboard.set_child_at_index(this.Keyboard.box, this.Keyboard.get_n_children() - 1);
+                // Beslintu: only where the app wants typing (see open_interval's comment below).
+                const focused = Main.inputMethod.currentFocus != null && Main.inputMethod.currentFocus.is_focused();
+                if (!focused) {
+                    this._beslintuWant = false;
+                    this._beslintuCursor = null;   // the next field's is not this one's
+                } else if (this._beslintuTapInText()) {
+                    this._beslintuWant = true;
+                    this.Keyboard.closedFromButton = false;
+                }
                 if (!this.Keyboard.openedFromButton && this.lastInputMethod) {
-                    if (Main.inputMethod.currentFocus != null && Main.inputMethod.currentFocus.is_focused() && !this.Keyboard.closedFromButton) {
+                    if (focused && this._beslintuWant && !this.Keyboard.closedFromButton) {
                         this._openKeyboard();
                     } else if (!this.Keyboard.closedFromButton && !this.Keyboard._dragging) {
                         this._closeKeyboard();
@@ -177,13 +186,40 @@ export default class GjsOskExtension extends Extension {
         // Beslintu: Shell 50 no longer emits the stage's "event" signal, so the
         // last input device comes from the backend, as GNOME's own keyboard does.
         // Keyboards are ignored: the on-screen keyboard types through one.
-        // Beslintu: after the keyboard was closed with its X, a new touch while a
-        // text field still has focus (tapping that field again) brings it back.
-        // Apps don't all ask for the keyboard again on such a tap; Brave doesn't.
-        this.retapConnect = global.stage.connect("captured-event", (_stage, event) => {
-            if (event.type() === Clutter.EventType.TOUCH_BEGIN && this.Keyboard != null && !this.Keyboard.opened &&
-                this.Keyboard.closedFromButton && Main.inputMethod.currentFocus?.is_focused())
+        // Beslintu: the keyboard opens where the app wants typing, not on any
+        // touch while some text box has focus (qBittorrent's filter box kept
+        // it opening on every tap in its list; scrolling text opened it too).
+        // The app wants it when it asks (GTK does on a tap in a text box) or
+        // when a tap, not a scroll, lands in the text (Qt and Brave don't
+        // ask): see _beslintuTapInText.
+        // Kept when the keyboard is rebuilt, which can fall right on a tap
+        // (after an unlock), or that tap would be lost.
+        this._beslintuWant ??= false;
+        this._beslintuTap ??= null;
+        this._beslintuCursor ??= null;
+        this.panelConnect = Main.inputMethod.connect("input-panel-state", (_m, state) => {
+            this._beslintuWant = state !== Clutter.InputPanelState.OFF;
+            if (this._beslintuWant && this.Keyboard != null)
                 this.Keyboard.closedFromButton = false
+        })
+        this.cursorConnect = Main.inputMethod.connect("cursor-location-changed", (_m, rect) => {
+            this._beslintuCursor = {y: rect.origin.y, h: rect.size.height};
+        })
+        this.retapConnect = global.stage.connect("captured-event", (_stage, event) => {
+            const type = event.type();
+            if (type === Clutter.EventType.TOUCH_BEGIN) {
+                // A touch on the keyboard itself is not one in the app. Asked
+                // now: its X closes it before the finger lifts.
+                const on = global.stage.get_event_actor(event);
+                const [x, y] = event.get_coords();
+                this._beslintuDown = on && this.Keyboard?.contains(on) ? null : {x, y};
+            } else if (type === Clutter.EventType.TOUCH_END && this._beslintuDown) {
+                const [x, y] = event.get_coords();
+                const d = this._beslintuDown;
+                this._beslintuDown = null;
+                if (Math.hypot(x - d.x, y - d.y) < 24)
+                    this._beslintuTap = {x: d.x, y: d.y, t: GLib.get_monotonic_time()};
+            }
             return Clutter.EVENT_PROPAGATE
         })
         this.tapConnect = global.backend.connect("last-device-changed", (_backend, device) => {
@@ -201,6 +237,44 @@ export default class GjsOskExtension extends Extension {
         if (this.retapConnect && GObject.signal_handler_is_connected(global.stage, this.retapConnect))
             global.stage.disconnect(this.retapConnect)
         this.retapConnect = null
+        for (const id of [this.panelConnect, this.cursorConnect])
+            if (id && GObject.signal_handler_is_connected(Main.inputMethod, id))
+                Main.inputMethod.disconnect(id)
+        this.panelConnect = this.cursorConnect = null
+    }
+
+    // Beslintu: a tap (not a scroll) in the focused text, judged once the app
+    // had a moment to move its focus and cursor:
+    // - the shell's own fields (search): a tap inside the field;
+    // - browsers: any tap that leaves a text box focused, as they drop the
+    //   focus on a tap anywhere else, and say nothing about a tap in the empty
+    //   part of a big text box;
+    // - other apps: a tap on the text cursor's line, as Qt keeps the focus in
+    //   a text box while a list is tapped. No position known: yes.
+    _beslintuTapInText() {
+        const tap = this._beslintuTap;
+        if (!tap)
+            return false;
+        const age = GLib.get_monotonic_time() - tap.t;
+        if (age < 250000)
+            return false;
+        this._beslintuTap = null;
+        if (age > 1500000)
+            return false;
+        const text = global.stage.key_focus;
+        if (text instanceof Clutter.Text) {
+            const field = text.get_parent() instanceof St.Entry ? text.get_parent() : text;
+            const [x, y] = field.get_transformed_position(), [w, h] = field.get_transformed_size();
+            return tap.x >= x && tap.x <= x + w && tap.y >= y && tap.y <= y + h;
+        }
+        const win = global.display.focus_window;
+        const app = win && Shell.WindowTracker.get_default().get_window_app(win);
+        if (app?.get_app_info()?.get_categories()?.split(';').includes('WebBrowser'))
+            return true;
+        const c = this._beslintuCursor;
+        if (!c || c.h <= 0)
+            return true;
+        return tap.y >= c.y - 48 && tap.y <= c.y + c.h + 48;
     }
 
     fail(error, method = null, instance = null) {

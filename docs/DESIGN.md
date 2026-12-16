@@ -210,7 +210,11 @@ receives them as ordinary system updates.
   Wayland. On a touch screen it
   also opens when a text field is tapped (the last input device, as GNOME's
   own keyboard tracks it), also on the lock and login screens, and stays on
-  through lock and unlock (spec 019). Closed with its X, it comes back when
+  through lock and unlock (spec 019). It opens when the app asks for it, or on
+  a tap (not a scroll) in the text: inside a shell field, anywhere that leaves
+  a text box focused in a browser, on the text cursor's line in other apps. So
+  tapping a list while a filter box has the focus leaves it closed (decision
+  0067). Closed with its X, it comes back when
   the still-focused field is tapped again. It takes over from GNOME's built-in
   keyboard while it is on. Its keys use the red accent. It is sized for
   fingers: the compact layout, full width, 45 % of the screen's height. On

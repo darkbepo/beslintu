@@ -234,6 +234,34 @@ export default class X {
             return;
         }
 
+        if (GLib.getenv('SCENARIO') === 'osk-apps') {
+            // Read-only text (top) and a text box (bottom 200 px): the
+            // keyboard opens only where the app asks for it.
+            Main.inputMethod.connect('input-panel-state', (_m, st) => note(`app asked: panel ${st}`));
+            Main.inputMethod.connect('cursor-location-changed', (_m, r) =>
+                note(`cursor at ${Math.round(r.origin.x)},${Math.round(r.origin.y)} ${Math.round(r.size.width)}x${Math.round(r.size.height)}`));
+            const touch = Clutter.get_default_backend().get_default_seat()
+                .create_virtual_device(Clutter.InputDeviceType.TOUCHSCREEN_DEVICE);
+            const tap = part => {
+                const w = global.display.focus_window;
+                if (!w)
+                    return note('no window');
+                const r = w.get_frame_rect();
+                const y = part === 'text' ? r.y + r.height * 0.3 : r.y + r.height - 100;
+                note(`tap ${part} at ${Math.round(r.x + r.width / 2)},${Math.round(y)}`);
+                touch.notify_touch_down(GLib.get_monotonic_time(), 0, r.x + r.width / 2, y);
+                touch.notify_touch_up(GLib.get_monotonic_time() + 80000, 0);
+            };
+            const kb = () => !!Main.extensionManager.lookup('gjsosk@vishram1123.com')?.stateObj?.Keyboard?.opened;
+            at(16000, () => tap('text'));
+            at(18000, () => { note(`after tapping read-only text: keyboard=${kb()}`); shot('text'); });
+            at(18500, () => tap('box'));
+            at(20500, () => { note(`after tapping the text box: keyboard=${kb()}`); shot('after'); });
+            at(21000, () => tap('text'));
+            at(23000, () => { note(`after tapping read-only text again: keyboard=${kb()}`); shot('done'); });
+            return;
+        }
+
         if (GLib.getenv('SCENARIO') === 'brave') {
             // Does Brave tell the shell a text field has focus? The run script
             // opens a page whose only field has autofocus.
@@ -259,6 +287,9 @@ export default class X {
                 touch.notify_touch_down(GLib.get_monotonic_time(), 0, x, y);
                 touch.notify_touch_up(GLib.get_monotonic_time() + 80000, 0);
             };
+            Main.inputMethod.connect('input-panel-state', (_m, st) => note(`app asked: panel ${st}`));
+            Main.inputMethod.connect('cursor-location-changed', (_m, r) =>
+                note(`cursor at ${Math.round(r.origin.x)},${Math.round(r.origin.y)} ${Math.round(r.size.width)}x${Math.round(r.size.height)}`));
             const kb = () => Main.extensionManager.lookup('gjsosk@vishram1123.com')?.stateObj?.Keyboard;
             at(20000, tapField);
             at(23000, () => {
@@ -268,7 +299,17 @@ export default class X {
                 shot('after');
             });
             // Closed with its X, a tap on the still-focused field brings it back.
-            at(24000, () => { kb()?.close(); if (kb()) kb().closedFromButton = true; });
+            // The real X, by touch: the tap on it must not count as one in the page.
+            at(24000, () => {
+                const walk = a => a.has_style_class_name?.('close_btn') && a.is_mapped() ? a
+                    : a.get_children().reduce((found, c) => found ?? walk(c), null);
+                const x = kb() ? walk(kb()) : null;
+                if (!x)
+                    return note('X button: NOT FOUND');
+                const [bx, by] = x.get_transformed_position(), [bw, bh] = x.get_transformed_size();
+                touch.notify_touch_down(GLib.get_monotonic_time(), 0, bx + bw / 2, by + bh / 2);
+                touch.notify_touch_up(GLib.get_monotonic_time() + 80000, 0);
+            });
             at(26000, () => note(`closed with its X: ${kb()?.opened === false}`));
             at(26500, tapField);
             at(29500, () => { note(`opened again by a tap: ${!!kb()?.opened}`); shot('again'); });

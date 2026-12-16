@@ -449,3 +449,6 @@ The Ally's controller worked only in games. Handheld Daemon and InputPlumber add
 
 ## 0066: Beslintu's Proton lives in /var/lib, not /usr
 Windows programs stopped starting (exit 127): umu now runs Proton in Steam's steamrt4 container, which refuses paths under /usr as reserved, so Proton in /usr/lib/beslintu/proton was invisible inside it. It moves to /var/lib/beslintu/proton (data the helper downloads and manages); a copy in the old place is moved once, not downloaded again. Amends 0031.
+
+## 0067: The floating keyboard opens only where an app wants typing
+It opened on any touch while a text box had the focus, so taps in qBittorrent's list and scrolling text brought it up. Apps that ask for the keyboard are followed; the rest are judged by the tap: in the shell's own field, any tap that keeps a text box focused in a browser (browsers drop the focus elsewhere and report nothing for a tap in an empty part of a text box), and the text cursor's line in other apps. In another app, a tap far from the cursor may need a second tap on its line.

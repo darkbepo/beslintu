@@ -1,5 +1,5 @@
 #!/bin/bash
-# tests/headless-shell/run [keyboard|lock|brave|ssh|rename|desktop|fans|fans-bios|volume|names|clipboard|wallpaper|handheld|ally-app|buttons|quick|controller] [OUTDIR]: starts a throwaway
+# tests/headless-shell/run [keyboard|lock|brave|osk-apps|ssh|rename|desktop|fans|fans-bios|volume|names|clipboard|wallpaper|handheld|ally-app|buttons|quick|controller] [OUTDIR]: starts a throwaway
 # headless GNOME Shell (1280x800) with Beslintu's extensions and settings
 # straight from packages/, drives it with a helper extension and saves
 # before.png / after.png (and helper.txt) in OUTDIR. Needs gnome-shell on
@@ -10,6 +10,8 @@
 #             virtual touchscreen: a tap on the lock screen's password field
 #             opens it, and so does a tap on a text field after unlocking; no
 #             JS errors from it (spec 019).
+#   osk-apps: a GTK window with read-only text and a text box: a tap on the
+#             text leaves the floating keyboard shut, a tap on the box opens it
 #   brave:    Brave (the menu's way, own throwaway profile) on a page that is
 #             one big text field: Brave must report the focused field to the
 #             shell, and a touch tap on it must open the floating keyboard
@@ -175,6 +177,9 @@ EOS
   grep -h "JS ERROR" -A2 "$OUT/shell.log" | grep -i "beslintu\|desktop-items\|ssh-card\|status-card\|gjsosk\|fans@\|handheld@\|volume-boost\|full-names\|clipboard@\|living-wallpaper" || true
   case $SCENARIO in
     keyboard) grep -q "keyboard-visible=true" "$OUT/result.txt" ;;
+    osk-apps) grep -qx "after tapping read-only text: keyboard=false" "$OUT/helper.txt" &&
+              grep -qx "after tapping the text box: keyboard=true" "$OUT/helper.txt" &&
+              grep -qx "after tapping read-only text again: keyboard=false" "$OUT/helper.txt" ;;
     brave) grep -qx "text field reported: true" "$OUT/helper.txt" && grep -qx "keyboard opened by a tap: true" "$OUT/helper.txt" &&
            grep -qx "closed with its X: true" "$OUT/helper.txt" && grep -qx "opened again by a tap: true" "$OUT/helper.txt" ;;
     lock) ! { grep -h "JS ERROR" -A3 "$OUT/shell.log" | grep -q gjsosk; } &&
@@ -293,7 +298,7 @@ fi
 SCENARIO=$1 OUT=$2
 case $SCENARIO in
   keyboard|lock) EXT="'gjsosk@vishram1123.com'" ;;
-  brave) EXT="'gjsosk@vishram1123.com'" ;;
+  brave|osk-apps) EXT="'gjsosk@vishram1123.com'" ;;
   ssh|rename) EXT="'status-card@beslintu.github.io','ssh-card@beslintu.github.io','ding@rastersoft.com'" ;;
   desktop) EXT="'status-card@beslintu.github.io','ssh-card@beslintu.github.io','ding@rastersoft.com','desktop-items@beslintu.github.io'" ;;
   fans|fans-bios) EXT="'fans@beslintu.github.io'" ;;
@@ -348,6 +353,26 @@ if [ "$SCENARIO" = controller ]; then
   BESLINTU_SYS="$XDG_RUNTIME_DIR/sys" python3 "$REPO/packages/handheld/usr/lib/beslintu/handheld/controller" > "$OUT/controller.txt" 2>&1 & SND="$SND $!"
   WAYLAND_DISPLAY=wayland-0 gjs -c "imports.gi.versions.Gtk = '4.0'; const {Gtk, GLib} = imports.gi; Gtk.init();
     const w = new Gtk.Window({title: 'plain window'}); w.present(); new GLib.MainLoop(null, false).run();" > "$OUT/window.log" 2>&1 & SND="$SND $!"
+fi
+if [ "$SCENARIO" = osk-apps ]; then
+  # Read-only text above a text box, filling the screen (spec 019 follow-up:
+  # the keyboard opened for text that can only be read or scrolled).
+  WAYLAND_DISPLAY=wayland-0 gjs -c "imports.gi.versions.Gtk = '4.0'; const {Gtk, GLib} = imports.gi; Gtk.init();
+    const w = new Gtk.Window({title: 'osk apps'}); const box = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL});
+    const view = new Gtk.TextView({editable: false, cursor_visible: false, vexpand: true});
+    view.buffer.text = 'Read-only text. '.repeat(400);
+    const sw = new Gtk.ScrolledWindow({vexpand: true}); sw.set_child(view); box.append(sw);
+    const entry = new Gtk.Entry({height_request: 200}); box.append(entry);
+    w.set_child(box); w.maximize(); w.present(); view.grab_focus(); new GLib.MainLoop(null, false).run();" > "$OUT/window.log" 2>&1 & SND=$!
+fi
+if [ "$SCENARIO" = osk-apps ] && [ "${OSK_APP:-}" = qt ]; then
+  # The same in Qt, as qBittorrent is: a list above a text box.
+  kill $SND; WAYLAND_DISPLAY=wayland-0 QT_QPA_PLATFORM=wayland python3 -c "
+from PySide6.QtWidgets import QApplication, QWidget, QVBoxLayout, QListWidget, QLineEdit
+a = QApplication([]); w = QWidget(); w.setWindowTitle('osk apps'); l = QVBoxLayout(w)
+lst = QListWidget(); lst.addItems([f'Torrent {i}' for i in range(200)]); l.addWidget(lst, 1)
+e = QLineEdit(); e.setFixedHeight(200); l.addWidget(e)
+w.showMaximized(); lst.setFocus(); a.exec()" > "$OUT/window.log" 2>&1 & SND=$!
 fi
 if [ "$SCENARIO" = keyboard ]; then
   "$REPO/packages/look/usr/lib/beslintu/keyboard-toggle"
