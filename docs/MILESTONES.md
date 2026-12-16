@@ -79,3 +79,8 @@
 - Goals: G3, G2
 - Done when: Super+Shift+D and a Desktop Items tile in the top-right menu hide and show the desktop icons and cards on every Beslintu PC, remembered across logins (spec 022), on stable.
 - Status: active
+
+## M17: Remote play everywhere
+- Goals: G6, G1, G2
+- Done when: the Parsec client connects with video and sound on every Beslintu PC (spec 025), and every Beslintu PC can host Open Parsec, installed but off until someone signs in on it, guests allowed (later spec, after parsec-host M2), on stable.
+- Status: active
