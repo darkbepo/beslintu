@@ -251,6 +251,24 @@ rm -f /var/lib/beslintu/vendor-apps/parsec.etag
 OUT=$(DISCORD_URL=http://127.0.0.1:9/ PARSEC_URL=http://127.0.0.1:9/ $HELPER 2>&1); RC=$?
 if [ $RC -eq 0 ] && grep -q 'no answer' <<<"$OUT"; then pass "updater: exits 0 when offline"
 else fail "updater: exits 0 when offline"; echo "$OUT"; fi
+# Parsec's client with FFmpeg 8 (spec 025).
+PD=/usr/bin/parsecd
+elf(){ [ "$(head -c4 "$1" 2>/dev/null | od -An -c | tr -d ' ')" = 177ELF ]; }
+parsec_wrapped(){ [ "$(dpkg-divert --listpackage $PD)" = beslintu-parsec ] && elf $PD.vendor && ! elf $PD && grep -q 'exec /usr/bin/parsecd.vendor' $PD; }
+check "Parsec: beslintu-parsec installed (Recommends)" dpkg -s beslintu-parsec
+check "Parsec: its program diverted to parsecd.vendor, Beslintu's wrapper in its place" parsec_wrapped
+check "Parsec: FFmpeg 8 alone lacks avcodec_close" bash -c '[ "$(python3 /tests/parsec-shim.py)" = avcodec_close ]'
+check "Parsec: through the shim every function it needs is found" env LD_LIBRARY_PATH=/usr/lib/beslintu/parsec python3 /tests/parsec-shim.py
+shim_for_parsec_only(){ grep -qF 'LD_LIBRARY_PATH=/usr/lib/beslintu/parsec${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}' $PD && ! grep -rqs beslintu/parsec /etc/ld.so.conf /etc/ld.so.conf.d; }
+check "Parsec: the wrapper puts the shim first, for Parsec only" shim_for_parsec_only
+if curl -fsSL --max-time 300 -o /tmp/parsec.deb https://builds.parsec.app/package/parsec-linux.deb && dpkg -i /tmp/parsec.deb >/dev/null 2>&1; then
+  check "Parsec: an update of Parsec keeps the wrapper" parsec_wrapped
+else fail "Parsec: could not download or reinstall Parsec"; fi
+apt-get remove -y -qq beslintu-parsec >/dev/null 2>&1
+parsec_own(){ elf $PD && ! test -e $PD.vendor && [ -z "$(dpkg-divert --listpackage $PD)" ] && dpkg -S $PD | grep -q '^parsec:'; }
+check "Parsec: removing beslintu-parsec puts Parsec's own program back" parsec_own
+apt-get install -y -qq beslintu-parsec >/dev/null 2>&1
+check "Parsec: installed again, wrapped again" parsec_wrapped
 # Universal Edit (spec 016), from a fake GitHub, on both channels.
 if [ -e /etc/xdg/ubuntu-mimeapps.list ]; then
 uev(){ dpkg-query -W -f '${db:Status-Status} ${Version}' universal-edit 2>/dev/null; }

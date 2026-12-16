@@ -1,0 +1,12 @@
+#!/bin/sh
+set -e
+# Parsec's own /usr/bin/parsecd moves aside to parsecd.vendor (also when
+# Parsec is installed or updated later); Beslintu's wrapper takes its place.
+if [ "$1" = install ] || [ "$1" = upgrade ]; then
+  f=/usr/bin/parsecd
+  if ! dpkg-divert --listpackage "$f" | grep -qx beslintu-parsec; then
+    dpkg-divert --package beslintu-parsec --add --rename --divert "$f.vendor" "$f" >/dev/null
+  fi
+fi
+#DEBHELPER#
+exit 0

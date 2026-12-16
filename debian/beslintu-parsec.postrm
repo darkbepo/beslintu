@@ -1,0 +1,12 @@
+#!/bin/sh
+set -e
+# Parsec's own program back in place.
+if [ "$1" = remove ] || [ "$1" = purge ] || [ "$1" = abort-install ]; then
+  f=/usr/bin/parsecd
+  if dpkg-divert --listpackage "$f" | grep -qx beslintu-parsec; then
+    rm -f "$f"
+    dpkg-divert --package beslintu-parsec --remove --rename --divert "$f.vendor" "$f" >/dev/null
+  fi
+fi
+#DEBHELPER#
+exit 0

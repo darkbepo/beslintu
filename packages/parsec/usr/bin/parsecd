@@ -1,0 +1,7 @@
+#!/bin/sh
+# Beslintu (spec 025): start Parsec with the avcodec_close shim first in the
+# library path, so its client decodes with FFmpeg 8. Parsec's own program is
+# kept at /usr/bin/parsecd.vendor (dpkg-divert); updates of Parsec land there.
+LD_LIBRARY_PATH=/usr/lib/beslintu/parsec${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
+export LD_LIBRARY_PATH
+exec /usr/bin/parsecd.vendor "$@"

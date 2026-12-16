@@ -6,3 +6,29 @@ override_dh_install:
 	dh_install
 	install -D -m 0644 keys/beslintu.asc \
 	  debian/beslintu-base/usr/share/keyrings/beslintu-archive-keyring.asc
+
+# beslintu-parsec (spec 025): the avcodec_close shim. Its link to the real
+# FFmpeg is made against a stub with that name, so the NEEDED entry is
+# libavcodec-real.so.62 (the link beside it), not FFmpeg's own soname.
+PARSEC_LIB = debian/beslintu-parsec/usr/lib/beslintu/parsec
+override_dh_auto_build:
+	mkdir -p debian/shim
+	echo 'void beslintu_stub(void) {}' > debian/shim/stub.c
+	$(CC) -shared -fPIC -o debian/shim/libavcodec-real.so.62 -Wl,-soname,libavcodec-real.so.62 debian/shim/stub.c
+	$(CC) $(CFLAGS) $(CPPFLAGS) $(LDFLAGS) -shared -fPIC -Wall -Werror \
+	  -o debian/shim/libavcodec.so.62 -Wl,-soname,libavcodec.so.62 \
+	  packages/parsec/src/avcodec-close.c -Wl,--no-as-needed -Ldebian/shim -l:libavcodec-real.so.62
+
+override_dh_auto_clean:
+	rm -rf debian/shim
+
+execute_after_dh_install:
+	install -D -m 0644 debian/shim/libavcodec.so.62 $(PARSEC_LIB)/libavcodec.so.62
+
+# A private library: no shlibs entry (it would claim to provide FFmpeg's
+# libavcodec.so.62), and its FFmpeg dependency is declared by hand.
+override_dh_makeshlibs:
+	dh_makeshlibs -Nbeslintu-parsec
+
+override_dh_shlibdeps:
+	dh_shlibdeps -Nbeslintu-parsec
