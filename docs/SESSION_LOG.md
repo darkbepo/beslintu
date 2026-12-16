@@ -2,6 +2,13 @@
 
 Newest at the top.
 
+## 2026-12-17: Parsec client works on every Beslintu PC (spec 025)
+- By: Claude Code · manly-nvme
+- Done: New package beslintu-parsec (first amd64 package): a small library adds back avcodec_close, which Parsec's client needs and FFmpeg 8 removed, and a wrapper in place of /usr/bin/parsecd (diverted, Parsec's own program kept as parsecd.vendor) starts Parsec with it. beslintu-apps recommends it; older PCs get it once from vendor-apps. 2026.12.16.1 released and promoted to stable (372 PASS on both channels). Milestone M17 (remote play everywhere) added. Released from a clean worktree because another session's uncommitted on-screen keyboard changes (2026-12-15) are in the main folder; they were left untouched.
+- Next: Check the X13 after it updates by itself (about 00:33 on 2026-12-18); decision and README for spec 025; then the hosting spec under M17 after parsec-host M2.
+- Blockers: none.
+- Spec status: 025 ticket 01 done, ticket 02 in progress (waiting for the X13 to update).
+
 ## 2026-12-14: Living wallpaper round 3b (smooth sun, rippling ring)
 - By: Claude Code · manly-nvme
 - Done: The sun draws 20 frames a second on power and 12 on battery (5 looked choppy). The corona's copies leave out the disc's ring, and the ring ripples just outside the disc, so the disc stays a perfect circle. The owner raised the power limit to 0.5 W: 20 fps on battery cost 0.8 W, 12 fps about 0.3-0.4 W. 2026.12.14.6 released to testing and installed on this PC; 2026.12.14.7 (with another session's desktop items) promoted to stable, all tests passed.
