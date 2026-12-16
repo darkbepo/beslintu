@@ -1,0 +1,20 @@
+#!/bin/sh
+# update-power: may automatic updates run now? Yes (exit 0) when plugged in,
+# without a battery, or with 50 % or more left; no (exit 1) below that, so an
+# update never dies with the battery. Asked by apt-daily.service and
+# apt-daily-upgrade.service (their 50-beslintu.conf) before each run.
+SYS=${BESLINTU_POWER_SUPPLY:-/sys/class/power_supply}
+get(){ cat "$1" 2>/dev/null || echo "$2"; }
+n=0 sum=0
+for d in "$SYS"/*; do
+  [ "$(get "$d/scope" System)" = Device ] && continue   # a mouse or headset
+  case $(get "$d/type" '') in
+    Mains|USB) [ "$(get "$d/online" 0)" = 1 ] && exit 0 ;;
+    Battery)
+      [ "$(get "$d/present" 1)" = 1 ] || continue
+      n=$((n + 1)); sum=$((sum + $(get "$d/capacity" 0))) ;;
+  esac
+done
+[ "$n" = 0 ] || [ $((sum / n)) -ge 50 ] && exit 0
+echo "On battery with $((sum / n)) % left: updates wait for the charger"
+exit 1

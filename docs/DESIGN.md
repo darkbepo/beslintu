@@ -39,7 +39,9 @@ receives them as ordinary system updates.
 - Automatic updates: an unattended-upgrades drop-in in `beslintu-base` adds
   Beslintu (whatever channel the source points at), Ubuntu's `-updates`, Brave
   and AnyDesk to Ubuntu's default origins, installed daily by Ubuntu's own
-  timers, never with an automatic reboot. Updates that need a removal are held
+  timers, never with an automatic reboot. They run plugged in or on battery
+  with 50 % or more left (`update-power`), and a skipped install is tried again
+  every hour until 23:00 (decision 0068). Updates that need a removal are held
   back and finished by hand ("Partial Upgrade").
 - Branding in `beslintu-base`: Ubuntu's files that show its name are moved
   aside with `dpkg-divert --rename` to `*.ubuntu`, where Ubuntu's updates keep

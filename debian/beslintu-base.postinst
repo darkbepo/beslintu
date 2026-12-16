@@ -20,7 +20,9 @@ if [ "$1" = configure ]; then
   [ -e /etc/beslintu/beslintu.conf ] || printf '# Beslintu machine settings\nCHANNEL=stable\n' > /etc/beslintu/beslintu.conf
   /usr/lib/beslintu/write-sources
   # Apply the sysctl settings now; zram and the journal cap apply at next boot.
+  # The reload picks up when the daily updates run (apt-daily*, 50-beslintu.conf).
   if [ -d /run/systemd/system ]; then
+    systemctl daemon-reload >/dev/null 2>&1 || true
     systemctl restart systemd-sysctl.service >/dev/null 2>&1 || true
   fi
 fi

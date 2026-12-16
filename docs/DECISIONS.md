@@ -452,3 +452,6 @@ Windows programs stopped starting (exit 127): umu now runs Proton in Steam's ste
 
 ## 0067: The floating keyboard opens only where an app wants typing
 It opened on any touch while a text box had the focus, so taps in qBittorrent's list and scrolling text brought it up. Apps that ask for the keyboard are followed; the rest are judged by the tap: in the shell's own field, any tap that keeps a text box focused in a browser (browsers drop the focus elsewhere and report nothing for a tap in an empty part of a text box), and the text cursor's line in other apps. In another app, a tap far from the cursor may need a second tap on its line.
+
+## 0068: Automatic updates also run on battery, from 50 %
+Ubuntu installs updates once a day around 06:00 and only on mains power, so the owner's laptop, unplugged at 06:55 on 2026-12-16, sat two days behind stable (G1). Beslintu lets the download and the install run on battery with at least 50 % left, and tries a skipped install again every hour from 07:00 to 23:00; Ubuntu's own day stamp keeps it to one install a day. Below 50 % they still wait for the charger, so an update never dies with the battery (G2).

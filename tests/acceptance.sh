@@ -175,6 +175,14 @@ UU=$(apt-config dump)
 check "automatic updates: Beslintu, Ubuntu updates, Brave, AnyDesk" bash -c 'for o in "origin=Beslintu" "origin=Ubuntu,archive=\${distro_codename}-updates" "origin=Brave Software" "origin=philandro Software GmbH"; do grep -qxF "Unattended-Upgrade::Origins-Pattern:: \"$o\";" <<<"$1" || exit 1; done' _ "$UU"
 check "automatic updates: no automatic reboot" grep -qxF 'Unattended-Upgrade::Automatic-Reboot "false";' <<<"$UU"
 check "automatic updates: daily list refresh and install on" bash -c 'grep -qxF "APT::Periodic::Update-Package-Lists \"1\";" <<<"$1" && grep -qxF "APT::Periodic::Unattended-Upgrade \"1\";" <<<"$1"' _ "$UU"
+if [ -x /usr/lib/beslintu/update-power ]; then
+check "automatic updates: on battery too, update-power decides" bash -c 'grep -qxF "Unattended-Upgrade::OnlyOnACPower \"false\";" <<<"$1"' _ "$UU"
+for s in apt-daily apt-daily-upgrade; do
+  check "$s: no mains-only rule, asks update-power" bash -c 'f=/usr/lib/systemd/system/$1.service.d/50-beslintu.conf; grep -qx "ConditionACPower=" $f && grep -qx "ExecCondition=/usr/lib/beslintu/update-power" $f' _ $s
+done
+check "a skipped install is tried again every hour" grep -qxF 'OnCalendar=*-*-* 07..23:00' /usr/lib/systemd/system/apt-daily-upgrade.timer.d/50-beslintu.conf
+check "update-power: charger, battery level, no battery" bash /tests/update-power.sh /usr/lib/beslintu/update-power
+fi
 check "unattended-upgrades installed" dpkg -s unattended-upgrades
 fi
 REC=$(dpkg-query -W -f '${Recommends}' beslintu-base | tr -d ' ' | tr ',' ' ')

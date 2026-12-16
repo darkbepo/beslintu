@@ -10,5 +10,7 @@ Unattended-Upgrade::Origins-Pattern {
 };
 // Never restart by itself; the usual "restart required" notice still shows.
 Unattended-Upgrade::Automatic-Reboot "false";
+// On battery too, from 50 %: update-power decides before each run.
+Unattended-Upgrade::OnlyOnACPower "false";
 APT::Periodic::Update-Package-Lists "1";
 APT::Periodic::Unattended-Upgrade "1";
