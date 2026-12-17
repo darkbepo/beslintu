@@ -1,9 +1,9 @@
 [Unit]
-Description=Tie new Steam game shortcuts to their windows
+Description=Tie new game shortcuts to their windows (Steam's, and Heroic's Epic games)
 
 [Path]
 PathChanged=%h/.local/share/applications
-MakeDirectory=yes
+PathChanged=%h/.config/heroic/legendaryConfig/legendary/installed.json
 
 [Install]
 WantedBy=default.target

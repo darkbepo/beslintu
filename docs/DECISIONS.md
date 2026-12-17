@@ -467,3 +467,6 @@ A Windows installer's desktop shortcut lands in the prefix's `users/*/Desktop`, 
 
 ## 0072: The living wallpaper keeps moving in swipes and the overview
 A workspace swipe and the overview draw GNOME's own still copies of the background over the desktop, so the wallpaper jumped to the plain picture (other stars, other corona) mid-gesture. The extension now puts a live `Clutter.Clone` of each screen's layer over those backgrounds (zoomed into the overview's box like the picture, so the sun stays round), and while a switch or the overview shows, every screen runs, a covered one too. This replaces story 18's "stopped in the overview": the wallpaper is plainly visible there.
+
+## 0073: Heroic games get app-menu entries; GameMode is asked for by process id
+Heroic makes no shortcuts by default, so a running Epic game was a gear with no name in the dock: the login step and the shortcut watcher now write an entry per installed Epic game (from legendary's installed.json), started through Heroic, with the window's class and the .exe's icon (bitmap icons saved as PNG); Heroic's own shortcut gets the class instead when it made one. run-windows asks gamemoded for the game's process id instead of wrapping it in gamemoderun, whose preload followed the game into Steam's container and logged "dlopen failed" for every process.

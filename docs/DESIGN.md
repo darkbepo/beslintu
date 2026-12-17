@@ -118,12 +118,14 @@ receives them as ordinary system updates.
   runner when Heroic has none that works (decision 0069);
   a user path unit (`beslintu-games-shortcuts`) adds `StartupWMClass=steam_app_<id>`
   to Steam's game shortcuts as Steam writes them, so the dock shows a running
-  game with its icon (decision 0070);
+  game with its icon (decision 0070); it also writes an app-menu entry per Epic game Heroic
+  installed (decision 0073);
   add `libnvidia-gl-<N>:i386` where the NVIDIA driver's amd64 half is
   installed. Newest releases come from GitHub's releases-page redirect, not
   its API. `run-windows`, the default app for `.exe` and `.msi`, runs a file
   with umu-launcher, that Proton (Windows' DPI set to the screen's Xft.dpi
-  first, so it isn't half size on a scaled screen) and GameMode in `~/Games/Windows`, turns the
+  first, so it isn't half size on a scaled screen) and GameMode (asked for by
+  the game's process id, decision 0073) in `~/Games/Windows`, turns the
   prefix's Start-menu shortcuts into app-menu entries
   (`~/.local/share/applications/beslintu-windows/`, with the .exe's own icon
   and its window class, decision 0070), puts installers' desktop shortcuts on

@@ -203,9 +203,36 @@ def exe_icon(exe):
         _, head, img = best
         if img[:8] == b"\x89PNG\r\n\x1a\n":
             return img, "png"
+        png = dib_png(img)
+        if png:
+            return png, "png"
         return struct.pack("<HHH", 0, 1, 1) + head[:8] + struct.pack("<II", len(img), 22) + img, "ico"
     except (OSError, ValueError, struct.error, StopIteration, IndexError, KeyError):
         return None
+
+
+def dib_png(dib):
+    """A 32-bit icon bitmap (BGRA, bottom-up, height doubled for the mask) as
+    PNG, which every part of GNOME reads. None for other kinds."""
+    import zlib
+    try:
+        hsize, w, h2, _, bits = struct.unpack_from("<IiiHH", dib, 0)
+    except struct.error:
+        return None
+    h = abs(h2) // 2
+    if bits != 32 or w <= 0 or h <= 0 or len(dib) < hsize + w * h * 4:
+        return None
+    rows = []
+    for y in range(h):
+        src = dib[hsize + (h - 1 - y) * w * 4:hsize + (h - y) * w * 4]
+        px = bytearray(src)
+        px[0::4], px[2::4] = src[2::4], src[0::4]  # BGRA -> RGBA
+        rows.append(b"\0" + bytes(px))
+
+    def chunk(t, d):
+        return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(b"".join(rows), 9)) + chunk(b"IEND", b""))
 
 
 def save_icon(key, exe):

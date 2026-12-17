@@ -1,5 +1,5 @@
 [Unit]
-Description=Tie Steam game shortcuts to their windows
+Description=Tie game shortcuts to their windows (Steam, Heroic)
 
 [Service]
 Type=oneshot

@@ -29,5 +29,24 @@ other = "[Desktop Entry]\nName=Other\nExec=other\n"; open(os.path.join(apps, "ot
 r = subprocess.run([sys.executable, SCRIPT, "--shortcuts"], env=dict(os.environ, HOME=t, BESLINTU_HEROIC_CONFIG=cfg, BESLINTU_PROTON_TOOL=tool), capture_output=True, text=True)
 check(r.returncode == 0 and open(os.path.join(apps, "SlashJump.desktop")).read() == game + "StartupWMClass=steam_app_3030210\n", "a Steam shortcut gets its window's class")
 check(open(os.path.join(apps, "Mine.desktop")).read().count("StartupWMClass") == 1 and open(os.path.join(apps, "other.desktop")).read() == other, "shortcuts with a class, and others, are left alone")
-check(not os.path.exists(cfg), "--shortcuts leaves Heroic alone")
+check(not os.path.exists(cfg), "--shortcuts leaves Heroic's settings alone")
+# Heroic's Epic games get app-menu entries tied to their windows.
+leg = os.path.join(t, "legendary.json"); gdir = os.path.join(t, "Games", "Demo"); os.makedirs(gdir)
+open(os.path.join(gdir, "Demo.exe"), "w").close()
+json.dump({"abc123": {"title": "Demo Game", "install_path": gdir, "executable": "Demo.exe", "platform": "Windows"},
+           "mac1": {"title": "Mac Game", "install_path": gdir, "executable": "x", "platform": "Mac"}}, open(leg, "w"))
+env = dict(os.environ, HOME=t, BESLINTU_HEROIC_CONFIG=cfg, BESLINTU_PROTON_TOOL=tool, BESLINTU_LEGENDARY_INSTALLED=leg,
+           BESLINTU_RUN_WINDOWS=os.path.join(os.path.dirname(os.path.abspath(SCRIPT)), "..", "run-windows"))
+def sc(): return subprocess.run([sys.executable, SCRIPT, "--shortcuts"], env=env, capture_output=True, text=True)
+r = sc(); hm = os.path.join(apps, "beslintu-heroic"); e = os.path.join(hm, "epic-abc123.desktop")
+d = open(e).read() if os.path.exists(e) else ""
+check(r.returncode == 0 and "Name=Demo Game\n" in d and 'Exec=xdg-open "heroic://launch?appName=abc123&runner=legendary"\n' in d
+      and "StartupWMClass=demo.exe\n" in d and os.listdir(hm) == ["epic-abc123.desktop"],
+      "an installed Epic game gets an entry, starting it through Heroic, tied to its window; Mac games none")
+heroic_own = os.path.join(apps, "Demo Game.desktop")
+open(heroic_own, "w").write("[Desktop Entry]\nName=Demo Game\nExec=xdg-open heroic://launch?appName=abc123&runner=legendary\n")
+sc()
+check(not os.path.exists(e) and "StartupWMClass=demo.exe" in open(heroic_own).read(), "Heroic's own shortcut is used instead when it made one")
+os.remove(heroic_own); json.dump({}, open(leg, "w")); sc()
+check(not os.listdir(hm), "an uninstalled game's entry goes")
 sys.exit(bad)

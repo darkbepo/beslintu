@@ -26,6 +26,10 @@ NAME = "Beslintu-Proton"
 TOOL = os.environ.get("BESLINTU_PROTON_TOOL", "/usr/share/steam/compatibilitytools.d/" + NAME)
 APPS = os.environ.get("BESLINTU_APPS_DIR", os.path.join(
     os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local", "share"), "applications"))
+LEGENDARY = os.environ.get("BESLINTU_LEGENDARY_INSTALLED", os.path.join(
+    os.path.dirname(CONFIG), "legendaryConfig", "legendary", "installed.json"))
+HEROIC_MENU = os.path.join(APPS, "beslintu-heroic")
+HEROIC_ICONS = os.path.join(os.path.dirname(APPS), "icons", "beslintu-heroic")
 RUNNER = {"bin": os.path.join(TOOL, "proton"), "name": NAME, "type": "proton"}
 
 
@@ -93,6 +97,97 @@ def steam_shortcuts():
     return f"{fixed} Steam shortcut(s) tied to their windows"
 
 
+def exe_icon(exe):
+    """The .exe's own icon, with run-windows' reader; None if it has none."""
+    try:
+        from importlib.machinery import SourceFileLoader
+        return SourceFileLoader("run_windows", os.environ.get(
+            "BESLINTU_RUN_WINDOWS", "/usr/lib/beslintu/run-windows")).load_module().exe_icon(exe)
+    except Exception:
+        return None
+
+
+def heroic_games():
+    """App-menu entries for the Epic games Heroic installed: Heroic makes none
+    by default, so a running game showed in the dock as a gear with no name.
+    Each starts the game through Heroic and carries the window's class (Wine
+    names it after the .exe, in lower case) and the .exe's icon."""
+    try:
+        installed = json.load(open(LEGENDARY, encoding="utf-8"))
+    except FileNotFoundError:
+        installed = {}
+    except (OSError, ValueError):
+        return "Heroic's game list unreadable, left alone"
+    wanted = {}
+    for app, g in installed.items() if isinstance(installed, dict) else []:
+        if not isinstance(g, dict) or str(g.get("platform", "")).lower() != "windows":
+            continue
+        exe, title, where = g.get("executable"), g.get("title"), g.get("install_path")
+        if not (exe and title and where) or not re.fullmatch(r"[0-9A-Za-z_.-]+", app):
+            continue
+        wanted["epic-" + app] = (app, title, os.path.join(where, exe.replace("\\", "/")))
+    # Heroic's own shortcuts (if the user turned them on) get the class instead.
+    own = {}
+    try:
+        for f in os.listdir(APPS):
+            if f.endswith(".desktop"):
+                t = open(os.path.join(APPS, f), encoding="utf-8").read()
+                m = re.search(r"^Exec=.*heroic://launch[/?](?:appName=)?([0-9A-Za-z_.-]+)", t, re.M)
+                if m:
+                    own[m.group(1)] = (os.path.join(APPS, f), t)
+    except (OSError, ValueError):
+        pass
+    if not wanted and not os.path.isdir(HEROIC_MENU):
+        return "no Heroic games"
+    os.makedirs(HEROIC_MENU, exist_ok=True)
+    for f in os.listdir(HEROIC_MENU):
+        if f.endswith(".desktop") and (f[:-8] not in wanted or wanted[f[:-8]][0] in own):
+            os.remove(os.path.join(HEROIC_MENU, f))
+    if os.path.isdir(HEROIC_ICONS):
+        for f in os.listdir(HEROIC_ICONS):
+            if os.path.splitext(f)[0] not in wanted:
+                os.remove(os.path.join(HEROIC_ICONS, f))
+    made = 0
+    for key, (app, title, exe) in wanted.items():
+        wm = os.path.basename(exe).lower()
+        if app in own:
+            path, t = own[app]
+            if not re.search(r"^StartupWMClass=", t, re.M):
+                write(path, t.rstrip("\n") + f"\nStartupWMClass={wm}\n")
+            continue
+        icon = "applications-games"
+        got = exe_icon(exe)
+        if got:
+            os.makedirs(HEROIC_ICONS, exist_ok=True)
+            icon = os.path.join(HEROIC_ICONS, f"{key}.{got[1]}")
+            for ext in ("png", "ico"):
+                if ext != got[1] and os.path.exists(os.path.join(HEROIC_ICONS, f"{key}.{ext}")):
+                    os.remove(os.path.join(HEROIC_ICONS, f"{key}.{ext}"))
+            with open(icon, "wb") as fh:
+                fh.write(got[0])
+        text = ("[Desktop Entry]\nType=Application\n"
+                f"Name={title}\nComment=Epic game in Heroic\n"
+                f"Exec=xdg-open \"heroic://launch?appName={app}&runner=legendary\"\n"
+                f"Icon={icon}\nStartupWMClass={wm}\nCategories=Game;\nTerminal=false\n"
+                "X-Beslintu-Heroic=true\n")
+        p = os.path.join(HEROIC_MENU, key + ".desktop")
+        try:
+            if open(p, encoding="utf-8").read() == text:
+                continue
+        except OSError:
+            pass
+        write(p, text)
+        made += 1
+    return f"{made} Heroic game entr{'y' if made == 1 else 'ies'} written"
+
+
+def write(path, text):
+    tmp = path + ".beslintu"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(text)
+    os.replace(tmp, path)
+
+
 if __name__ == "__main__":
     if sys.argv[1:] != ["--shortcuts"]:
         print("user-setup:", heroic())
@@ -102,4 +197,5 @@ if __name__ == "__main__":
             import subprocess
             subprocess.run(["/usr/lib/beslintu/run-windows", "--sync"], timeout=120)
     print("user-setup:", steam_shortcuts())
+    print("user-setup:", heroic_games())
     sys.exit(0)

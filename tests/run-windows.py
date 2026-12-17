@@ -250,6 +250,15 @@ check("the program's own icon shows in the menu and the dock",
 os.remove(os.path.join(game_dir, "Foo.exe"))
 run("--sync")
 check("its icon goes with the program", not os.path.exists(icon))
+# A 32-bit bitmap icon (most .exe icons) is saved as PNG, red stays red.
+dib = struct.pack("<IiiHHIIiiII", 40, 2, 4, 1, 32, 0, 0, 0, 0, 0, 0) + bytes([0, 0, 255, 255]) * 4 + bytes(8)
+open(os.path.join(game_dir, "Foo.exe"), "wb").write(pe_with_icon(dib, w=2))
+run("--sync")
+got = open(icon, "rb").read() if os.path.exists(icon) else b""
+import zlib
+raw = zlib.decompress(got[got.index(b"IDAT") + 4:got.index(b"IEND") - 8]) if got else b""
+check("a bitmap icon is saved as PNG", got[:4] == b"\x89PNG" and raw[1:5] == bytes([255, 0, 0, 255]), raw[:8])
+os.remove(os.path.join(game_dir, "Foo.exe")); run("--sync")
 
 # A shortcut the installer put on Windows' desktop shows on the real one.
 wdesk = os.path.join(prefix, "drive_c", "users", "steamuser", "Desktop"); os.makedirs(wdesk, exist_ok=True)
