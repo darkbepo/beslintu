@@ -1,0 +1,143 @@
+diff -ru a/dlls/winewayland.drv/waylanddrv.h b/dlls/winewayland.drv/waylanddrv.h
+--- a/dlls/winewayland.drv/waylanddrv.h
++++ b/dlls/winewayland.drv/waylanddrv.h
+@@ -337,6 +337,13 @@
+     /* Protects the output_array, and the wayland_output.current states. */
+     pthread_mutex_t output_mutex;
+     LONG input_serial;
++    /* While a menu popup holds an xdg_popup grab, the compositor moves the
++     * keyboard to it. Windows keeps keyboard focus on the menu's owner while
++     * a menu is open, so input is treated as staying with these windows.
++     * Protected by the seat mutex. */
++    HWND popup_grab_root;   /* toplevel owning the open menu chain */
++    HWND popup_grab_owner;  /* owner of the newest grabbed popup */
++    int popup_grab_count;
+     BOOL supports_win_scrgb;
+     BOOL supports_win_pq;
+ };
+@@ -711,6 +718,7 @@
+ void wayland_surface_shortcut_control(struct wayland_surface *surface, BOOL inhibit);
+ void wayland_surface_sync_alpha(struct wayland_surface *surface);
+ BOOL wayland_is_popup_menu_class(HWND hwnd);
++BOOL wayland_popup_grab_covers(HWND hwnd, HWND *root);
+ BOOL wayland_is_menu_popup_candidate(HWND hwnd);
+ BOOL wayland_is_menu_popup(HWND hwnd);
+ BOOL wayland_is_layer_menu_hwnd(HWND hwnd);
+diff -ru a/dlls/winewayland.drv/wayland_keyboard.c b/dlls/winewayland.drv/wayland_keyboard.c
+--- a/dlls/winewayland.drv/wayland_keyboard.c
++++ b/dlls/winewayland.drv/wayland_keyboard.c
+@@ -745,8 +745,9 @@
+ 
+             if (mod & (1 << 0)) mod_mask |= shift_mask;
+             if (mod & (1 << 1)) mod_mask |= control_mask;
+-            /* Windows uses VK_CTRL + VK_MENU for AltGr, we cannot combine Ctrl and Alt */
+-            if (mod & (1 << 2)) mod_mask = (mod_mask & ~control_mask) | altgr_mask;
++            /* Windows uses VK_CTRL + VK_MENU for AltGr, we cannot combine Ctrl and Alt;
++             * Alt alone leaves the character as it is (Alt+F gives 'f' for menus) */
++            if ((mod & 6) == 6) mod_mask = (mod_mask & ~control_mask) | altgr_mask;
+ 
+             xkb_state_update_mask(xkb_state, 0, 0, mod_mask, 0, 0, xkb_group);
+ 
+@@ -1034,6 +1035,24 @@
+ #endif
+ }
+ 
++/* Whether hwnd is part of an open, grabbed menu chain (its toplevel, a
++ * popup's owner or a menu popup of this process); *root gets the toplevel. */
++BOOL wayland_popup_grab_covers(HWND hwnd, HWND *root)
++{
++    BOOL ret = FALSE;
++
++    pthread_mutex_lock(&process_wayland.seat.mutex);
++    if (process_wayland.popup_grab_count)
++    {
++        *root = process_wayland.popup_grab_root;
++        ret = hwnd == process_wayland.popup_grab_root || hwnd == process_wayland.popup_grab_owner;
++    }
++    pthread_mutex_unlock(&process_wayland.seat.mutex);
++    if (!ret && *root && wayland_is_popup_menu_class(hwnd))
++        ret = NtUserGetAncestor(hwnd, GA_ROOTOWNER) == *root || wayland_is_menu_popup(hwnd);
++    return ret;
++}
++
+ static void keyboard_handle_enter(void *private, struct wl_keyboard *wl_keyboard,
+                                   uint32_t serial, struct wl_surface *wl_surface,
+                                   struct wl_array *keys)
+@@ -1052,6 +1071,20 @@
+     hwnd = wl_surface_get_user_data(wl_surface);
+     TRACE("serial=%u hwnd=%p\n", serial, hwnd);
+ 
++    /* A grabbed menu popup got the keyboard: on Windows the focus stays with
++     * the menu's owner, and making the popup foreground closes the menu. */
++    {
++        HWND root = NULL;
++        if (wayland_popup_grab_covers(hwnd, &root) && root && hwnd != root)
++        {
++            TRACE("menu popup hwnd=%p keeps focus on %p\n", hwnd, root);
++            pthread_mutex_lock(&keyboard->mutex);
++            keyboard->focused_hwnd = root;
++            pthread_mutex_unlock(&keyboard->mutex);
++            return;
++        }
++    }
++
+     pthread_mutex_lock(&keyboard->mutex);
+     keyboard->focused_hwnd = hwnd;
+     pthread_mutex_unlock(&keyboard->mutex);
+@@ -1114,6 +1147,27 @@
+      * and for any key repetition to stop. */
+     release_all_keys(hwnd);
+ 
++    /* Within an open menu chain the keyboard only moves between the owner and
++     * its menus: no focus loss, no WM_CANCELMODE that would close the menu.
++     * If the keyboard really goes elsewhere, the compositor ends the grab and
++     * the owner is told when its menu popup leaves. */
++    {
++        HWND root = NULL;
++        if (wayland_popup_grab_covers(hwnd, &root) && root)
++        {
++            TRACE("hwnd=%p left within the menu chain of %p\n", hwnd, root);
++            if (hwnd != root)
++            {
++                pthread_mutex_lock(&keyboard->mutex);
++                if (keyboard->focused_hwnd == root) keyboard->focused_hwnd = NULL;
++                pthread_mutex_unlock(&keyboard->mutex);
++                if (!wayland_disable_focus_loss())
++                    NtUserPostMessage(root, WM_WINE_WINDOW_STATE_CHANGED, 0, 0);
++            }
++            return;
++        }
++    }
++
+     foreground = NtUserGetForegroundWindow();
+     if (wayland_is_layer_menu_hwnd(hwnd))
+         wayland_cancel_layer_menu(hwnd);
+diff -ru a/dlls/winewayland.drv/wayland_surface.c b/dlls/winewayland.drv/wayland_surface.c
+--- a/dlls/winewayland.drv/wayland_surface.c
++++ b/dlls/winewayland.drv/wayland_surface.c
+@@ -2044,6 +2044,9 @@
+                   surface->hwnd, owner->hwnd, grab_serial);
+             xdg_popup_grab(surface->xdg_popup, process_wayland.seat.wl_seat, grab_serial);
+             surface->xdg_popup_grabbed = TRUE;
++            if (!process_wayland.popup_grab_count++)
++                process_wayland.popup_grab_root = NtUserGetAncestor(owner->hwnd, GA_ROOTOWNER);
++            process_wayland.popup_grab_owner = owner->hwnd;
+         }
+         pthread_mutex_unlock(&process_wayland.seat.mutex);
+     }
+@@ -2244,6 +2247,15 @@
+             surface->xdg_surface = NULL;
+         }
+ 
++        if (surface->xdg_popup_grabbed)
++        {
++            pthread_mutex_lock(&process_wayland.seat.mutex);
++            if (process_wayland.popup_grab_count && !--process_wayland.popup_grab_count)
++                process_wayland.popup_grab_root = process_wayland.popup_grab_owner = NULL;
++            else if (process_wayland.popup_grab_owner == surface->hwnd)
++                process_wayland.popup_grab_owner = surface->owner_hwnd;
++            pthread_mutex_unlock(&process_wayland.seat.mutex);
++        }
+         surface->owner_hwnd = NULL;
+         surface->xdg_popup_grabbed = FALSE;
+         break;

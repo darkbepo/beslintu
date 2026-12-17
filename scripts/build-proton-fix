@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# build-proton-fix — rebuild Beslintu's fixed Wayland driver for a GE-Proton tag.
+#
+#   scripts/build-proton-fix GE-Proton11-19
+#
+# Clones GE-Proton at TAG (with its Wine sources), applies GE's own Wine
+# patching, then packages/games/proton-fix/winewayland.patch, and builds both
+# winewayland.so files (x86_64 and i386) in an ubuntu:26.04 container with
+# podman. The results and a manifest go to
+# packages/games/usr/lib/beslintu/games/proton-fix/, which pins Proton to TAG
+# (spec 026). The originals' checksums come from TAG's release tarball, which
+# is checked against its sha512sum. Work files stay in ~/.cache.
+set -euo pipefail
+
+TAG=${1:?usage: build-proton-fix GE-Proton<version>}
+case $TAG in GE-Proton*) ;; *) echo "not a GE-Proton tag: $TAG" >&2; exit 1 ;; esac
+REPO_URL=https://github.com/GloriousEggroll/proton-ge-custom
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+PATCH=$ROOT/packages/games/proton-fix/winewayland.patch
+OUT=$ROOT/packages/games/usr/lib/beslintu/games/proton-fix
+WORK=${PROTON_FIX_WORK:-$HOME/.cache/beslintu/proton-fix/$TAG}
+IMAGE=docker.io/library/ubuntu:26.04
+mkdir -p "$WORK"
+
+# --- sources ------------------------------------------------------------------
+if [ ! -d "$WORK/ge/.git" ]; then
+  git clone --quiet --depth 1 --branch "$TAG" "$REPO_URL" "$WORK/ge"
+fi
+git -C "$WORK/ge" submodule update --init --depth 1 --quiet wine wine-staging Vulkan-Headers
+
+# --- the originals, from the release itself ---------------------------------------
+if [ ! -f "$WORK/orig/x86_64-unix/winewayland.so" ]; then
+  base=https://github.com/GloriousEggroll/proton-ge-custom/releases/download/$TAG
+  tgz=$TAG-x86_64.tar.gz
+  curl -fsSL -o "$WORK/$TAG-x86_64.sha512sum" "$base/$TAG-x86_64.sha512sum"
+  if [ -f "/var/cache/beslintu/proton/$tgz" ]; then cp "/var/cache/beslintu/proton/$tgz" "$WORK/"
+  else curl -fsSL -o "$WORK/$tgz" "$base/$tgz"; fi
+  (cd "$WORK" && sha512sum -c --status "$TAG-x86_64.sha512sum") || { echo "$tgz fails its checksum" >&2; exit 1; }
+  mkdir -p "$WORK/orig"
+  tar -xzf "$WORK/$tgz" -C "$WORK/orig" --wildcards --strip-components=4 \
+    '*/files/lib/wine/x86_64-unix/winewayland.so' '*/files/lib/wine/i386-unix/winewayland.so'
+  rm -f "$WORK/$tgz"
+fi
+
+# --- GE's Wine patching, our patch, both builds (in the container) -----------------
+# The Wine part of GE's patch script: its helper functions (everything before
+# the first pushd) and the "pushd wine" ... "popd" section.
+awk '/^ *pushd /{p=1} !p' "$WORK/ge/patches/protonprep-valve-staging.sh" > "$WORK/prep.sh"
+awk '/^ *pushd wine$/{w=1} w{print} w&&/^ *popd$/{exit}' "$WORK/ge/patches/protonprep-valve-staging.sh" >> "$WORK/prep.sh"
+grep -q 'pushd wine' "$WORK/prep.sh" || { echo "GE's patch script has no Wine section" >&2; exit 1; }
+cp "$PATCH" "$WORK/winewayland.patch"
+
+cat > "$WORK/inside.sh" <<'EOF'
+set -euo pipefail
+export DEBIAN_FRONTEND=noninteractive
+dpkg --add-architecture i386
+apt-get update -qq
+DEV="libwayland-dev libxkbcommon-dev libxkbregistry-dev libvulkan-dev libegl-dev libgl-dev"
+apt-get install -y -qq --no-install-recommends gcc gcc-multilib libc6-dev make flex bison \
+  pkg-config libwayland-bin libxml2-dev perl python3 autoconf automake git patch ca-certificates \
+  $DEV $(for p in $DEV; do echo "$p:i386"; done) > /dev/null
+git config --global --add safe.directory '*'
+git config --global user.email build@localhost; git config --global user.name build
+cd /ge
+bash /work/prep.sh > /work/prep.log 2>&1 || { tail -30 /work/prep.log; exit 1; }
+cd /ge/wine
+patch -p1 --forward < /work/winewayland.patch
+if [ ! -f include/wine/vulkan.h ]; then
+  cp /ge/Vulkan-Headers/registry/vk.xml /ge/Vulkan-Headers/registry/video.xml .
+  XDG_CACHE_HOME=/tmp dlls/winevulkan/make_vulkan -x vk.xml -X video.xml > /work/vulkan.log 2>&1 \
+    || { tail -20 /work/vulkan.log; exit 1; }
+fi
+WITHOUT="--without-mingw --disable-tests --with-wayland --without-x --without-freetype --without-pulse
+  --without-cups --without-sane --without-gphoto --without-krb5 --without-netapi --without-pcap
+  --without-usb --without-v4l2 --without-capi --without-opencl --without-sdl --without-udev
+  --without-unwind --without-dbus --without-gssapi --without-inotify --without-oss --without-alsa
+  --without-ffmpeg"
+build(){  # build <dir> <configure options...>
+  local dir=$1; shift
+  rm -rf "$dir"; mkdir -p "$dir"; cd "$dir"
+  /ge/wine/configure "$@" $WITHOUT > configure.log 2>&1 || { tail -30 configure.log; exit 1; }
+  make -j"$(nproc)" dlls/winewayland.drv/winewayland.so > make.log 2>&1 || { tail -30 make.log; exit 1; }
+  strip --strip-unneeded dlls/winewayland.drv/winewayland.so
+}
+build /work/build64 --enable-win64
+build /work/build32 CC="gcc -m32" PKG_CONFIG_PATH=/usr/lib/i386-linux-gnu/pkgconfig --host=i686-linux-gnu
+EOF
+
+podman run --rm --network=host -v "$WORK/ge:/ge:Z" -v "$WORK:/work:Z" "$IMAGE" bash /work/inside.sh
+
+# --- results ------------------------------------------------------------------------
+rm -rf "$OUT"; mkdir -p "$OUT/x86_64-unix" "$OUT/i386-unix"
+install -m 0644 "$WORK/build64/dlls/winewayland.drv/winewayland.so" "$OUT/x86_64-unix/"
+install -m 0644 "$WORK/build32/dlls/winewayland.drv/winewayland.so" "$OUT/i386-unix/"
+{
+  echo "# Written by scripts/build-proton-fix. Proton is pinned to this tag (spec 026)."
+  echo "tag $TAG"
+  for f in x86_64-unix/winewayland.so i386-unix/winewayland.so; do
+    echo "$f $(sha256sum < "$WORK/orig/$f" | cut -d' ' -f1) $(sha256sum < "$OUT/$f" | cut -d' ' -f1)"
+  done
+} > "$OUT/manifest"
+cat "$OUT/manifest"
