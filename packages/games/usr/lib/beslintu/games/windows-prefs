@@ -1,0 +1,184 @@
+#!/usr/bin/python3
+"""windows-prefs: every Windows folder (Wine prefix) of this user follows the
+screen and the desktop's look.
+
+  windows-prefs            all prefixes: ~/Games/Windows, Heroic's, Steam's
+  windows-prefs PREFIX...  only these (a folder holding pfx/user.reg)
+
+- DPI: Windows' LogPixels = the screen's Xft.dpi, so programs aren't half size
+  on a scaled screen (GNOME has X11 apps draw at 200 % there).
+- Look: Proton draws Windows programs' frames itself, in Wine's blue
+  XP-like theme; instead its classic drawing gets Yaru's colours (dark or
+  light, as the desktop is, red accent), flat. Set once per look, so colours
+  the user changes in winecfg stay until the desktop switches dark/light.
+
+The registry file is edited directly, and only while nothing runs in that
+prefix: a running wineserver writes its own copy back when it ends.
+"""
+import os
+import re
+import subprocess
+import sys
+import time
+
+HOME = os.path.expanduser("~")
+LOOK_VERSION = "1"
+
+YARU = {
+    "dark": {
+        "ActiveBorder": "48 48 48", "ActiveTitle": "48 48 48", "GradientActiveTitle": "48 48 48",
+        "TitleText": "255 255 255", "InactiveBorder": "36 36 36", "InactiveTitle": "36 36 36",
+        "GradientInactiveTitle": "36 36 36", "InactiveTitleText": "150 150 150", "AppWorkSpace": "44 44 44",
+        "Background": "30 30 30", "ButtonAlternateFace": "60 60 60", "ButtonDkShadow": "30 30 30",
+        "ButtonFace": "54 54 54", "ButtonHilight": "70 70 70", "ButtonLight": "60 60 60",
+        "ButtonShadow": "40 40 40", "ButtonText": "255 255 255", "GrayText": "140 140 140",
+        "Hilight": "218 52 80", "HilightText": "255 255 255", "HotTrackingColor": "233 84 32",
+        "InfoText": "255 255 255", "InfoWindow": "48 48 48", "Menu": "48 48 48", "MenuBar": "48 48 48",
+        "MenuHilight": "218 52 80", "MenuText": "255 255 255", "Scrollbar": "44 44 44",
+        "Window": "36 36 36", "WindowFrame": "30 30 30", "WindowText": "255 255 255"},
+    "light": {
+        "ActiveBorder": "235 235 235", "ActiveTitle": "235 235 235", "GradientActiveTitle": "235 235 235",
+        "TitleText": "40 40 40", "InactiveBorder": "245 245 245", "InactiveTitle": "245 245 245",
+        "GradientInactiveTitle": "245 245 245", "InactiveTitleText": "140 140 140", "AppWorkSpace": "240 240 240",
+        "Background": "250 250 250", "ButtonAlternateFace": "230 230 230", "ButtonDkShadow": "190 190 190",
+        "ButtonFace": "240 240 240", "ButtonHilight": "255 255 255", "ButtonLight": "245 245 245",
+        "ButtonShadow": "210 210 210", "ButtonText": "40 40 40", "GrayText": "150 150 150",
+        "Hilight": "218 52 80", "HilightText": "255 255 255", "HotTrackingColor": "233 84 32",
+        "InfoText": "40 40 40", "InfoWindow": "255 255 255", "Menu": "250 250 250", "MenuBar": "235 235 235",
+        "MenuHilight": "218 52 80", "MenuText": "40 40 40", "Scrollbar": "235 235 235",
+        "Window": "255 255 255", "WindowFrame": "200 200 200", "WindowText": "40 40 40"},
+}
+
+
+def screen_dpi():
+    """GNOME's Xft.dpi for X11 apps: 96 per 100 %. None if unknown."""
+    v = os.environ.get("BESLINTU_SCREEN_DPI")
+    if v is None:
+        try:
+            out = subprocess.run(["xrdb", "-query"], capture_output=True, text=True, timeout=5).stdout
+        except (OSError, subprocess.SubprocessError):
+            return None
+        m = re.search(r"^Xft\.dpi:\s*([0-9.]+)", out, re.M)
+        v = m.group(1) if m else None
+    try:
+        dpi = round(float(v))
+    except (TypeError, ValueError):
+        return None
+    return dpi if 48 <= dpi <= 480 else None
+
+
+def desktop_scheme():
+    v = os.environ.get("BESLINTU_COLOR_SCHEME")
+    if v is None:
+        try:
+            v = subprocess.run(["gsettings", "get", "org.gnome.desktop.interface", "color-scheme"],
+                               capture_output=True, text=True, timeout=5).stdout
+        except (OSError, subprocess.SubprocessError):
+            v = ""
+    return "light" if "light" in v or "default" in v else "dark"
+
+
+def prefixes():
+    """Every Windows folder of this user."""
+    found = [os.path.join(HOME, "Games", "Windows")]
+    for base in (os.path.join(HOME, "Games", "Heroic", "Prefixes"),
+                 os.path.join(HOME, ".local", "share", "Steam", "steamapps", "compatdata")):
+        try:
+            found += [os.path.join(base, d) for d in sorted(os.listdir(base))]
+        except OSError:
+            pass
+    return [p for p in found if os.path.isfile(os.path.join(p, "pfx", "user.reg"))]
+
+
+def in_use(prefix):
+    """True if a process of this user runs with this prefix."""
+    real = os.path.realpath(prefix)
+    pfx = os.path.realpath(os.path.join(prefix, "pfx"))
+    me = os.getuid()
+    for pid in os.listdir("/proc"):
+        if not pid.isdigit():
+            continue
+        try:
+            if os.stat(f"/proc/{pid}").st_uid != me:
+                continue
+            env = open(f"/proc/{pid}/environ", "rb").read().split(b"\0")
+        except OSError:
+            continue
+        for e in env:
+            if e.startswith((b"WINEPREFIX=", b"STEAM_COMPAT_DATA_PATH=")):
+                v = os.path.realpath(e.split(b"=", 1)[1].decode("utf-8", "replace"))
+                if v in (real, pfx):
+                    return True
+    return False
+
+
+def set_values(text, section, values):
+    """user.reg text with these "name"=value lines set in [section]."""
+    key = "[" + section.replace("\\", "\\\\") + "]"
+    lines = text.split("\n")
+    start = next((i for i, l in enumerate(lines) if l == key or l.startswith(key + " ")), None)
+    if start is None:
+        if lines and lines[-1] == "":
+            lines.pop()
+        stamp = int(time.time()) + 11644473600  # seconds since 1601, as Wine writes
+        lines += ["", f"{key} {stamp}"] + [f'"{n}"={v}' for n, v in values.items()] + [""]
+        return "\n".join(lines)
+    end = start + 1
+    while end < len(lines) and not lines[end].startswith("["):
+        end += 1
+    todo = dict(values)
+    for i in range(start + 1, end):
+        m = re.match(r'"((?:[^"\\]|\\.)*)"=', lines[i])
+        if m and m.group(1) in todo:
+            lines[i] = f'"{m.group(1)}"={todo.pop(m.group(1))}'
+    insert = end
+    while insert > start + 1 and lines[insert - 1] == "":
+        insert -= 1
+    lines[insert:insert] = [f'"{n}"={v}' for n, v in todo.items()]
+    return "\n".join(lines)
+
+
+def get_value(text, section, name):
+    key = "[" + section.replace("\\", "\\\\") + "]"
+    m = re.search(re.escape(key) + r"[^\n]*\n(.*?)(?:\n\[|\Z)", text, re.S)
+    if not m:
+        return None
+    v = re.search(r'^"' + re.escape(name) + r'"=(.*)$', m.group(1), re.M)
+    return v.group(1) if v else None
+
+
+def apply(prefix, dpi, scheme):
+    """Bring one prefix in line. Returns what changed, or why not."""
+    reg = os.path.realpath(os.path.join(prefix, "pfx", "user.reg"))
+    try:
+        text = open(reg, encoding="utf-8", errors="surrogateescape").read()
+    except OSError:
+        return "no registry yet"
+    new = text
+    if dpi:
+        new = set_values(new, r"Control Panel\Desktop", {"LogPixels": f"dword:{dpi:08x}"})
+    look = f'"{scheme}-{LOOK_VERSION}"'
+    if get_value(new, r"Software\Beslintu", "Look") != look:
+        new = set_values(new, r"Control Panel\Colors", {k: f'"{v}"' for k, v in YARU[scheme].items()})
+        new = set_values(new, r"Software\Microsoft\Windows\CurrentVersion\ThemeManager", {"ThemeActive": '"0"'})
+        new = set_values(new, r"Software\Beslintu", {"Look": look})
+    if new == text:
+        return "up to date"
+    if in_use(prefix):
+        return "in use, next time"
+    tmp = reg + ".beslintu"
+    with open(tmp, "w", encoding="utf-8", errors="surrogateescape") as f:
+        f.write(new)
+    os.replace(tmp, reg)
+    return "updated"
+
+
+def main(argv):
+    dpi, scheme = screen_dpi(), desktop_scheme()
+    for p in argv[1:] or prefixes():
+        print(f"windows-prefs: {p}: {apply(p, dpi, scheme)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

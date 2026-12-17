@@ -115,7 +115,10 @@ receives them as ordinary system updates.
   update and by the helper); that Proton is linked into
   `/usr/share/steam/compatibilitytools.d/Beslintu-Proton`, where Heroic and
   Steam find it, and a login step (`games/user-setup`) makes it Heroic's
-  runner when Heroic has none that works (decision 0069);
+  runner when Heroic has none that works (decision 0069), with ~/Games/Windows
+  as its Windows folder; `windows-prefs` keeps every Windows folder (that one,
+  Heroic's old one, Steam's per game) at the screen's DPI and in a flat Yaru
+  palette, at login and every 10 minutes (decision 0074);
   a user path unit (`beslintu-games-shortcuts`) adds `StartupWMClass=steam_app_<id>`
   to Steam's game shortcuts as Steam writes them, so the dock shows a running
   game with its icon (decision 0070); it also writes an app-menu entry per Epic game Heroic
@@ -124,7 +127,7 @@ receives them as ordinary system updates.
   installed. Newest releases come from GitHub's releases-page redirect, not
   its API. `run-windows`, the default app for `.exe` and `.msi`, runs a file
   with umu-launcher, that Proton (Windows' DPI set to the screen's Xft.dpi
-  first, so it isn't half size on a scaled screen) and GameMode (asked for by
+  and the desktop's colours first, by `windows-prefs`, decision 0074) and GameMode (asked for by
   the game's process id, decision 0073) in `~/Games/Windows`, turns the
   prefix's Start-menu shortcuts into app-menu entries
   (`~/.local/share/applications/beslintu-windows/`, with the .exe's own icon

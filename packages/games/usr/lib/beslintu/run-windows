@@ -386,44 +386,42 @@ def sync_desktop(desk):
 
 
 # --- Running -----------------------------------------------------------------
-# --- Screen scaling --------------------------------------------------------
-def screen_dpi():
-    """The DPI GNOME asks X11 apps to draw at (Xft.dpi): 96 per 100 %. With a
-    scaled screen GNOME has them draw at 200 % and shrinks that, so a Windows
-    program at Windows' own 96 came out half size."""
+# --- Screen scaling and look ---------------------------------------------
+PREFS = os.environ.get("BESLINTU_WINDOWS_PREFS", "/usr/lib/beslintu/games/windows-prefs")
+
+
+def prefs():
+    from importlib.machinery import SourceFileLoader
+    return SourceFileLoader("windows_prefs", PREFS).load_module()
+
+
+def match_screen(umu, env):
+    """Windows' DPI and colours follow the screen and desktop (windows-prefs)
+    before the program starts. The first start creates the prefix, with the
+    DPI already set; the colours follow once its wineserver has ended. A
+    failure only leaves the size and look."""
     try:
-        out = subprocess.run(["xrdb", "-query"], capture_output=True, text=True, timeout=5).stdout
-    except (OSError, subprocess.SubprocessError):
-        return None
-    m = re.search(r"^Xft\.dpi:\s*(\d+)", out, re.M)
-    return int(m.group(1)) if m and 48 <= int(m.group(1)) <= 480 else None
-
-
-def prefix_dpi():
-    """LogPixels under HKCU\\Control Panel\\Desktop in the prefix, or None."""
-    try:
-        reg = open(os.path.join(PREFIX, "pfx", "user.reg"), encoding="utf-8", errors="replace").read()
-    except OSError:
-        return None
-    m = re.search(r'^\[Control Panel\\\\Desktop\][^\[]*?^"LogPixels"=dword:([0-9a-f]+)', reg, re.M | re.S)
-    return int(m.group(1), 16) if m else None
-
-
-def match_dpi(umu, env):
-    """Windows' DPI follows the screen's, set before the program starts (and
-    on the first start creates the prefix). A failure only leaves the size."""
-    want = screen_dpi()
-    if not want or prefix_dpi() == want:
+        wp = prefs()
+    except Exception as e:
         return
+    dpi, scheme = wp.screen_dpi(), wp.desktop_scheme()
     with open(LOG, "a") as log:
-        log.write(f"\n== {time.strftime('%Y-%m-%d %H:%M:%S')} DPI {prefix_dpi()} -> {want}\n")
-        log.flush()
-        try:
-            subprocess.run([umu, "reg", "add", "HKCU\\Control Panel\\Desktop", "/v", "LogPixels",
-                            "/t", "REG_DWORD", "/d", str(want), "/f"], env=env, stdin=subprocess.DEVNULL,
-                           stdout=log, stderr=log, timeout=300)
-        except (OSError, subprocess.SubprocessError) as e:
-            log.write(f"DPI not set: {e}\n")
+        if not os.path.exists(os.path.join(PREFIX, "pfx", "user.reg")) and dpi:
+            log.write(f"\n== {time.strftime('%Y-%m-%d %H:%M:%S')} new Windows folder, DPI {dpi}\n")
+            log.flush()
+            try:
+                subprocess.run([umu, "reg", "add", "HKCU\\Control Panel\\Desktop", "/v", "LogPixels",
+                                "/t", "REG_DWORD", "/d", str(dpi), "/f"], env=env, stdin=subprocess.DEVNULL,
+                               stdout=log, stderr=log, timeout=300)
+            except (OSError, subprocess.SubprocessError) as e:
+                log.write(f"DPI not set: {e}\n")
+        for _ in range(20):
+            said = wp.apply(PREFIX, dpi, scheme)
+            if said != "in use, next time" or not os.path.exists(os.path.join(PREFIX, "pfx", "user.reg")):
+                break
+            time.sleep(0.5)
+        if said == "updated":
+            log.write(f"== screen: DPI {dpi}, {scheme} look\n")
 
 
 def run(path):
@@ -441,7 +439,7 @@ def run(path):
         notify("Getting Windows games ready", "The first time takes a few minutes. The game opens by itself after that.")
     env = dict(os.environ, WINEPREFIX=PREFIX, GAMEID=os.environ.get("GAMEID", "umu-default"), STORE="none",
                PROTONPATH=os.path.realpath(PROTON))
-    match_dpi(umu, env)
+    match_screen(umu, env)
     cmd = [umu, "msiexec", "/i", path] if path.lower().endswith(".msi") else [umu, path]
     # GameMode for the game: asked for from here, by the game's process id.
     # gamemoderun's preload would follow the game into Steam's container,

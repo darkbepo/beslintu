@@ -124,7 +124,8 @@ os.makedirs(os.path.join(proton, "GE-Proton11-17"))
 open(os.path.join(proton, "GE-Proton11-17", "proton"), "w").close()
 os.symlink("GE-Proton11-17", os.path.join(proton, "current"))
 base_env = {"HOME": home, "PATH": f"{bin_}:/usr/bin:/bin", "LNK_MODULE": lnk_module, "LANG": "C.UTF-8",
-            "BESLINTU_PROTON": os.path.join(proton, "current")}
+            "BESLINTU_PROTON": os.path.join(proton, "current"), "BESLINTU_COLOR_SCHEME": "'prefer-dark'",
+            "BESLINTU_WINDOWS_PREFS": os.path.join(os.path.dirname(os.path.abspath(RUNNER)), "games", "windows-prefs")}
 base_env.pop("XDG_DATA_HOME", None)
 
 
@@ -281,21 +282,32 @@ os.remove(os.path.join(wdesk, "Foo Game.lnk")); run("--sync", BESLINTU_DESKTOP=d
 check("it goes when the program's shortcut goes", os.path.exists(desk) and not os.path.exists(icon_on_desk))
 os.remove(os.path.join(game_dir, "Foo.exe"))
 
-# A scaled screen: GNOME asks X11 apps for 192 DPI (Xft.dpi); Windows' DPI
-# follows before the program runs, once.
+# A scaled screen: GNOME asks X11 apps for 192 DPI (Xft.dpi). A new Windows
+# folder is made with that DPI; an existing one gets it, and the desktop's
+# look, written into its registry before the program runs.
 with open(os.path.join(bin_, "xrdb"), "w") as f:
     f.write("#!/bin/sh\nprintf 'Xft.antialias:\\t1\\nXft.dpi:\\t192\\n'\n")
 os.chmod(os.path.join(bin_, "xrdb"), 0o755)
 game = os.path.join(home, "Downloads", "dpi.exe"); open(game, "w").close()
 rc, c, n = run(game)
-check("scaled screen: Windows' DPI set to 192 first, then the program",
+check("new Windows folder: made with DPI 192, then the program",
       len(c) == 2 and c[0]["args"] == ["reg", "add", "HKCU\\Control Panel\\Desktop", "/v", "LogPixels", "/t", "REG_DWORD", "/d", "192", "/f"]
       and c[1]["args"] == [game], c)
 os.makedirs(os.path.join(prefix, "pfx"), exist_ok=True)
-with open(os.path.join(prefix, "pfx", "user.reg"), "w") as f:
-    f.write('WINE REGISTRY Version 2\n\n[Control Panel\\\\Desktop] 1797275375\n"ActiveWndTrackTimeout"=dword:00000000\n"LogPixels"=dword:000000c0\n\n[Software\\\\Wine] 1\n')
+ureg = os.path.join(prefix, "pfx", "user.reg")
+with open(ureg, "w") as f:
+    f.write('WINE REGISTRY Version 2\n\n[Control Panel\\\\Desktop] 1797275375\n"ActiveWndTrackTimeout"=dword:00000000\n"LogPixels"=dword:00000060\n\n'
+            '[Software\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\ThemeManager] 1\n"ThemeActive"="1"\n\n[Software\\\\Wine] 1\n')
 rc, c, n = run(game)
-check("DPI already right: only the program runs", len(c) == 1 and c[0]["args"] == [game], c)
+r = open(ureg).read()
+check("existing folder: DPI and dark look written, no extra Windows start",
+      len(c) == 1 and c[0]["args"] == [game] and '"LogPixels"=dword:000000c0' in r and '"ThemeActive"="0"' in r
+      and '"ActiveTitle"="48 48 48"' in r and '"ActiveWndTrackTimeout"=dword:00000000' in r and r.count("[Control Panel\\\\Desktop]") == 1, r)
+open(ureg, "w").write(r.replace('"ActiveTitle"="48 48 48"', '"ActiveTitle"="1 2 3"'))
+run(game)
+check("a colour the user changed stays", '"ActiveTitle"="1 2 3"' in open(ureg).read())
+run(game, BESLINTU_COLOR_SCHEME="'default'")
+check("the desktop switched to light: light look", '"ActiveTitle"="235 235 235"' in open(ureg).read())
 os.remove(os.path.join(bin_, "xrdb"))
 
 shutil.rmtree(root)

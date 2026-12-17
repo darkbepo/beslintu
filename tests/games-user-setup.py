@@ -10,7 +10,13 @@ def check(ok, what):
     global bad; print(("ok: " if ok else "FAIL: ") + what); bad |= not ok
 def wine(): return json.load(open(cfg))["defaultSettings"]["wineVersion"]
 r = run(); check(r.returncode == 0 and wine()["bin"] == tool + "/proton" and wine()["type"] == "proton", "no Heroic config yet: it starts with Beslintu's Proton")
-check(json.load(open(cfg))["defaultSettings"]["winePrefix"].endswith("Games/Heroic/Prefixes/shared"), "and Heroic's usual shared prefix")
+check(json.load(open(cfg))["defaultSettings"]["winePrefix"] == os.path.join(t, "Games", "Windows"), "and the one Windows folder, ~/Games/Windows")
+json.dump({"defaultSettings": {"wineVersion": {"bin": tool + "/proton", "name": "Beslintu-Proton", "type": "proton"},
+           "winePrefix": os.path.join(t, "Games", "Heroic", "Prefixes", "shared")}}, open(cfg, "w")); run()
+check(json.load(open(cfg))["defaultSettings"]["winePrefix"] == os.path.join(t, "Games", "Windows"), "Beslintu's earlier Heroic folder moves to ~/Games/Windows")
+json.dump({"defaultSettings": {"wineVersion": {"bin": tool + "/proton", "name": "Beslintu-Proton", "type": "proton"},
+           "winePrefix": "/my/prefix"}}, open(cfg, "w")); run()
+check(json.load(open(cfg))["defaultSettings"]["winePrefix"] == "/my/prefix", "a Windows folder the user chose is left alone")
 json.dump({"defaultSettings": {"wineVersion": {"bin": "", "name": "Default Wine - Not Found", "type": "wine"}, "language": "da", "winePrefix": "/x"}, "version": "v0"}, open(cfg, "w"))
 r = run(); d = json.load(open(cfg))
 check(wine()["name"] == "Beslintu-Proton" and d["defaultSettings"]["language"] == "da" and d["version"] == "v0", "\"Not Found\" replaced, other settings kept")

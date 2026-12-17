@@ -1,0 +1,9 @@
+[Unit]
+Description=Keep Windows folders at the screen's DPI and the desktop's look (new Steam games, dark/light switch)
+
+[Timer]
+OnActiveSec=2min
+OnUnitActiveSec=10min
+
+[Install]
+WantedBy=timers.target

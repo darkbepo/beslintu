@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 """user-setup: run at login. Gives Heroic Beslintu's Proton as its Windows
-runner when it has none that works, brings Windows programs' menu entries
+runner when it has none that works and ~/Games/Windows as its Windows folder,
+brings every Windows folder to the screen's DPI and the desktop's look, brings Windows programs' menu entries
 and desktop icons up to date, and ties Steam's game shortcuts to their
 windows. `user-setup --shortcuts` does only the second; a user path unit runs
 it whenever ~/.local/share/applications changes (Steam writes a shortcut when
@@ -30,6 +31,8 @@ LEGENDARY = os.environ.get("BESLINTU_LEGENDARY_INSTALLED", os.path.join(
     os.path.dirname(CONFIG), "legendaryConfig", "legendary", "installed.json"))
 HEROIC_MENU = os.path.join(APPS, "beslintu-heroic")
 HEROIC_ICONS = os.path.join(os.path.dirname(APPS), "icons", "beslintu-heroic")
+WINDOWS = os.path.join(HOME, "Games", "Windows")
+OLD_SHARED = os.path.join(HOME, "Games", "Heroic", "Prefixes", "shared")
 RUNNER = {"bin": os.path.join(TOOL, "proton"), "name": NAME, "type": "proton"}
 
 
@@ -49,15 +52,25 @@ def heroic():
     if config is None:
         prefixes = os.path.join(HOME, "Games", "Heroic", "Prefixes")
         config = {"defaultSettings": {"wineVersion": RUNNER, "defaultWinePrefix": prefixes,
-                                      "defaultWinePrefixDir": prefixes,
-                                      "winePrefix": os.path.join(prefixes, "shared")}}
+                                      "defaultWinePrefixDir": prefixes, "winePrefix": WINDOWS}}
         said = "Heroic set up with Beslintu's Proton"
     else:
         settings = config.get("defaultSettings")
-        if not isinstance(settings, dict) or works(settings.get("wineVersion")):
-            return "Heroic has a runner"
-        settings["wineVersion"] = RUNNER
-        said = "Heroic's missing runner replaced with Beslintu's Proton"
+        if not isinstance(settings, dict):
+            return "Heroic's settings unusual, left alone"
+        said = []
+        if not works(settings.get("wineVersion")):
+            settings["wineVersion"] = RUNNER
+            said.append("missing runner replaced with Beslintu's Proton")
+        # One Windows folder for double-clicked programs and Heroic's games.
+        # Only Beslintu's own earlier choice is changed: no Heroic game could
+        # run before it, so nothing lives in that folder yet.
+        if settings.get("winePrefix") in (None, "", OLD_SHARED):
+            settings["winePrefix"] = WINDOWS
+            said.append("games go in ~/Games/Windows")
+        if not said:
+            return "Heroic is set up"
+        said = "Heroic: " + ", ".join(said)
     os.makedirs(os.path.dirname(CONFIG), exist_ok=True)
     tmp = CONFIG + ".beslintu"
     with open(tmp, "w", encoding="utf-8") as f:
@@ -193,9 +206,12 @@ if __name__ == "__main__":
         print("user-setup:", heroic())
         # Windows programs' menu entries and desktop icons, also for ones
         # installed before Beslintu made them.
+        import subprocess
         if os.path.isdir(os.path.join(HOME, "Games", "Windows", "drive_c")) and os.path.exists("/usr/lib/beslintu/run-windows"):
-            import subprocess
             subprocess.run(["/usr/lib/beslintu/run-windows", "--sync"], timeout=120)
+        # Every Windows folder at the screen's DPI and the desktop's look.
+        if os.path.exists("/usr/lib/beslintu/games/windows-prefs"):
+            subprocess.run(["/usr/lib/beslintu/games/windows-prefs"], timeout=120)
     print("user-setup:", steam_shortcuts())
     print("user-setup:", heroic_games())
     sys.exit(0)

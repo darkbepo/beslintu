@@ -1,0 +1,6 @@
+[Unit]
+Description=Windows folders at the screen's DPI and the desktop's look
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/beslintu/games/windows-prefs
