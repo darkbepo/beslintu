@@ -100,15 +100,33 @@ apt-get install -y -qq curl ca-certificates python3 >/dev/null
 # A fake GitHub release of Proton (the real one is 500 MB): vendor-apps,
 # run by bootstrap, installs it from here.
 FAKE_GH=/tmp/fake-gh; FAKE_PORT=18923
-fake_proton(){  # tag [bad]: publish a fake Proton release as the newest
-  # Packed as the real ones are: one top folder named <tag>-x86_64.
+fake_proton(){  # tag [bad|odd]: publish a fake Proton release as the newest
+  # Packed as the real ones are: one top folder named <tag>-x86_64. "odd":
+  # its Wayland drivers aren't the ones Beslintu's fix was built for.
   local d=$FAKE_GH/ge/proton/$1; mkdir -p $d /tmp/fp/$1-x86_64; printf '#!/bin/sh\n' > /tmp/fp/$1-x86_64/proton; chmod 755 /tmp/fp/$1-x86_64/proton
+  local a; for a in x86_64 i386; do
+    mkdir -p /tmp/fp/$1-x86_64/files/lib/wine/$a-unix
+    echo "$a driver${2:+ $2}" > /tmp/fp/$1-x86_64/files/lib/wine/$a-unix/winewayland.so
+  done
+  [ "${2:-}" = odd ] && set -- "$1"
   tar -czf $d/$1-x86_64.tar.gz -C /tmp/fp $1-x86_64
   if [ -n "${2:-}" ]; then echo "$(printf 0%.0s $(seq 128))  $1-x86_64.tar.gz" > $d/$1-x86_64.sha512sum
   else (cd $d && sha512sum $1-x86_64.tar.gz > $1-x86_64.sha512sum); fi
   echo $1 > $FAKE_GH/ge/proton/latest
 }
 fake_proton GE-Proton11-1
+# Beslintu's driver fix, as scripts/build-proton-fix leaves it, for the fake
+# drivers above: pin TAG makes TAG the version Proton is pinned to.
+FAKE_FIX=/tmp/fake-fix
+pin(){
+  mkdir -p $FAKE_FIX/x86_64-unix $FAKE_FIX/i386-unix; echo "tag $1" > $FAKE_FIX/manifest
+  local a; for a in x86_64 i386; do
+    echo "$a fixed" > $FAKE_FIX/$a-unix/winewayland.so
+    echo "$a-unix/winewayland.so $(echo "$a driver" | sha256sum | cut -d' ' -f1) $(sha256sum < $FAKE_FIX/$a-unix/winewayland.so | cut -d' ' -f1)" >> $FAKE_FIX/manifest
+  done
+}
+pin GE-Proton11-1
+export PROTON_FIX=$FAKE_FIX
 # The same for Universal Edit (244 MB): a stand-in package with its menu entry.
 fake_uedit(){  # version [bad]: publish a stand-in release as the newest
   local d=$FAKE_GH/ue/edit/v$1; rm -rf /tmp/ue; mkdir -p $d /tmp/ue/DEBIAN /tmp/ue/usr/share/applications
@@ -426,20 +444,49 @@ check "controllers: Steam's rules let games use PlayStation, Xbox, Nintendo, 8Bi
 check "GameMode installed" bash -c 'dpkg -s gamemode && test -x /usr/games/gamemoderun'
 check "Heroic installed" bash -c 'dpkg -s heroic && test -s /usr/share/applications/heroic.desktop'
 check "umu-launcher installed" bash -c 'dpkg -s umu-launcher python3-umu-launcher && command -v umu-run'
-check "Proton installed from the newest release" bash -c '[ "$(readlink /var/lib/beslintu/proton/current)" = GE-Proton11-1 ] && test -x /var/lib/beslintu/proton/current/proton'
+check "the games package carries the fixed Wayland drivers its manifest names, untouched" bash -c 'm=/usr/lib/beslintu/games/proton-fix/manifest; grep -q "^tag GE-Proton" $m && [ "$(grep -c "winewayland.so " $m)" = 2 ] && while read -r f o x; do [ "$f" = tag ] || [ "${f#\#}" != "$f" ] || [ "$(sha256sum < /usr/lib/beslintu/games/proton-fix/$f | cut -d" " -f1)" = "$x" ] || exit 1; done < $m'
+check "Proton installed at the pinned version" bash -c '[ "$(readlink /var/lib/beslintu/proton/current)" = GE-Proton11-1 ] && test -x /var/lib/beslintu/proton/current/proton'
+fixed(){  # tag: Proton tag has Beslintu's Wayland fix and settings
+  local d=/var/lib/beslintu/proton/$1
+  grep -qx "x86_64 fixed" $d/files/lib/wine/x86_64-unix/winewayland.so && grep -qx "i386 fixed" $d/files/lib/wine/i386-unix/winewayland.so \
+    && grep -qx "x86_64 driver" $d/files/lib/wine/x86_64-unix/winewayland.so.orig \
+    && grep -q '"PROTON_ENABLE_WAYLAND": "1"' $d/user_settings.py && grep -q "\"FONTCONFIG_FILE\": \"$d/beslintu-fonts.conf\"" $d/user_settings.py \
+    && grep -q '<const>rgb</const>' $d/beslintu-fonts.conf && python3 -c "exec(open('$d/user_settings.py').read())"
+}
+check "Proton gets Beslintu's fixed Wayland drivers and draws through Wayland" fixed GE-Proton11-1
 N0=$(grep -c ' install \| upgrade ' /var/log/dpkg.log)
 OUT=$($HELPER 2>&1); RC=$?
 if [ $RC -eq 0 ] && [ "$N0" -eq "$(grep -c ' install \| upgrade ' /var/log/dpkg.log)" ] \
    && grep -q 'heroic .*up to date' <<<"$OUT" && grep -q 'umu-launcher .*up to date' <<<"$OUT" && grep -q 'proton GE-Proton11-1 is up to date' <<<"$OUT"; then
   pass "games: nothing to do when current"; else fail "games: nothing to do when current"; echo "$OUT"; fi
+T0=$(stat -c %Y /var/lib/beslintu/proton/GE-Proton11-1/user_settings.py /var/lib/beslintu/proton/GE-Proton11-1/files/lib/wine/x86_64-unix/winewayland.so)
 fake_proton GE-Proton11-2
 OUT=$($HELPER 2>&1)
-check "a newer Proton replaces the old one" bash -c '[ "$(readlink /var/lib/beslintu/proton/current)" = GE-Proton11-2 ] && test -x /var/lib/beslintu/proton/current/proton && ! test -e /var/lib/beslintu/proton/GE-Proton11-1 && ! ls /var/cache/beslintu/proton/*.tar.gz'
+if [ "$(readlink /var/lib/beslintu/proton/current)" = GE-Proton11-1 ] && ! test -e /var/lib/beslintu/proton/GE-Proton11-2 \
+   && [ "$T0" = "$(stat -c %Y /var/lib/beslintu/proton/GE-Proton11-1/user_settings.py /var/lib/beslintu/proton/GE-Proton11-1/files/lib/wine/x86_64-unix/winewayland.so)" ]; then
+  pass "a newer GE release doesn't replace the pinned Proton; the fix isn't written again"
+else fail "a newer GE release doesn't replace the pinned Proton; the fix isn't written again"; grep proton <<<"$OUT"; fi
+pin GE-Proton11-2
+OUT=$($HELPER 2>&1)
+check "a new pin (a Beslintu update) replaces the old Proton, fixed" fixed GE-Proton11-2
+check "a new pin replaces the old Proton" bash -c '[ "$(readlink /var/lib/beslintu/proton/current)" = GE-Proton11-2 ] && test -x /var/lib/beslintu/proton/current/proton && ! test -e /var/lib/beslintu/proton/GE-Proton11-1 && ! ls /var/cache/beslintu/proton/*.tar.gz'
 fake_proton GE-Proton11-3 bad
+pin GE-Proton11-3
 OUT=$($HELPER 2>&1)
 if grep -q "doesn't match its checksum" <<<"$OUT" && [ "$(readlink /var/lib/beslintu/proton/current)" = GE-Proton11-2 ]; then pass "a Proton download with the wrong checksum is refused"
 else fail "a Proton download with the wrong checksum is refused"; grep proton <<<"$OUT"; fi
-fake_proton GE-Proton11-2
+# A Proton whose drivers aren't the ones the fix was built for: installed,
+# but nothing put over it, so it stays on X11.
+fake_proton GE-Proton11-4 odd
+pin GE-Proton11-4
+OUT=$($HELPER 2>&1)
+d=/var/lib/beslintu/proton/GE-Proton11-4
+if [ "$(readlink /var/lib/beslintu/proton/current)" = GE-Proton11-4 ] && grep -qx "x86_64 driver odd" $d/files/lib/wine/x86_64-unix/winewayland.so \
+   && ! test -e $d/user_settings.py && ! test -e $d/files/lib/wine/x86_64-unix/winewayland.so.orig && grep -q "isn't the one the Wayland fix was built for" <<<"$OUT"; then
+  pass "a Proton the fix wasn't built for gets no fix and stays on X11"
+else fail "a Proton the fix wasn't built for gets no fix and stays on X11"; grep proton <<<"$OUT"; fi
+fake_proton GE-Proton11-2; pin GE-Proton11-2
+OUT=$($HELPER 2>&1)
 # Machines from before 2026-12-15 kept Proton under /usr, which Steam's
 # container (steamrt4) won't take in: the copy there moves, no download.
 mv /var/lib/beslintu/proton /usr/lib/beslintu/proton

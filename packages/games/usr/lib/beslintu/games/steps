@@ -11,6 +11,9 @@ PROTON_REPO=${PROTON_REPO:-https://github.com/GloriousEggroll/proton-ge-custom}
 PROTON_DIR=/var/lib/beslintu/proton      # current -> GE-Proton<version>/
 OLD_PROTON_DIR=/usr/lib/beslintu/proton  # where it was before 2026-12-15
 PROTON_CACHE=/var/cache/beslintu/proton  # downloads (too big for /tmp)
+# Beslintu's fixed Wayland driver and the Proton tag it was built for: Proton
+# is pinned to that tag (spec 026, scripts/build-proton-fix).
+PROTON_FIX=${PROTON_FIX:-$GAMES/proton-fix}
 
 # i386 is needed by Steam and by 32-bit graphics libraries. Turned on once,
 # never off (32-bit packages the user installed may rely on it).
@@ -70,7 +73,77 @@ games_umu(){
 # --- Proton for double-clicked Windows programs, one copy per machine -------
 # GE-Proton (Valve's Proton plus game fixes and video codecs), checked
 # against its release checksum. umu-launcher would otherwise download Proton
-# per user through GitHub's API, which some networks refuse.
+# per user through GitHub's API, which some networks refuse. The version is
+# the one Beslintu's driver fix was built for (pinned, spec 026); only without
+# a fix manifest is it the newest release.
+games_proton_tag(){
+  awk '$1 == "tag" { print $2; exit }' "$PROTON_FIX/manifest" 2>/dev/null
+}
+
+# Proton draws Windows programs through Wayland, sharp at any scale, with
+# Beslintu's fixed winewayland.so (menus, Alt+letter) and subpixel text.
+# All-or-nothing: each original must match the manifest's checksum, else
+# nothing is put over it and Proton stays on X11. The originals are kept.
+games_proton_fix(){  # proton-dir
+  local dir=$1 path orig fixed have t ok=1
+  local settings="$dir/user_settings.py" fonts="$dir/beslintu-fonts.conf"
+  if [ -f "$PROTON_FIX/manifest" ]; then
+    while read -r path orig fixed; do
+      case $path in ''|'#'*|tag) continue ;; esac
+      t="$dir/files/lib/wine/$path"
+      have=$(sha256sum < "$t" 2>/dev/null | cut -d' ' -f1)
+      if [ "$have" != "$orig" ] && [ "$have" != "$fixed" ]; then
+        log "proton: $path isn't the one the Wayland fix was built for, staying on X11"; ok=0
+      elif [ "$(sha256sum < "$PROTON_FIX/$path" | cut -d' ' -f1)" != "$fixed" ]; then
+        log "proton: Beslintu's $path is damaged, staying on X11"; ok=0
+      fi
+    done < "$PROTON_FIX/manifest"
+  else
+    ok=0
+  fi
+  if [ $ok = 0 ]; then
+    # Back to Proton's own drivers, if ours were put there before.
+    for t in "$dir"/files/lib/wine/*-unix/winewayland.so.orig; do
+      [ -f "$t" ] && mv -f "$t" "${t%.orig}"
+    done
+    rm -f "$settings" "$fonts"; return 0
+  fi
+  while read -r path orig fixed; do
+    case $path in ''|'#'*|tag) continue ;; esac
+    t="$dir/files/lib/wine/$path"
+    [ "$(sha256sum < "$t" | cut -d' ' -f1)" = "$fixed" ] && continue
+    [ -e "$t.orig" ] || cp -p "$t" "$t.orig"
+    install -m 0755 "$PROTON_FIX/$path" "$t.new" && mv -f "$t.new" "$t" && log "proton: Wayland fix put in ($path)"
+  done < "$PROTON_FIX/manifest"
+  # Without X, Wine takes text smoothing from fontconfig: ask for GNOME's
+  # (subpixel RGB, slight hinting). Only Proton reads this file.
+  cat > "$fonts.new" <<'EOF'
+<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+<!-- Beslintu (spec 026): Windows programs' text smoothed as GNOME's is. -->
+<fontconfig>
+  <include ignore_missing="yes">/etc/fonts/fonts.conf</include>
+  <match target="font">
+    <edit name="antialias" mode="assign"><bool>true</bool></edit>
+    <edit name="rgba" mode="assign"><const>rgb</const></edit>
+    <edit name="hintstyle" mode="assign"><const>hintslight</const></edit>
+  </match>
+</fontconfig>
+EOF
+  # A program's own environment wins: PROTON_ENABLE_WAYLAND=0 sends it to X11.
+  cat > "$settings.new" <<EOF
+# Beslintu (spec 026): Windows programs drawn through Wayland, sharp at any
+# scale, with Beslintu's fixed driver. Rewritten by the daily helper.
+user_settings = {
+    "PROTON_ENABLE_WAYLAND": "1",
+    "FONTCONFIG_FILE": "$fonts",
+}
+EOF
+  for t in "$fonts" "$settings"; do
+    if cmp -s "$t.new" "$t"; then rm -f "$t.new"; else mv -f "$t.new" "$t"; fi
+  done
+}
+
 games_proton(){
   local tag url sum f new
   # Machines from before: move the copy already there (no new download).
@@ -82,9 +155,13 @@ games_proton(){
       rm -rf "$OLD_PROTON_DIR"
     fi
   fi
-  tag=$(gh_latest_tag "$PROTON_REPO") || { log "proton: no answer from GitHub, will retry"; return 0; }
+  tag=$(games_proton_tag)
+  if [ -z "$tag" ]; then
+    tag=$(gh_latest_tag "$PROTON_REPO") || { log "proton: no answer from GitHub, will retry"; return 0; }
+  fi
   case $tag in */*|.*|"") log "proton: odd release name '$tag'"; return 0 ;; esac
   if [ -d "$PROTON_DIR/$tag" ] && [ "$(readlink "$PROTON_DIR/current")" = "$tag" ]; then
+    games_proton_fix "$PROTON_DIR/$tag"
     log "proton $tag is up to date"; return 0
   fi
   url=$(gh_assets "$PROTON_REPO" "$tag" "$tag-x86_64\.tar\.gz" | head -1)
@@ -104,6 +181,7 @@ games_proton(){
     log "proton: $tag didn't unpack, will retry"; rm -rf "$new" "$f"; return 0
   fi
   rm -rf "${PROTON_DIR:?}/$tag"; mv "$top" "$PROTON_DIR/$tag"; rmdir "$new"
+  games_proton_fix "$PROTON_DIR/$tag"
   ln -sfn "$tag" "$PROTON_DIR/current.new" && mv -T "$PROTON_DIR/current.new" "$PROTON_DIR/current"
   # Older versions go; a game still running keeps its open files.
   for d in "$PROTON_DIR"/*/; do d=${d%/}; [ "${d##*/}" = "$tag" ] || [ "${d##*/}" = current ] || rm -rf "$d"; done
