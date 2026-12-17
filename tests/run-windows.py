@@ -7,6 +7,7 @@ removes, and its notifications. No real Windows program runs.
 """
 import json
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -309,6 +310,57 @@ check("a colour the user changed stays", '"ActiveTitle"="1 2 3"' in open(ureg).r
 run(game, BESLINTU_COLOR_SCHEME="'default'")
 check("the desktop switched to light: light look", '"ActiveTitle"="235 235 235"' in open(ureg).read())
 os.remove(os.path.join(bin_, "xrdb"))
+
+# Dock icons (spec 026): GNOME takes no window icons over Wayland, so every
+# Windows program gets a hidden entry named after its file, unless an entry
+# of its own (app menu, Heroic) already names that window.
+def pe(subsystem):
+    """A minimal PE file: MZ, PE header at 0x40, this subsystem."""
+    d = bytearray(512)
+    d[:2] = b"MZ"; struct.pack_into("<I", d, 0x3c, 0x40); d[0x40:0x44] = b"PE\0\0"
+    struct.pack_into("<H", d, 0x40 + 24 + 68, subsystem)
+    return bytes(d)
+hidden = os.path.join(home, ".local", "share", "applications", "beslintu-windows-hidden")
+heroic = os.path.join(home, "Games", "Heroic")
+drive_c = os.path.join(prefix, "pfx", "drive_c")
+put = lambda path, data: (os.makedirs(os.path.dirname(path), exist_ok=True), open(path, "wb").write(data))
+put(os.path.join(drive_c, "Program Files", "Bar", "BarLauncher.exe"), pe(2))
+put(os.path.join(drive_c, "Program Files", "Bar", "bartool.exe"), pe(3))           # a console program
+put(os.path.join(drive_c, "Program Files", "Bar", "unins000.exe"), pe(2))          # an uninstaller
+put(os.path.join(drive_c, "windows", "system32", "calc.exe"), pe(2))               # Windows itself
+put(os.path.join(heroic, "Baz", "Baz.exe"), pe(2))
+put(os.path.join(heroic, "Prefixes", "Baz", "pfx", "drive_c", "q.exe"), pe(2))
+put(os.path.join(home, ".local", "share", "applications", "beslintu-heroic", "own.desktop"),
+    b"[Desktop Entry]\nName=Own\nStartupWMClass=own.exe\n")
+put(os.path.join(drive_c, "Own", "Own.exe"), pe(2))
+png = b"\x89PNG\r\n\x1a\n" + bytes(40)
+put(os.path.join(drive_c, "Qux", "bin", "Qux2.exe"), pe(2))                         # no icon of its own
+put(os.path.join(drive_c, "Qux", "qux.ico"), struct.pack("<HHHBBBBHHII", 0, 1, 1, 0, 0, 0, 0, 1, 32, len(png), 22) + png)
+run("--sync", BESLINTU_HEROIC_GAMES=heroic)
+names = sorted(os.listdir(hidden)) if os.path.isdir(hidden) else []
+entry = lambda n: open(os.path.join(hidden, n)).read()
+check("a program's window gets a hidden entry with its file name",
+      "exe-barlauncher.exe.desktop" in names and "StartupWMClass=barlauncher.exe\n" in entry("exe-barlauncher.exe.desktop")
+      and "NoDisplay=true\n" in entry("exe-barlauncher.exe.desktop"), names)
+check("Heroic's games too, not their Windows folders", "exe-baz.exe.desktop" in names and "exe-q.exe.desktop" not in names, names)
+check("none for console programs, uninstallers or Windows itself",
+      not {"exe-bartool.exe.desktop", "exe-unins000.exe.desktop", "exe-calc.exe.desktop"} & set(names), names)
+check("a program without an icon takes the matching .ico from its folder",
+      "exe-qux2.exe.desktop" in names and re.search(r"^Icon=.*exe-qux2\.exe\.png$", entry("exe-qux2.exe.desktop"), re.M)
+      and open(re.search(r"^Icon=(.*)$", entry("exe-qux2.exe.desktop"), re.M).group(1), "rb").read() == png, names)
+check("none for a program whose own entry names its window", "exe-own.exe.desktop" not in names, names)
+check("Wine's Notepad gets a text editor icon",
+      "exe-notepad.exe.desktop" in names and "Icon=accessories-text-editor\n" in entry("exe-notepad.exe.desktop")
+      and "StartupWMClass=notepad.exe\n" in entry("exe-notepad.exe.desktop"), names)
+os.remove(os.path.join(drive_c, "Program Files", "Bar", "BarLauncher.exe"))
+run("--sync", BESLINTU_HEROIC_GAMES=heroic)
+check("its hidden entry goes with the program", not os.path.exists(os.path.join(hidden, "exe-barlauncher.exe.desktop")))
+new = os.path.join(home, "Downloads", "Newgame.exe"); put(new, pe(2))
+run(new)
+check("a program started by double-click has its hidden entry before it runs, kept after",
+      os.path.exists(os.path.join(hidden, "exe-newgame.exe.desktop")))
+os.remove(new); run("--sync", BESLINTU_HEROIC_GAMES=heroic)
+check("and removed once the program's file is gone", not os.path.exists(os.path.join(hidden, "exe-newgame.exe.desktop")))
 
 shutil.rmtree(root)
 print("ALL PASSED" if FAILS == 0 else f"{FAILS} FAILED")

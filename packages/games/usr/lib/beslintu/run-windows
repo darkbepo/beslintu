@@ -26,6 +26,29 @@ DATA = os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local", "share")
 MENU = os.path.join(DATA, "applications", "beslintu-windows")
 SELF = "/usr/lib/beslintu/run-windows"
 ICONS = os.path.join(DATA, "icons", "beslintu-windows")
+# Hidden entries (spec 026): GNOME takes no window icons over Wayland, so a
+# Windows program shows its own icon in the dock only through an entry whose
+# StartupWMClass is its file name. One per program file, not in the app menu.
+HIDDEN = os.path.join(DATA, "applications", "beslintu-windows-hidden")
+HIDDEN_ICONS = os.path.join(DATA, "icons", "beslintu-windows-hidden")
+HEROIC_GAMES = os.environ.get("BESLINTU_HEROIC_GAMES", os.path.join(HOME, "Games", "Heroic"))
+# Wine's own programs: no icon worth taking from their files.
+WINE_PROGRAMS = {
+    "notepad.exe": ("Notepad", "accessories-text-editor"),
+    "wordpad.exe": ("WordPad", "x-office-document"),
+    "regedit.exe": ("Registry Editor", "preferences-system"),
+    "winecfg.exe": ("Wine Settings", "preferences-system"),
+    "control.exe": ("Control Panel", "preferences-system"),
+    "explorer.exe": ("Files", "system-file-manager"),
+    "winefile.exe": ("Files", "system-file-manager"),
+    "taskmgr.exe": ("Task Manager", "utilities-system-monitor"),
+    "uninstaller.exe": ("Add or Remove Programs", "system-software-install"),
+    "msiexec.exe": ("Installer", "system-software-install"),
+    "iexplore.exe": ("Internet Explorer", "web-browser"),
+    "hh.exe": ("Help", "help-browser"),
+    "conhost.exe": ("Console", "utilities-terminal"),
+    "wineconsole.exe": ("Console", "utilities-terminal"),
+}
 # Outside /usr: Steam's container (steamrt4) won't take in /usr paths. Until
 # the daily helper has moved it, the old place is used.
 PROTON = os.environ.get("BESLINTU_PROTON") or next(
@@ -211,6 +234,47 @@ def exe_icon(exe):
         return None
 
 
+def ico_best(data):
+    """The largest image in an .ico file, as exe_icon gives it."""
+    try:
+        if struct.unpack_from("<HH", data, 0) != (0, 1):
+            return None
+        best = None
+        for i in range(struct.unpack_from("<H", data, 4)[0]):
+            w, h, _, _, _, bits, size, at = struct.unpack_from("<BBBBHHII", data, 6 + 16 * i)
+            score = ((w or 256) * (h or 256), bits)
+            if best is None or score > best[0]:
+                best = (score, data[at:at + size])
+        if not best:
+            return None
+        img = best[1]
+        if img[:8] == b"\x89PNG\r\n\x1a\n":
+            return img, "png"
+        png = dib_png(img)
+        return (png, "png") if png else (data, "ico")
+    except (struct.error, IndexError):
+        return None
+
+
+def folder_icon(exe):
+    """For a program without an icon of its own (SuperTux): an .ico beside it
+    or one folder up whose name starts like the program's."""
+    stem = re.sub(r"[^a-z]", "", os.path.splitext(os.path.basename(exe))[0].lower())[:4]
+    here = os.path.dirname(exe)
+    for d in (here, os.path.dirname(here)):
+        try:
+            names = sorted(f for f in os.listdir(d) if f.lower().endswith(".ico"))
+        except OSError:
+            continue
+        for f in names:
+            if stem and re.sub(r"[^a-z]", "", f.lower()).startswith(stem):
+                try:
+                    return ico_best(open(os.path.join(d, f), "rb").read())
+                except OSError:
+                    pass
+    return None
+
+
 def dib_png(dib):
     """A 32-bit icon bitmap (BGRA, bottom-up, height doubled for the mask) as
     PNG, which every part of GNOME reads. None for other kinds."""
@@ -235,21 +299,22 @@ def dib_png(dib):
             + chunk(b"IDAT", zlib.compress(b"".join(rows), 9)) + chunk(b"IEND", b""))
 
 
-def save_icon(key, exe):
-    got = exe_icon(exe)
+def save_icon(key, exe, icons=None):
+    icons = icons or ICONS
+    got = exe_icon(exe) or folder_icon(exe)
     for ext in ("png", "ico"):
-        old = os.path.join(ICONS, f"{key}.{ext}")
+        old = os.path.join(icons, f"{key}.{ext}")
         if os.path.exists(old) and (not got or got[1] != ext):
             os.remove(old)
     if not got:
         return "applications-games"
-    path = os.path.join(ICONS, f"{key}.{got[1]}")
+    path = os.path.join(icons, f"{key}.{got[1]}")
     try:
         if open(path, "rb").read() == got[0]:
             return path
     except OSError:
         pass
-    os.makedirs(ICONS, exist_ok=True)
+    os.makedirs(icons, exist_ok=True)
     with open(path + ".tmp", "wb") as fh:
         fh.write(got[0])
     os.replace(path + ".tmp", path)
@@ -333,9 +398,132 @@ def sync_menu():
         for f in os.listdir(ICONS):
             if os.path.splitext(f)[0] not in wanted and os.path.splitext(f)[0] not in desk:
                 os.remove(os.path.join(ICONS, f))
+    changed = False
     for key, (name, exe) in wanted.items():
-        write_if_changed(os.path.join(MENU, key + ".desktop"), entry_text(key, name, exe))
+        changed |= write_if_changed(os.path.join(MENU, key + ".desktop"), entry_text(key, name, exe))
+    if changed:
+        tell_gnome()
     sync_desktop(desk)
+    sync_hidden()
+
+
+def is_window_program(path):
+    """True for a Windows program with windows (PE, GUI subsystem)."""
+    try:
+        with open(path, "rb") as f:
+            head = f.read(4096)
+        pe = struct.unpack_from("<I", head, 0x3c)[0]
+        if head[:2] != b"MZ" or head[pe:pe + 4] != b"PE\0\0":
+            return False
+        return struct.unpack_from("<H", head, pe + 24 + 68)[0] == 2  # IMAGE_SUBSYSTEM_WINDOWS_GUI
+    except (OSError, struct.error):
+        return False
+
+
+def window_classes(dirs):
+    """The StartupWMClass of every entry in these folders."""
+    found = set()
+    for d in dirs:
+        for root, _, files in os.walk(d):
+            for f in files:
+                if f.endswith(".desktop"):
+                    try:
+                        m = re.search(r"^StartupWMClass=(.+)$", open(os.path.join(root, f)).read(), re.M)
+                    except OSError:
+                        continue
+                    if m:
+                        found.add(m.group(1).strip().lower())
+    return found
+
+
+def program_files():
+    """{file name: path} of the Windows programs in the prefix (not Windows
+    itself) and in Heroic's game folders; the first found wins."""
+    found = {}
+    tops = [os.path.join(PREFIX, "pfx", "drive_c"), HEROIC_GAMES]
+    for top in tops:
+        for root, dirs, files in os.walk(top):
+            if root == tops[0]:
+                dirs[:] = [d for d in dirs if d.lower() != "windows"]
+            if root == HEROIC_GAMES:
+                dirs[:] = [d for d in dirs if d != "Prefixes"]
+            dirs.sort()
+            for f in sorted(files):
+                name = f.lower()
+                if name.endswith(".exe") and name not in found and not SKIP.search(f) \
+                        and is_window_program(os.path.join(root, f)):
+                    found[name] = os.path.join(root, f)
+    return found
+
+
+def hidden_text(name, icon, wm_class, exe=None):
+    return ("[Desktop Entry]\nType=Application\n"
+            f"Name={name}\n"
+            f"Exec={SELF + ' ' + desktop_quote(exe) if exe else 'true'}\n"
+            f"Icon={icon}\n"
+            f"StartupWMClass={wm_class}\n"
+            "NoDisplay=true\nTerminal=false\nX-Beslintu-Windows=true\n"
+            + (f"X-Beslintu-Program={exe}\n" if exe else ""))
+
+
+def hidden_key(file_name):
+    return "exe-" + re.sub(r"[^a-z0-9._-]", "_", file_name.lower())
+
+
+def tell_gnome():
+    """GNOME notices new entries in a folder below applications/ only when
+    applications/ itself changes."""
+    poke = os.path.join(DATA, "applications", ".beslintu-windows-changed")
+    try:
+        open(poke, "w").close()
+        os.remove(poke)
+    except OSError:
+        pass
+
+
+def sync_hidden(start=None):
+    """A hidden entry for every Windows program without an entry of its own;
+    those of programs gone are removed. start: only this program's (run)."""
+    covered = window_classes([MENU, os.path.join(DATA, "applications", "beslintu-heroic")])
+    if start:
+        wanted = {os.path.basename(start).lower(): start}
+    else:
+        wanted = program_files()
+        for exe in WINE_PROGRAMS:
+            wanted.setdefault(exe, None)
+        # Programs started from elsewhere (Downloads): kept while they exist.
+        if os.path.isdir(HIDDEN):
+            for f in sorted(os.listdir(HIDDEN)):
+                try:
+                    m = re.search(r"^X-Beslintu-Program=(.+)$", open(os.path.join(HIDDEN, f)).read(), re.M)
+                except OSError:
+                    continue
+                if m and os.path.isfile(m.group(1)):
+                    wanted.setdefault(os.path.basename(m.group(1)).lower(), m.group(1))
+    wanted = {k: v for k, v in wanted.items() if k not in covered}
+    os.makedirs(HIDDEN, exist_ok=True)
+    changed = False
+    if not start:
+        keep = {hidden_key(k) for k in wanted}
+        for f in os.listdir(HIDDEN):
+            if f.endswith(".desktop") and f[:-8] not in keep:
+                os.remove(os.path.join(HIDDEN, f))
+                changed = True
+        if os.path.isdir(HIDDEN_ICONS):
+            for f in os.listdir(HIDDEN_ICONS):
+                if os.path.splitext(f)[0] not in keep:
+                    os.remove(os.path.join(HIDDEN_ICONS, f))
+    for name, exe in wanted.items():
+        key = hidden_key(name)
+        if exe is None:
+            title, icon = WINE_PROGRAMS[name]
+            text = hidden_text(title, icon, name)
+        else:
+            title = os.path.splitext(os.path.basename(exe))[0]
+            text = hidden_text(title, save_icon(key, exe, HIDDEN_ICONS), name, exe)
+        changed |= write_if_changed(os.path.join(HIDDEN, key + ".desktop"), text)
+    if changed:
+        tell_gnome()
 
 
 def sync_desktop(desk):
@@ -440,6 +628,11 @@ def run(path):
     env = dict(os.environ, WINEPREFIX=PREFIX, GAMEID=os.environ.get("GAMEID", "umu-default"), STORE="none",
                PROTONPATH=os.path.realpath(PROTON))
     match_screen(umu, env)
+    if not path.lower().endswith(".msi"):
+        try:
+            sync_hidden(start=path)  # its own icon in the dock from the start
+        except OSError:
+            pass
     cmd = [umu, "msiexec", "/i", path] if path.lower().endswith(".msi") else [umu, path]
     # GameMode for the game: asked for from here, by the game's process id.
     # gamemoderun's preload would follow the game into Steam's container,
