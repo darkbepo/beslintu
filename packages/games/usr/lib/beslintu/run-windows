@@ -8,8 +8,12 @@ shortcuts installers left in that folder become entries in the app menu, and
 entries whose program is gone are removed. When a program can't start, one
 plain notification says so; details go to a log in the prefix.
 
-  run-windows FILE     run FILE (an .exe or .msi)
-  run-windows --sync   only update the app-menu entries
+  run-windows FILE [ARG...]   run FILE (an .exe or .msi), with its own arguments
+                              (the kernel starts .exe files this way: binfmt_misc)
+  run-windows --sync          only update the app-menu entries
+  run-windows --shortcut FILE an app-menu entry and a desktop icon for FILE
+                              (Files' right-click "Desktop shortcut")
+  run-windows --thumbnail FILE OUT SIZE   FILE's icon as a PNG (Files' thumbnailer)
 """
 import os
 import re
@@ -390,13 +394,15 @@ def sync_menu():
     icons for the shortcuts installers put on Windows' desktop; stale ones go."""
     wanted = programs(start_menus())
     desk = {"desktop-" + k: v for k, v in programs(desktops()).items()}
+    own = sync_own()
     os.makedirs(MENU, exist_ok=True)
     for f in os.listdir(MENU):
-        if f.endswith(".desktop") and f[:-8] not in wanted:
+        if f.endswith(".desktop") and f[:-8] not in wanted and f[:-8] not in own:
             os.remove(os.path.join(MENU, f))
     if os.path.isdir(ICONS):
         for f in os.listdir(ICONS):
-            if os.path.splitext(f)[0] not in wanted and os.path.splitext(f)[0] not in desk:
+            k = os.path.splitext(f)[0]
+            if k not in wanted and k not in desk and k not in own:
                 os.remove(os.path.join(ICONS, f))
     changed = False
     for key, (name, exe) in wanted.items():
@@ -612,7 +618,7 @@ def match_screen(umu, env):
             log.write(f"== screen: DPI {dpi}, {scheme} look\n")
 
 
-def run(path):
+def run(path, args=()):
     path = os.path.realpath(path)
     if not os.path.isfile(path):
         notify("This file isn't there any more", os.path.basename(path))
@@ -633,7 +639,7 @@ def run(path):
             sync_hidden(start=path)  # its own icon in the dock from the start
         except OSError:
             pass
-    cmd = [umu, "msiexec", "/i", path] if path.lower().endswith(".msi") else [umu, path]
+    cmd = [umu, "msiexec", "/i", path] if path.lower().endswith(".msi") else [umu, path, *args]
     # GameMode for the game: asked for from here, by the game's process id.
     # gamemoderun's preload would follow the game into Steam's container,
     # which can't see GameMode's library and logs "dlopen failed" for every
@@ -667,14 +673,99 @@ def run(path):
     return rc
 
 
+def thumbnail(exe, out, size):
+    """FILE's own icon (or its folder's) as a PNG of at most SIZE pixels."""
+    got = exe_icon(exe) or folder_icon(exe)
+    if not got:
+        return 1
+    try:
+        import gi
+        gi.require_version("GdkPixbuf", "2.0")
+        from gi.repository import GdkPixbuf
+        loader = GdkPixbuf.PixbufLoader()
+        loader.write(got[0])
+        loader.close()
+        pix = loader.get_pixbuf()
+        n = max(1, int(size))
+        if max(pix.get_width(), pix.get_height()) > n:
+            pix = pix.scale_simple(n, n, GdkPixbuf.InterpType.BILINEAR)
+        pix.savev(out, "png", [], [])
+    except Exception:
+        if got[1] != "png":
+            return 1
+        with open(out, "wb") as fh:   # no GdkPixbuf: the PNG as it is
+            fh.write(got[0])
+    return 0
+
+
+def own_key(exe):
+    return "own-" + entry_name(exe)
+
+
+def own_text(key, exe):
+    return entry_text(key, os.path.splitext(os.path.basename(exe))[0], exe) + f"X-Beslintu-Program={exe}\n"
+
+
+def shortcut(exe):
+    """The right-click "Desktop shortcut" in Files: an app-menu entry and a
+    desktop icon, both kept until the program's file is gone."""
+    exe = os.path.realpath(exe)
+    if not os.path.isfile(exe):
+        notify("This file isn't there any more", os.path.basename(exe))
+        return 1
+    key = own_key(exe)
+    os.makedirs(MENU, exist_ok=True)
+    text = own_text(key, exe)
+    write_if_changed(os.path.join(MENU, key + ".desktop"), text)
+    out = desktop_dir()
+    os.makedirs(out, exist_ok=True)
+    p = os.path.join(out, key + ".desktop")
+    write_if_changed(p, text, 0o755)
+    try:   # Ubuntu's desktop icons launch only files marked trusted
+        subprocess.run(["gio", "set", "-t", "string", p, "metadata::trusted", "true"], capture_output=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        pass
+    tell_gnome()
+    notify(f"{os.path.splitext(os.path.basename(exe))[0]} is on the desktop", "And in the app menu, under Games.")
+    return 0
+
+
+def sync_own():
+    """Shortcuts made from Files stay while their program is there: {key: exe}."""
+    kept = {}
+    for f in os.listdir(MENU) if os.path.isdir(MENU) else []:
+        if not (f.startswith("own-") and f.endswith(".desktop")):
+            continue
+        p = os.path.join(MENU, f)
+        try:
+            exe = re.search(r"^X-Beslintu-Program=(.*)$", open(p).read(), re.M).group(1)
+        except (OSError, AttributeError):
+            exe = ""
+        if exe and os.path.isfile(exe):
+            kept[f[:-8]] = exe
+            continue
+        os.remove(p)
+        d = os.path.join(desktop_dir(), f)
+        try:
+            if "\nX-Beslintu-Windows=true\n" in open(d).read():
+                os.remove(d)
+        except OSError:
+            pass
+    return kept
+
+
 def main(argv):
     if len(argv) == 2 and argv[1] == "--sync":
         sync_menu()
         return 0
-    if len(argv) != 2:
+    if len(argv) == 5 and argv[1] == "--thumbnail":
+        return thumbnail(argv[2], argv[3], argv[4])
+    if len(argv) == 3 and argv[1] == "--shortcut":
+        return shortcut(argv[2])
+    if len(argv) < 2 or argv[1].startswith("--"):
         print(__doc__.strip(), file=sys.stderr)
         return 2
-    return run(argv[1])
+    return run(argv[1], argv[2:])
 
 
 if __name__ == "__main__":

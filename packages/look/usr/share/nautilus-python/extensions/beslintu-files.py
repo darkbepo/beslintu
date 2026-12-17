@@ -1,5 +1,6 @@
 """Beslintu's right-click actions in Files (spec 017): Copy path, Open as
-administrator (folders) and Make picture smaller (JPEG, PNG, WebP)."""
+administrator (folders), Make picture smaller (JPEG, PNG, WebP) and
+Desktop shortcut (a Windows program, with beslintu-games)."""
 
 import os
 import subprocess
@@ -16,6 +17,7 @@ from gi.repository import GObject, Nautilus  # noqa: E402
 
 SHRINK = os.environ.get("BESLINTU_SHRINK_PICTURE", "/usr/lib/beslintu/shrink-picture")  # tests point elsewhere
 PICTURES = (".jpg", ".jpeg", ".png", ".webp")
+RUN_WINDOWS = os.environ.get("BESLINTU_RUN_WINDOWS", "/usr/lib/beslintu/run-windows")
 _lang = (os.environ.get("LANGUAGE") or os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES")
          or os.environ.get("LANG") or "")
 DA = _lang.startswith("da")
@@ -23,6 +25,7 @@ LABELS = {
     "path": ("Copy path", "Kopiér sti"),
     "admin": ("Open as administrator", "Åbn som administrator"),
     "small": ("Make picture smaller", "Gør billedet mindre"),
+    "shortcut": ("Desktop shortcut", "Genvej på skrivebordet"),
 }
 
 
@@ -67,6 +70,11 @@ class BeslintuFiles(GObject.GObject, Nautilus.MenuProvider):
         if all(not f.is_directory() and p.lower().endswith(PICTURES) for f, p in zip(files, paths)):
             item = Nautilus.MenuItem(name="Beslintu::Smaller", label=label("small"))
             item.connect("activate", lambda *_: start([SHRINK, *paths]))
+            items.append(item)
+        if (len(files) == 1 and not files[0].is_directory() and paths[0].lower().endswith(".exe")
+                and os.access(RUN_WINDOWS, os.X_OK)):
+            item = Nautilus.MenuItem(name="Beslintu::WindowsShortcut", label=label("shortcut"))
+            item.connect("activate", lambda *_: start([RUN_WINDOWS, "--shortcut", paths[0]]))
             items.append(item)
         return items
 

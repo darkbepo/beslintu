@@ -1,0 +1,4 @@
+[Thumbnailer Entry]
+TryExec=/usr/lib/beslintu/run-windows
+Exec=/usr/lib/beslintu/run-windows --thumbnail %i %o %s
+MimeType=application/x-msdownload;application/vnd.microsoft.portable-executable;application/x-ms-ne-executable;application/x-dosexec;

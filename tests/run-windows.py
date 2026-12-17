@@ -137,7 +137,7 @@ def run(arg, fake="ok", path=None, **extra):
     for f in (calls, notes, os.path.join(root, "gamemode")):
         if os.path.exists(f):
             os.remove(f)
-    r = subprocess.run([RUNNER, arg], env=env, capture_output=True, text=True, timeout=60)
+    r = subprocess.run([RUNNER, *(arg if isinstance(arg, list) else [arg])], env=env, capture_output=True, text=True, timeout=60)
     c = [json.loads(line) for line in open(calls)] if os.path.exists(calls) else []
     n = open(notes).read().strip().splitlines() if os.path.exists(notes) else []
     return r.returncode, c, n
@@ -361,6 +361,41 @@ check("a program started by double-click has its hidden entry before it runs, ke
       os.path.exists(os.path.join(hidden, "exe-newgame.exe.desktop")))
 os.remove(new); run("--sync", BESLINTU_HEROIC_GAMES=heroic)
 check("and removed once the program's file is gone", not os.path.exists(os.path.join(hidden, "exe-newgame.exe.desktop")))
+
+# Started by the kernel (binfmt_misc) for an .exe with the executable flag:
+# the program's own arguments come after its path.
+new = os.path.join(home, "Downloads", "Argsgame.exe"); put(new, pe(2))
+rc, c, n = run([new, "-windowed", "two words"])
+check("a program's own arguments are passed on", c and c[0]["args"][-3:] == [new, "-windowed", "two words"], c)
+
+# Files: the program's icon as its thumbnail.
+thumb = os.path.join(root, "thumb.png")
+put(os.path.join(home, "Downloads", "Icongame.exe"), pe_with_icon(dib, w=2))
+rc, c, n = run(["--thumbnail", os.path.join(home, "Downloads", "Icongame.exe"), thumb, "128"])
+t = open(thumb, "rb").read() if os.path.exists(thumb) else b""
+check("a thumbnail of an .exe is its icon, as PNG, and nothing runs", rc == 0 and t[:4] == b"\x89PNG" and not c, (rc, t[:8], c))
+if os.path.exists(thumb):
+    os.remove(thumb)
+rc, c, n = run(["--thumbnail", new, thumb, "128"])
+check("no icon: no thumbnail (Files shows its own)", rc != 0 and not os.path.exists(thumb), rc)
+
+# The right-click "Desktop shortcut": an app-menu entry and a desktop icon.
+desk_dir = os.path.join(home, "Skrivebord")
+sc = os.path.join(home, "Games", "Hollow Knight - Silksong", "Hollow Knight Silksong.exe")
+put(sc, pe_with_icon(dib, w=2))
+rc, c, n = run(["--shortcut", sc], BESLINTU_DESKTOP=desk_dir)
+own = [f for f in os.listdir(menu) if f.startswith("own-")]
+on_desk = [f for f in os.listdir(desk_dir) if f.startswith("own-")] if os.path.isdir(desk_dir) else []
+entry = open(os.path.join(menu, own[0])).read() if own else ""
+check("a shortcut: an app-menu entry named after the program, with its icon, nothing run",
+      rc == 0 and not c and "Name=Hollow Knight Silksong\n" in entry and "Icon=/" in entry
+      and f'Exec={RUNNER if False else "/usr/lib/beslintu/run-windows"} "' in entry, (rc, own, entry))
+check("  and the same on the desktop, ready to start", on_desk == own and os.access(os.path.join(desk_dir, on_desk[0]), os.X_OK), on_desk)
+check("  one notification says where", n and "desktop" in n[0].lower(), n)
+run("--sync", BESLINTU_DESKTOP=desk_dir)
+check("  kept by the menu sync (it isn't from a Start menu)", os.path.exists(os.path.join(menu, own[0])) and os.path.exists(os.path.join(desk_dir, own[0])))
+os.remove(sc); run("--sync", BESLINTU_DESKTOP=desk_dir)
+check("  both go once the program's file is gone", not os.path.exists(os.path.join(menu, own[0])) and not os.path.exists(os.path.join(desk_dir, own[0])))
 
 shutil.rmtree(root)
 print("ALL PASSED" if FAILS == 0 else f"{FAILS} FAILED")

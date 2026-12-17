@@ -13,6 +13,10 @@ if [ "$1" = purge ]; then
   rmdir /var/cache/beslintu 2>/dev/null || true
 fi
 if [ "$1" = remove ] || [ "$1" = purge ]; then
+  if [ -e /proc/sys/fs/binfmt_misc/beslintu-windows ] && \
+     ! systemd-detect-virt --container --quiet 2>/dev/null; then
+    echo -1 > /proc/sys/fs/binfmt_misc/beslintu-windows 2>/dev/null || true
+  fi
   for f in debian-xterm debian-uxterm; do
     dpkg-divert --package beslintu-games --rename --quiet \
       --remove /usr/share/applications/$f.desktop

@@ -23,5 +23,12 @@ if [ "$1" = configure ] && [ -d /usr/lib/beslintu/proton ] && [ ! -e /var/lib/be
   mkdir -p /var/lib/beslintu
   mv /usr/lib/beslintu/proton /var/lib/beslintu/proton || true
 fi
+# Windows programs to run-windows through the kernel (binfmt_misc); it also
+# loads at every boot. Not in a container: the host's kernel is shared.
+if [ "$1" = configure ] && [ -d /proc/sys/fs/binfmt_misc ] && \
+   ! systemd-detect-virt --container --quiet 2>/dev/null; then
+  [ -e /proc/sys/fs/binfmt_misc/beslintu-windows ] && echo -1 > /proc/sys/fs/binfmt_misc/beslintu-windows || true
+  /usr/lib/systemd/systemd-binfmt /usr/lib/binfmt.d/beslintu-windows.conf 2>/dev/null || true
+fi
 #DEBHELPER#
 exit 0
