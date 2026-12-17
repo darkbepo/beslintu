@@ -1,0 +1,17 @@
+#!/bin/sh
+# Scripts > "Run in a window" in the desktop's and Files' right-click menus
+# (spec 028): the desktop's icons (Desktop Icons NG) don't load Files'
+# extensions, only scripts. Runs the first Windows program picked with
+# run-windows --window; user-setup links it into ~/.local/share/nautilus/scripts.
+RUN_WINDOWS=${BESLINTU_RUN_WINDOWS:-/usr/lib/beslintu/run-windows}
+for f in "$@"; do
+    case $f in /*) ;; *) f="$PWD/$f" ;; esac
+    case $(printf '%s' "$f" | tr '[:upper:]' '[:lower:]') in
+        *.exe|*.msi) exec "$RUN_WINDOWS" --window "$f" ;;
+    esac
+done
+case ${LANGUAGE:-${LC_ALL:-${LC_MESSAGES:-$LANG}}} in
+    da*) notify-send --app-name=Beslintu --icon=applications-games "Kør i et vindue er til Windows-programmer" "Vælg en .exe- eller .msi-fil." ;;
+    *) notify-send --app-name=Beslintu --icon=applications-games "Run in a window is for Windows programs" "Pick an .exe or .msi file." ;;
+esac
+exit 1

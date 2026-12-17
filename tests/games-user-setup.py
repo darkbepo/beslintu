@@ -55,4 +55,32 @@ sc()
 check(not os.path.exists(e) and "StartupWMClass=demo.exe" in open(heroic_own).read(), "Heroic's own shortcut is used instead when it made one")
 os.remove(heroic_own); json.dump({}, open(leg, "w")); sc()
 check(not os.listdir(hm), "an uninstalled game's entry goes")
+
+# Scripts > Run in a window (spec 028), for the desktop's right-click menu.
+t2 = tempfile.mkdtemp(); target = os.path.join(t2, "run-in-window"); open(target, "w").close()
+scripts = os.path.join(t2, "data", "nautilus", "scripts")
+def setup(lang):
+    e = dict(os.environ, HOME=t2, XDG_DATA_HOME=os.path.join(t2, "data"), LANG=lang, LANGUAGE="", LC_ALL="", LC_MESSAGES="",
+             BESLINTU_HEROIC_CONFIG=os.path.join(t2, "h.json"), BESLINTU_PROTON_TOOL=os.path.join(t2, "none"), BESLINTU_RUN_IN_WINDOW=target)
+    return subprocess.run([sys.executable, SCRIPT], env=e, capture_output=True, text=True)
+r = setup("en_US.UTF-8")
+check(r.returncode == 0 and os.readlink(os.path.join(scripts, "Run in a window")) == target, "Run in a window is linked into the Scripts menu")
+r = setup("da_DK.UTF-8")
+check(sorted(os.listdir(scripts)) == ["Kør i et vindue"] and os.readlink(os.path.join(scripts, "Kør i et vindue")) == target, "in Danish it's Kør i et vindue, the English one goes")
+os.remove(os.path.join(scripts, "Kør i et vindue")); open(os.path.join(scripts, "Kør i et vindue"), "w").write("mine")
+r = setup("da_DK.UTF-8")
+check(open(os.path.join(scripts, "Kør i et vindue")).read() == "mine", "a user's own script of that name is kept")
+os.remove(target); os.remove(os.path.join(scripts, "Kør i et vindue")); r = setup("da_DK.UTF-8")
+check(r.returncode == 0 and not os.listdir(scripts), "without beslintu-games' script nothing is linked")
+
+# run-in-window: the first .exe or .msi picked runs in a window; anything else says so.
+riw = os.path.join(os.path.dirname(os.path.abspath(SCRIPT)), "run-in-window")
+fake = os.path.join(t2, "rw"); log = os.path.join(t2, "rw.log")
+open(fake, "w").write(f'#!/bin/sh\nprintf "%s|" "$@" > {log}\n'); os.chmod(fake, 0o755)
+nb = os.path.join(t2, "bin"); os.makedirs(nb); open(os.path.join(nb, "notify-send"), "w").write(f'#!/bin/sh\necho "$*" > {log}.n\n'); os.chmod(os.path.join(nb, "notify-send"), 0o755)
+e = dict(os.environ, BESLINTU_RUN_WINDOWS=fake, PATH=nb + ":" + os.environ["PATH"], LANG="C", LANGUAGE="")
+r = subprocess.run([riw, "/d/notes.txt", "/d/My Setup.EXE", "/d/b.msi"], env=e, capture_output=True, text=True)
+check(r.returncode == 0 and open(log).read() == "--window|/d/My Setup.EXE|", "run-in-window runs the first Windows program in a window")
+r = subprocess.run([riw, "/d/notes.txt"], env=e, capture_output=True, text=True)
+check(r.returncode != 0 and "Windows programs" in open(log + ".n").read(), "anything else: one notification, nothing run")
 sys.exit(bad)

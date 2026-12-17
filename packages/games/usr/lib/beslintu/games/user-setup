@@ -3,7 +3,8 @@
 runner when it has none that works and ~/Games/Windows as its Windows folder,
 brings every Windows folder to the screen's DPI and the desktop's look, brings Windows programs' menu entries
 and desktop icons up to date, and ties Steam's game shortcuts to their
-windows. `user-setup --shortcuts` does only the second; a user path unit runs
+windows, and puts "Run in a window" in the Scripts menu of the desktop's and
+Files' right-click menus (spec 028). `user-setup --shortcuts` does only the second; a user path unit runs
 it whenever ~/.local/share/applications changes (Steam writes a shortcut when
 a game is installed).
 
@@ -194,6 +195,35 @@ def heroic_games():
     return f"{made} Heroic game entr{'y' if made == 1 else 'ies'} written"
 
 
+SCRIPTS = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local", "share"), "nautilus", "scripts")
+IN_WINDOW = os.environ.get("BESLINTU_RUN_IN_WINDOW", "/usr/lib/beslintu/games/run-in-window")
+IN_WINDOW_NAMES = {"en": "Run in a window", "da": "Kør i et vindue"}
+
+
+def in_window_script():
+    """Scripts > Run in a window, named in the user's language: a link to
+    run-in-window. Ours in another language goes; a user's own file stays."""
+    lang = (os.environ.get("LANGUAGE") or os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES")
+            or os.environ.get("LANG") or "")
+    want = IN_WINDOW_NAMES["da" if lang.startswith("da") else "en"]
+    if not os.path.exists(IN_WINDOW):
+        want = None
+    for name in IN_WINDOW_NAMES.values():
+        p = os.path.join(SCRIPTS, name)
+        if name != want and os.path.islink(p) and os.readlink(p) == IN_WINDOW:
+            os.remove(p)
+    if not want:
+        return "no Run in a window script (no beslintu-games)"
+    p = os.path.join(SCRIPTS, want)
+    if os.path.islink(p) and os.readlink(p) == IN_WINDOW:
+        return "Run in a window script there"
+    if os.path.lexists(p):
+        return "Run in a window: the user's own script of that name kept"
+    os.makedirs(SCRIPTS, exist_ok=True)
+    os.symlink(IN_WINDOW, p)
+    return "Run in a window script added"
+
+
 def write(path, text):
     tmp = path + ".beslintu"
     with open(tmp, "w", encoding="utf-8") as f:
@@ -204,6 +234,10 @@ def write(path, text):
 if __name__ == "__main__":
     if sys.argv[1:] != ["--shortcuts"]:
         print("user-setup:", heroic())
+        try:
+            print("user-setup:", in_window_script())
+        except OSError as e:
+            print("user-setup: Run in a window script:", e)
         # Windows programs' menu entries and desktop icons, also for ones
         # installed before Beslintu made them.
         import subprocess
