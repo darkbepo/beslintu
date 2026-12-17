@@ -2,6 +2,7 @@
 
 Newest at the top. Format: `- [source, YYYY-MM-DD] item`
 
+- [games check, 2026-12-17] A running Heroic game shows in the dock as a gear with no name: Heroic makes no app-menu shortcuts by default (addStartMenuShortcuts false), so nothing matches its window (e.g. `demons.exe`). An entry per installed game, from legendary's installed.json `executable`, would fix it.
 - [games check, 2026-12-17] Steam and Heroic prefixes stay at 96 DPI on a scaled screen, so Windows programs there that follow DPI (launchers, tools) come out half size; run-windows only fixes its own prefix.
 - [ticket 010/05, 2026-12-17] Windows games' log fills with "gamemodeauto: dlopen failed - libgamemode.so": GameMode's preload reaches processes inside Steam's container, which can't see the host library. GameMode still starts from the host side; quieten it or make the library visible.
 - [spec 020, 2026-12-13] Living wallpaper on the NVIDIA desktop PC: power on vs off (idle, 2 min) and a full-screen game with no frames drawn by it. Skipped in ticket 07.
