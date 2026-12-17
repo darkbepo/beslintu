@@ -1,0 +1,4 @@
+# Written by scripts/build-proton-fix. Proton is pinned to this tag (spec 026).
+tag GE-Proton11-19
+x86_64-unix/winewayland.so c491a55997305683d3bb8e805734ad37b8fdb94c9c5668bbecac4ffceecfa105 ba02c6e920cac54a7406ba422d133cb438051da30cde666d91d1283fdb49defc
+i386-unix/winewayland.so 4d0600cab7ee9cee3c13f7bfe6b20df071c3222841cc3aa2ccede2b85a96a215 f89895af9b6cb37a51856101caaf3c3fb4b9ffdf8220dc8152160d04bee5b61a
