@@ -1,0 +1,13 @@
+#!/bin/sh
+set -e
+# Up to 2026.12.17.8 the boot unit was wanted by multi-user.target, where
+# systemd dropped it at every boot (an ordering cycle with
+# power-profiles-daemon); it is wanted by graphical.target now. The old link
+# would keep the cycle, so it goes before debhelper enables the unit again.
+if [ "$1" = configure ]; then
+  rm -f /etc/systemd/system/multi-user.target.wants/beslintu-handheld.service
+fi
+
+#DEBHELPER#
+
+exit 0

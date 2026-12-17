@@ -1,5 +1,7 @@
 [Unit]
 Description=Beslintu handheld: the Ally's Manual limits, fan curve and boost at boot
+# power-profiles-daemon starts after multi-user.target, so this is wanted by
+# graphical.target like it (under multi-user.target systemd drops it: a cycle).
 After=power-profiles-daemon.service
 ConditionPathExists=/sys/class/firmware-attributes/asus-armoury
 
@@ -9,4 +11,4 @@ RemainAfterExit=yes
 ExecStart=/usr/lib/beslintu/handheld/handheld reapply
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=graphical.target
