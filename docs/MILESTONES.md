@@ -18,7 +18,7 @@
 ## M4: Installer ISO
 - Goals: G4
 - Done when: a bootable Beslintu installer ISO installs a working system with the Beslintu repo already set up.
-- Status: active
+- Status: done
 
 ## M5: Gaming
 - Goals: G5, G1, G2
