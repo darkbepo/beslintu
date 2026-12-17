@@ -1,6 +1,7 @@
 """Beslintu's right-click actions in Files (spec 017): Copy path, Open as
 administrator (folders), Make picture smaller (JPEG, PNG, WebP) and
-Desktop shortcut (a Windows program, with beslintu-games). It also takes away
+Desktop shortcut and Run in a window (a Windows program, with
+beslintu-games). It also takes away
 the checkerboard Files draws behind thumbnails, so a program's icon shows as
 an icon, not as a picture on a chequered square."""
 
@@ -28,6 +29,7 @@ LABELS = {
     "admin": ("Open as administrator", "Åbn som administrator"),
     "small": ("Make picture smaller", "Gør billedet mindre"),
     "shortcut": ("Desktop shortcut", "Genvej på skrivebordet"),
+    "window": ("Run in a window", "Kør i et vindue"),
 }
 
 
@@ -104,6 +106,11 @@ class BeslintuFiles(GObject.GObject, Nautilus.MenuProvider):
                 and os.access(RUN_WINDOWS, os.X_OK)):
             item = Nautilus.MenuItem(name="Beslintu::WindowsShortcut", label=label("shortcut"))
             item.connect("activate", lambda *_: start([RUN_WINDOWS, "--shortcut", paths[0]]))
+            items.append(item)
+        if (len(files) == 1 and not files[0].is_directory() and paths[0].lower().endswith((".exe", ".msi"))
+                and os.access(RUN_WINDOWS, os.X_OK)):
+            item = Nautilus.MenuItem(name="Beslintu::WindowsInWindow", label=label("window"))
+            item.connect("activate", lambda *_: start([RUN_WINDOWS, "--window", paths[0]]))
             items.append(item)
         return items
 
