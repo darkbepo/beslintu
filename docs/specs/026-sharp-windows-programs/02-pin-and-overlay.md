@@ -1,7 +1,7 @@
 # 02: Pin Proton, overlay the driver, Wayland settings
 
 Status: in-progress
-Blocked by: 01
+Blocked by: None
 Claimed by: Claude Code · manly-nvme · 2026-12-17 21:10
 Milestone: M5
 Goals: G5, G2
