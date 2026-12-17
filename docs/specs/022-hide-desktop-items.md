@@ -1,8 +1,7 @@
 # 022: Hide desktop items
 
-Status: in-progress
+Status: done
 Blocked by: None
-Claimed by: Claude Code · manly-nvme · 2026-12-14 18:38
 Milestone: M16
 Goals: G3, G2
 
@@ -72,8 +71,8 @@ right-click menu (needs patching Ubuntu's code); hiding items per screen.
 ## Acceptance
 - [x] Super+Shift+D hides and shows the desktop icons, status card and SSH card.
 - [x] The Desktop Items tile in the top-right menu does the same and shows the state.
-- [ ] While hidden, right-click on the desktop offers Show Desktop Items.
-- [ ] Hidden stays hidden after logout and restart.
+- [x] While hidden, right-click on the desktop offers Show Desktop Items.
+- [x] Hidden stays hidden after logout and restart.
 - [x] Container tests pass on testing and stable.
 
 ## Comments
