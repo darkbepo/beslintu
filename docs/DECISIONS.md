@@ -488,3 +488,9 @@ With Proton pinned, someone has to notice when GE's releases matter. The watch s
 
 ## 0079: R1 clicks, R2 right-clicks, and the shell moves the Ally's pointer
 The Ally's user found the right stick's pointer hard to control and asked for R1 as the click and R2 as the right-click. The stick's squared curve went through a uinput mouse, which GNOME accelerates again, so speeds jumped; the helper now tells the handheld extension the speed and the shell's own virtual pointer moves at exactly that (900 points/s at a full push), stopping by itself if not told again within 0.6 s. Window switching moves to LB (next) and LT (previous); B still right-clicks.
+
+## 0080: Ally profiles live in the helper's state and change as you tweak
+The Ally's owner wanted to keep several Manual setups. Profiles hold Manual's limits, fan curve and boost in the helper's root-owned state (so the menu, the app and boot all agree), and any change while one is chosen goes into it, with no separate Save step; per-game profiles and GPU memory are left out (spec 027).
+
+## 0081: Over a game, the Ally's buttons still reach the shell and a still pointer hides
+In a fullscreen game GNOME's Quick Settings shortcut does nothing (the hidden top bar has no menu to open), the controller's buttons belong to the game, and a game drawing its own cursor left GNOME's pointer in a corner. The handheld extension shows the bar while Quick Settings is open, the back paddles (unused so far) open the app grid, and a pointer still for 2 s over a game is hidden until it moves.

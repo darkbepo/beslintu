@@ -502,7 +502,8 @@ receives them as ordinary system updates.
   has Manual, the power limit on battery and plugged in (sliders within the
   driver's range, sent once they rest), the fan curve (points dragged up or
   down; later points rise and earlier ones fall with it; Reset gives the
-  helper's default), CPU boost, and the graphics memory (0 shown as Auto,
+  helper's default; a touch anywhere takes the point of that temperature and
+  the graph keeps the touch, so the page doesn't scroll), CPU boost, and the graphics memory (0 shown as Auto,
   used after a restart, with a Restart… button). It keeps no settings: it
   reads the status file (on change and every 5 s) and runs the helper
   through pkexec for each change. `--toggle` (the Armoury Crate button)
@@ -517,13 +518,25 @@ receives them as ordinary system updates.
   and minimized.
   **The Ally's buttons** (Linux 7.0, the N-KEY Device): Armoury Crate sends
   `KEY_PROG1` (XF86Launch1), Command Center `KEY_F16` (XF86Launch7 in the
-  keymap), both back paddles `KEY_F15` (XF86Launch6, the same code, so not
-  used). No hwdb is needed. Armoury Crate is a custom shortcut "Ally Control
+  keymap), both back paddles `KEY_F15` (XF86Launch6, the same code; both
+  open the app grid, next to Super+A, also over a game where the pad's own
+  buttons belong to the game). No hwdb is needed. Armoury Crate is a custom shortcut "Ally Control
   Center" running `ally-control-center --toggle`, added once per user by
   look-setup where the app is installed (changeable in Settings > Keyboard);
   Command Center is added to GNOME's own Quick Settings shortcut by the
-  package's gschema override, next to Super+S. Neither works on the lock
-  screen. `tests/headless-shell/run buttons` presses them with GNOME's
+  package's gschema override, next to Super+S. GNOME's shortcut does nothing
+  while the top bar is hidden by a fullscreen window, so the handheld
+  extension shows the bar for as long as Quick Settings is open over a game.
+  Over a game the extension also hides a pointer that has been still for
+  2 s (mutter's cursor inhibit), and shows it again when it moves. Neither
+  button works on the lock screen.
+  **Profiles** (spec 027): named sets of Manual's limits, fan curve and boost,
+  at most 10, kept in the helper's `state.json` (`profiles`, `profile`).
+  `handheld profile save|use|rename|delete`; `use` turns Manual on with
+  them, and `limit`, `fan-curve` and `boost` also change the chosen one.
+  The Power Mode menu lists them under Manual (the chosen one checked and
+  named on the toggle); Ally Control Center's Profiles group saves, switches,
+  renames and deletes them. `tests/headless-shell/run buttons` presses them with GNOME's
   shortcut daemon running.
   **The Ally's controller** (spec 024): Linux sees it as an Xbox 360 pad
   (`xpad`, the fixed 045e:028e USB device), which games get as is. The
