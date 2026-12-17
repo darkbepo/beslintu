@@ -511,6 +511,7 @@ check "umu-run has an AppArmor profile allowing user namespaces (like Ubuntu's S
 check "a Windows program marked executable starts with the runner (kernel binfmt entry)" grep -qx ':beslintu-windows:M::MZ::/usr/lib/beslintu/run-windows:' /usr/lib/binfmt.d/beslintu-windows.conf
 check "Files shows a Windows program's own icon (thumbnailer) and offers Desktop shortcut" bash -c 'grep -q "^Exec=/usr/lib/beslintu/run-windows --thumbnail %i %o %s" /usr/share/thumbnailers/beslintu-windows.thumbnailer && grep -q "Genvej på skrivebordet" /usr/share/nautilus-python/extensions/beslintu-files.py'
 check "runner's app entry is valid and hidden from the app grid" bash -c 'desktop-file-validate /usr/share/applications/beslintu-run-windows.desktop && grep -qx NoDisplay=true /usr/share/applications/beslintu-run-windows.desktop'
+check "disc images (.iso, .cue) open with open-disc, its entry valid and hidden" bash -c 'export HOME=$(mktemp -d) XDG_CONFIG_DIRS=/etc/xdg XDG_CURRENT_DESKTOP=ubuntu:GNOME; test -x /usr/lib/beslintu/open-disc && desktop-file-validate /usr/share/applications/beslintu-open-disc.desktop && grep -qx NoDisplay=true /usr/share/applications/beslintu-open-disc.desktop && for t in application/vnd.efi.iso application/x-cd-image application/x-cue; do gio mime $t | head -1 | grep -q "beslintu-open-disc.desktop" || exit 1; done'
 check "Heroic and Steam see Beslintu's Proton" bash -c '[ "$(readlink -f /usr/share/steam/compatibilitytools.d/Beslintu-Proton)" = "$(readlink -f /var/lib/beslintu/proton/current)" ] && test -x /usr/share/steam/compatibilitytools.d/Beslintu-Proton/proton'
 check "new Steam game shortcuts are tied to their windows, for every user" bash -c 'test -L /usr/lib/systemd/user/default.target.wants/beslintu-games-shortcuts.path && grep -qx "ExecStart=/usr/lib/beslintu/games/user-setup --shortcuts" /usr/lib/systemd/user/beslintu-games-shortcuts.service && grep -qx "PathChanged=%h/.local/share/applications" /usr/lib/systemd/user/beslintu-games-shortcuts.path'
 check "every Windows folder kept at the screen's DPI and the desktop's look, for every user" bash -c 'test -L /usr/lib/systemd/user/timers.target.wants/beslintu-windows-prefs.timer && grep -qx "ExecStart=/usr/lib/beslintu/games/windows-prefs" /usr/lib/systemd/user/beslintu-windows-prefs.service && test -x /usr/lib/beslintu/games/windows-prefs'
@@ -519,6 +520,9 @@ check "Heroic gets Beslintu's Proton at login when it has no runner" bash -c 'gr
 OUT=$(python3 /tests/run-windows.py 2>&1); RC=$?
 if [ $RC -eq 0 ]; then pass "runner: $(grep -c '^PASS' <<<"$OUT") tests (what it runs, app-menu entries, notifications)"
 else fail "runner"; grep -A3 '^FAIL' <<<"$OUT"; tail -3 <<<"$OUT"; fi
+OUT=$(python3 /tests/open-disc.py 2>&1); RC=$?
+if [ $RC -eq 0 ]; then pass "disc images: $(grep -c '^PASS' <<<"$OUT") tests (.cue, raw sectors, mount, cleanup)"
+else fail "disc images"; grep -A3 '^FAIL' <<<"$OUT"; tail -3 <<<"$OUT"; fi
 # NVIDIA: a stand-in for the amd64 driver libraries, at the archive's version.
 NV=$(apt-cache policy libnvidia-gl-620 | awk '/Candidate:/{print $2}')
 check "no NVIDIA libraries wanted without the NVIDIA driver" bash -c '. '$GH'; installed(){ [ "$(dpkg-query -W -f "\${db:Status-Status}" "$1" 2>/dev/null)" = installed ]; }; [ -z "$(games_nvidia_missing)" ]'

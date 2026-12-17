@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Open Disc Image
+Comment=Open a disc image (.iso, .cue) like a CD put in
+Exec=/usr/lib/beslintu/open-disc %f
+Icon=media-optical
+Terminal=false
+NoDisplay=true
+Categories=Utility;
+MimeType=application/vnd.efi.iso;application/x-cd-image;application/x-iso9660-image;application/x-cue;

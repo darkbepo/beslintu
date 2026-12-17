@@ -1,0 +1,295 @@
+#!/usr/bin/python3
+"""open-disc: open a disc image like a CD put in (spec 028).
+
+The default app for .iso and .cue files (beslintu-open-disc.desktop). The
+disc is mounted read-only through udisks (no password for the logged-in
+user, and Files can eject it) and opens in Files, where a Windows installer
+on it starts with run-windows as usual.
+
+A .cue's data track, when stored as raw 2352-byte sectors (.bin), is copied
+once as an .iso into ~/.cache/beslintu/discs and mounted from there. The copy
+goes when the disc is ejected: this program waits for that, and every run
+also removes copies no disc uses any more.
+
+  open-disc FILE    open FILE (.iso or .cue)
+  open-disc --clean remove copies no disc uses
+"""
+import hashlib
+import os
+import re
+import subprocess
+import sys
+import time
+
+HOME = os.path.expanduser("~")
+CACHE = os.environ.get("BESLINTU_DISC_CACHE") or os.path.join(
+    os.environ.get("XDG_CACHE_HOME") or os.path.join(HOME, ".cache"), "beslintu", "discs")
+LOG = os.path.join(CACHE, "open-disc.log")
+LOOPS = os.environ.get("BESLINTU_LOOPS", "/sys/block")
+MOUNTS = os.environ.get("BESLINTU_MOUNTS", "/proc/self/mounts")
+# Seconds between looks for the eject of a copied disc; 0: don't wait.
+WATCH = float(os.environ.get("BESLINTU_DISC_WATCH", "5"))
+# GNOME may mount a new loop device by itself first.
+MOUNT_WAIT_S = float(os.environ.get("BESLINTU_MOUNT_WAIT", "3"))
+STALE_PART_S = 3600  # a half-written copy this old belongs to no running copy
+
+# Track mode: (bytes per sector in the file, where the 2048 data bytes start).
+MODES = {"MODE1/2048": (2048, 0), "MODE1/2352": (2352, 16), "MODE2/2352": (2352, 24)}
+FRAMES_PER_S = 75
+
+
+class DiscError(Exception):
+    """Something the user is told about: the message is the notification."""
+
+
+def notify(title, body=""):
+    try:
+        subprocess.run(["notify-send", "--app-name=Beslintu", "--icon=media-optical", title, body],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def log(line):
+    try:
+        os.makedirs(CACHE, exist_ok=True)
+        with open(LOG, "a") as f:
+            f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {line}\n")
+    except OSError:
+        pass
+
+
+# --- .cue ------------------------------------------------------------------------
+def find_file(folder, name):
+    """name in folder, matched without regard to case; Windows paths reduced
+    to their last part."""
+    name = name.replace("\\", "/").rsplit("/", 1)[-1]
+    exact = os.path.join(folder, name)
+    if os.path.isfile(exact):
+        return exact
+    try:
+        for f in os.listdir(folder):
+            if f.lower() == name.lower() and os.path.isfile(os.path.join(folder, f)):
+                return os.path.join(folder, f)
+    except OSError:
+        pass
+    return None
+
+
+def msf(text):
+    m, s, f = (int(x) for x in text.split(":"))
+    return (m * 60 + s) * FRAMES_PER_S + f
+
+
+def parse_cue(path):
+    """The first data track: {file, mode, start, end} with start and end in
+    sectors of its file (end None: to the end of the file)."""
+    with open(path, "rb") as f:
+        text = f.read().decode("utf-8", "replace").lstrip("\ufeff")
+    folder = os.path.dirname(os.path.abspath(path))
+    tracks, cur_file = [], None
+    for line in text.splitlines():
+        m = re.match(r'\s*FILE\s+(?:"([^"]*)"|(\S+))', line, re.I)
+        if m:
+            cur_file = m.group(1) if m.group(1) is not None else m.group(2)
+            continue
+        m = re.match(r"\s*TRACK\s+(\d+)\s+(\S+)", line, re.I)
+        if m:
+            tracks.append({"name": cur_file, "mode": m.group(2).upper(), "first": None, "index1": None})
+            continue
+        m = re.match(r"\s*INDEX\s+(\d+)\s+(\d+:\d+:\d+)", line, re.I)
+        if m and tracks:
+            t = tracks[-1]
+            at = msf(m.group(2))
+            if t["first"] is None:
+                t["first"] = at
+            if int(m.group(1)) == 1:
+                t["index1"] = at
+    data = [i for i, t in enumerate(tracks) if t["mode"] != "AUDIO"]
+    if not data:
+        raise DiscError(f"{os.path.basename(path)} has no game data on it")
+    i = data[0]
+    t = tracks[i]
+    if t["mode"] not in MODES:
+        raise DiscError(f"{os.path.basename(path)}: Beslintu can't read discs of type {t['mode']}")
+    if not t["name"]:
+        raise DiscError(f"{os.path.basename(path)} names no file")
+    file = find_file(folder, t["name"])
+    if not file:
+        raise DiscError(f"{t['name']} is missing next to {os.path.basename(path)}")
+    end = None
+    if i + 1 < len(tracks) and tracks[i + 1]["name"] == t["name"]:
+        end = tracks[i + 1]["first"]
+    start = t["index1"] if t["index1"] is not None else (t["first"] or 0)
+    return {"file": file, "mode": t["mode"], "start": start, "end": end}
+
+
+def is_plain(track):
+    """The track is already an ISO: the whole file, 2048-byte sectors."""
+    return track["mode"] == "MODE1/2048" and track["start"] == 0 and track["end"] is None
+
+
+def convert(track, out):
+    size, off = MODES[track["mode"]]
+    part = out + ".part"
+    with open(track["file"], "rb") as f, open(part, "wb") as o:
+        f.seek(track["start"] * size)
+        left = None if track["end"] is None else track["end"] - track["start"]
+        while left is None or left > 0:
+            n = 512 if left is None else min(512, left)
+            chunk = f.read(size * n)
+            if not chunk:
+                break
+            for s in range(0, len(chunk) - size + 1, size):
+                o.write(chunk[s + off:s + off + 2048])
+            if left is not None:
+                left -= n
+    os.replace(part, out)
+
+
+def cache_path(cue, track):
+    st = os.stat(track["file"])
+    key = f"{os.path.realpath(track['file'])}\0{st.st_size}\0{st.st_mtime_ns}\0{track['mode']}\0{track['start']}"
+    stem = re.sub(r"[^\w.-]+", "_", os.path.splitext(os.path.basename(cue))[0])[:40] or "disc"
+    return os.path.join(CACHE, f"{stem}-{hashlib.sha1(key.encode()).hexdigest()[:12]}.iso")
+
+
+# --- loop devices and mounts ---------------------------------------------------------
+def loops():
+    """{backing file: /dev/loopN} for every set-up loop device."""
+    got = {}
+    try:
+        names = os.listdir(LOOPS)
+    except OSError:
+        return got
+    for n in names:
+        try:
+            with open(os.path.join(LOOPS, n, "loop", "backing_file")) as f:
+                back = f.read().strip()
+        except OSError:
+            continue
+        if back:
+            got[back.removesuffix(" (deleted)")] = "/dev/" + n
+    return got
+
+
+def mount_point(dev):
+    try:
+        with open(MOUNTS) as f:
+            for line in f:
+                p = line.split()
+                if len(p) >= 2 and (p[0] == dev or p[0].startswith(dev + "p")):
+                    return re.sub(r"\\(\d{3})", lambda m: chr(int(m.group(1), 8)), p[1])
+    except OSError:
+        pass
+    return None
+
+
+def udisks(*args):
+    p = subprocess.run(["udisksctl", *args], capture_output=True, text=True, timeout=60)
+    log(f"udisksctl {' '.join(args)}: {p.returncode} {p.stdout.strip()} {p.stderr.strip()}")
+    return p
+
+
+def mount(image):
+    """Mount image read-only (or find it mounted); its mount point."""
+    image = os.path.realpath(image)
+    dev = loops().get(image)
+    if not dev:
+        p = udisks("loop-setup", "-r", "-f", image)
+        m = re.search(r"/dev/loop\d+", p.stdout)
+        if p.returncode != 0 or not m:
+            raise DiscError(f"{os.path.basename(image)} couldn't be opened as a disc")
+        dev = m.group(0)
+    mp = mount_point(dev)
+    deadline = time.monotonic() + MOUNT_WAIT_S
+    while not mp and time.monotonic() < deadline:
+        time.sleep(0.25)
+        mp = mount_point(dev)
+    if not mp:
+        p = udisks("mount", "-b", dev)
+        mp = mount_point(dev)
+        if not mp:
+            m = re.search(r" at (.+?)\.?$", p.stdout.strip())
+            mp = m.group(1) if p.returncode == 0 and m else None
+        if not mp:
+            udisks("loop-delete", "-b", dev)
+            raise DiscError(f"{os.path.basename(image)} couldn't be opened as a disc")
+    return mp
+
+
+def clean():
+    """Remove copies no loop device uses, and stale half-written ones."""
+    used = set(loops())
+    try:
+        names = os.listdir(CACHE)
+    except OSError:
+        return
+    for n in names:
+        p = os.path.join(CACHE, n)
+        try:
+            if n.endswith(".iso") and os.path.realpath(p) not in used:
+                os.remove(p)
+            elif n.endswith(".part") and time.time() - os.path.getmtime(p) > STALE_PART_S:
+                os.remove(p)
+        except OSError:
+            pass
+
+
+def watch(image):
+    """Wait for the copy's disc to be ejected, then remove the copy."""
+    image = os.path.realpath(image)
+    while image in loops():
+        time.sleep(WATCH)
+    try:
+        os.remove(image)
+    except OSError:
+        pass
+
+
+def open_disc(path):
+    path = os.path.abspath(path)
+    if not os.path.isfile(path):
+        raise DiscError(f"{os.path.basename(path)} isn't there any more")
+    clean()
+    copied = None
+    if path.lower().endswith(".cue"):
+        track = parse_cue(path)
+        if is_plain(track):
+            image = track["file"]
+        else:
+            image = copied = cache_path(path, track)
+            if not os.path.exists(image):
+                os.makedirs(CACHE, exist_ok=True)
+                try:
+                    convert(track, image)
+                except OSError as e:
+                    log(f"copy of {track['file']} failed: {e}")
+                    raise DiscError(f"{os.path.basename(path)} couldn't be read") from None
+    else:
+        image = path
+    mp = mount(image)
+    log(f"{path} open at {mp}")
+    subprocess.run(["gio", "open", mp], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
+    if copied and WATCH > 0:
+        watch(copied)
+    return 0
+
+
+def main(argv):
+    if argv[1:] == ["--clean"]:
+        clean()
+        return 0
+    if len(argv) != 2 or argv[1].startswith("--"):
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    try:
+        return open_disc(argv[1])
+    except DiscError as e:
+        log(f"{argv[1]}: {e}")
+        notify("This disc couldn't be opened", str(e))
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

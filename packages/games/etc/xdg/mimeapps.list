@@ -1,7 +1,12 @@
-# Beslintu games: Windows programs open with Beslintu's Proton runner.
+# Beslintu games: Windows programs open with Beslintu's Proton runner, disc
+# images (.iso, .cue) open in Files like a CD put in (spec 028).
 [Default Applications]
 application/x-msdownload=beslintu-run-windows.desktop
 application/x-dosexec=beslintu-run-windows.desktop
 application/vnd.microsoft.portable-executable=beslintu-run-windows.desktop
 application/x-ms-ne-executable=beslintu-run-windows.desktop
 application/x-msi=beslintu-run-windows.desktop
+application/vnd.efi.iso=beslintu-open-disc.desktop
+application/x-cd-image=beslintu-open-disc.desktop
+application/x-iso9660-image=beslintu-open-disc.desktop
+application/x-cue=beslintu-open-disc.desktop
