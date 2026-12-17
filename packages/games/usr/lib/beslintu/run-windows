@@ -404,7 +404,7 @@ def match_screen(umu, env):
         wp = prefs()
     except Exception as e:
         return
-    dpi, scheme = wp.screen_dpi(), wp.desktop_scheme()
+    dpi, scheme = wp.target_dpi(), wp.desktop_scheme()
     with open(LOG, "a") as log:
         if not os.path.exists(os.path.join(PREFIX, "pfx", "user.reg")) and dpi:
             log.write(f"\n== {time.strftime('%Y-%m-%d %H:%M:%S')} new Windows folder, DPI {dpi}\n")

@@ -5,8 +5,14 @@ screen and the desktop's look.
   windows-prefs            all prefixes: ~/Games/Windows, Heroic's, Steam's
   windows-prefs PREFIX...  only these (a folder holding pfx/user.reg)
 
-- DPI: Windows' LogPixels = the screen's Xft.dpi, so programs aren't half size
-  on a scaled screen (GNOME has X11 apps draw at 200 % there).
+- DPI: Windows' LogPixels follows the screen, so programs aren't half size on
+  a scaled screen. When Proton draws through Wayland (its user_settings.py
+  turns that on, spec 026) it is GNOME's scale x 96 (120 at 125 %); through
+  X11 it is Xft.dpi (GNOME has X11 apps draw at 200 % there).
+- Fonts: window fonts are Ubuntu Sans at 9 points (Windows 10/11's size)
+  instead of Wine's bitmap Tahoma, "MS Shell Dlg" and "Segoe UI" become
+  Ubuntu Sans, and text is smoothed with ClearType. Set once per DPI, so a
+  user's own font changes stay until the DPI changes.
 - Look: Proton draws Windows programs' frames itself, in Wine's blue
   XP-like theme; instead its classic drawing gets Yaru's colours (dark or
   light, as the desktop is, red accent), flat. Set once per look, so colours
@@ -17,12 +23,18 @@ prefix: a running wineserver writes its own copy back when it ends.
 """
 import os
 import re
+import struct
 import subprocess
 import sys
 import time
 
 HOME = os.path.expanduser("~")
 LOOK_VERSION = "1"
+FONTS_VERSION = "1"
+PROTON = os.environ.get("BESLINTU_PROTON", "/var/lib/beslintu/proton/current")
+FONT = "Ubuntu Sans"
+FONT_POINTS = 9
+WINDOW_FONTS = ("CaptionFont", "IconFont", "MenuFont", "MessageFont", "SmCaptionFont", "StatusFont")
 
 YARU = {
     "dark": {
@@ -65,6 +77,57 @@ def screen_dpi():
     except (TypeError, ValueError):
         return None
     return dpi if 48 <= dpi <= 480 else None
+
+
+def wayland_mode():
+    """True if Proton draws Windows programs through Wayland on this screen."""
+    v = os.environ.get("BESLINTU_PROTON_WAYLAND")
+    if v is not None:
+        return v == "1"
+    if os.environ.get("XDG_SESSION_TYPE") != "wayland":
+        return False
+    try:
+        return "PROTON_ENABLE_WAYLAND" in open(os.path.join(PROTON, "user_settings.py")).read()
+    except OSError:
+        return False
+
+
+def screen_scale():
+    """GNOME's scale of the main screen (1.25 at 125 %), None if unknown."""
+    v = os.environ.get("BESLINTU_SCREEN_SCALE")
+    if v is None:
+        try:
+            out = subprocess.run(
+                ["gdbus", "call", "--session", "--dest", "org.gnome.Mutter.DisplayConfig",
+                 "--object-path", "/org/gnome/Mutter/DisplayConfig",
+                 "--method", "org.gnome.Mutter.DisplayConfig.GetCurrentState"],
+                capture_output=True, text=True, timeout=5).stdout
+        except (OSError, subprocess.SubprocessError):
+            return None
+        # logical monitors: (x, y, scale, uint32 transform, primary, [...
+        found = re.findall(r"\(-?\d+, -?\d+, ([0-9.]+), uint32 \d+, (true|false), \[", out)
+        v = next((sc for sc, primary in found if primary == "true"), found[0][0] if found else None)
+    try:
+        scale = float(v)
+    except (TypeError, ValueError):
+        return None
+    return scale if 0.5 <= scale <= 5 else None
+
+
+def target_dpi():
+    """Windows' DPI for this screen and drawing mode, None if unknown."""
+    if wayland_mode():
+        scale = screen_scale()
+        return round(scale * 96) if scale else None
+    return screen_dpi()
+
+
+def logfont(points, dpi, weight=400, face=FONT):
+    """A LOGFONTW as Wine keeps it in WindowMetrics: hex bytes, height in pixels."""
+    data = struct.pack("<5i8B", -round(points * dpi / 72), 0, 0, 0, weight,
+                       0, 0, 0, 1, 0, 0, 0, 0)  # charset 1: DEFAULT_CHARSET
+    data += face.encode("utf-16-le")[:62].ljust(64, b"\0")
+    return "hex:" + ",".join(f"{b:02x}" for b in data)
 
 
 def desktop_scheme():
@@ -113,7 +176,8 @@ def in_use(prefix):
 
 
 def set_values(text, section, values):
-    """user.reg text with these "name"=value lines set in [section]."""
+    """user.reg text with these "name"=value lines set in [section]. A value
+    Wine wrapped over several lines (ending in a backslash) is replaced whole."""
     key = "[" + section.replace("\\", "\\\\") + "]"
     lines = text.split("\n")
     start = next((i for i, l in enumerate(lines) if l == key or l.startswith(key + " ")), None)
@@ -127,34 +191,57 @@ def set_values(text, section, values):
     while end < len(lines) and not lines[end].startswith("["):
         end += 1
     todo = dict(values)
-    for i in range(start + 1, end):
+    out, i = lines[:start + 1], start + 1
+    while i < end:
         m = re.match(r'"((?:[^"\\]|\\.)*)"=', lines[i])
+        j = i
+        while lines[j].endswith("\\") and j + 1 < end:   # wrapped value
+            j += 1
         if m and m.group(1) in todo:
-            lines[i] = f'"{m.group(1)}"={todo.pop(m.group(1))}'
-    insert = end
-    while insert > start + 1 and lines[insert - 1] == "":
+            out.append(f'"{m.group(1)}"={todo.pop(m.group(1))}')
+        else:
+            out.extend(lines[i:j + 1])
+        i = j + 1
+    insert = len(out)
+    while insert > start + 1 and out[insert - 1] == "":
         insert -= 1
-    lines[insert:insert] = [f'"{n}"={v}' for n, v in todo.items()]
-    return "\n".join(lines)
+    out[insert:insert] = [f'"{n}"={v}' for n, v in todo.items()]
+    return "\n".join(out + lines[end:])
 
 
 def get_value(text, section, name):
+    """A value's text, with Wine's line wrapping undone."""
     key = "[" + section.replace("\\", "\\\\") + "]"
     m = re.search(re.escape(key) + r"[^\n]*\n(.*?)(?:\n\[|\Z)", text, re.S)
     if not m:
         return None
-    v = re.search(r'^"' + re.escape(name) + r'"=(.*)$', m.group(1), re.M)
-    return v.group(1) if v else None
+    v = re.search(r'^"' + re.escape(name) + r'"=((?:[^\n]*\\\n)*[^\n]*)$', m.group(1), re.M)
+    return re.sub(r"\\\n\s*", "", v.group(1)) if v else None
+
+
+def read(path):
+    try:
+        return open(path, encoding="utf-8", errors="surrogateescape").read()
+    except OSError:
+        return None
+
+
+def write(path, text):
+    tmp = path + ".beslintu"
+    with open(tmp, "w", encoding="utf-8", errors="surrogateescape") as f:
+        f.write(text)
+    os.replace(tmp, path)
 
 
 def apply(prefix, dpi, scheme):
     """Bring one prefix in line. Returns what changed, or why not."""
     reg = os.path.realpath(os.path.join(prefix, "pfx", "user.reg"))
-    try:
-        text = open(reg, encoding="utf-8", errors="surrogateescape").read()
-    except OSError:
+    sysreg = os.path.realpath(os.path.join(prefix, "pfx", "system.reg"))
+    text = read(reg)
+    if text is None:
         return "no registry yet"
-    new = text
+    systext = read(sysreg)
+    new, newsys = text, systext
     if dpi:
         new = set_values(new, r"Control Panel\Desktop", {"LogPixels": f"dword:{dpi:08x}"})
     look = f'"{scheme}-{LOOK_VERSION}"'
@@ -162,19 +249,32 @@ def apply(prefix, dpi, scheme):
         new = set_values(new, r"Control Panel\Colors", {k: f'"{v}"' for k, v in YARU[scheme].items()})
         new = set_values(new, r"Software\Microsoft\Windows\CurrentVersion\ThemeManager", {"ThemeActive": '"0"'})
         new = set_values(new, r"Software\Beslintu", {"Look": look})
-    if new == text:
+    fonts = f'"{FONTS_VERSION}-{dpi}"'
+    if dpi and get_value(new, r"Software\Beslintu", "Fonts") != fonts:
+        new = set_values(new, r"Control Panel\Desktop\WindowMetrics",
+                         {n: logfont(FONT_POINTS, dpi) for n in WINDOW_FONTS})
+        new = set_values(new, r"Control Panel\Desktop", {
+            "FontSmoothing": '"2"', "FontSmoothingType": "dword:00000002",
+            "FontSmoothingOrientation": "dword:00000001"})
+        # Only used where the font is missing, which Segoe UI always is.
+        new = set_values(new, r"Software\Wine\Fonts\Replacements", {
+            "Segoe UI": f'"{FONT}"', "Segoe UI Semibold": f'"{FONT} Medium"'})
+        new = set_values(new, r"Software\Beslintu", {"Fonts": fonts})
+        if systext is not None:
+            newsys = set_values(systext, r"Software\Microsoft\Windows NT\CurrentVersion\FontSubstitutes",
+                                {"MS Shell Dlg": f'"{FONT}"', "MS Shell Dlg 2": f'"{FONT}"'})
+    if new == text and newsys == systext:
         return "up to date"
     if in_use(prefix):
         return "in use, next time"
-    tmp = reg + ".beslintu"
-    with open(tmp, "w", encoding="utf-8", errors="surrogateescape") as f:
-        f.write(new)
-    os.replace(tmp, reg)
+    if newsys != systext:
+        write(sysreg, newsys)
+    write(reg, new)
     return "updated"
 
 
 def main(argv):
-    dpi, scheme = screen_dpi(), desktop_scheme()
+    dpi, scheme = target_dpi(), desktop_scheme()
     for p in argv[1:] or prefixes():
         print(f"windows-prefs: {p}: {apply(p, dpi, scheme)}")
     return 0
