@@ -497,3 +497,6 @@ In a fullscreen game GNOME's Quick Settings shortcut does nothing (the hidden to
 
 ## 0082: Disc images mount through udisks; misbehaving installers get a window
 Old games come as `.iso` or `.bin/.cue`, and some installers (Smart Install Maker) cover the screen with a background that hid the dialog and took the keyboard. `open-disc` mounts images read-only through udisks (no password, Files ejects them) and copies only a raw `.cue` track to a cached `.iso`, deleted on eject, rather than adding CDEmu's kernel module. "Run in a window" uses Wine's virtual desktop in Wayland mode, which held a full-screen background and dialog inside one window in a test on manly-nvme, so text stays sharp and the window's close button ends the programs.
+
+## 0083: A top-bar spinner, not a busy pointer, while a Windows program loads
+Some Windows programs show nothing for minutes (an installer unpacking a 400 MB archive). GNOME's startup notification would stop after its own short timeout and can't follow a Wine window, so a small Shell extension shows a spinner until a window of the program's class appears; `run-windows` tells it which programs are starting through files in the runtime dir, which go when the program ends.
