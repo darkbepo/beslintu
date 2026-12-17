@@ -261,7 +261,14 @@ EOS
              grep -qx "Armoury Crate again: app gone" "$OUT/helper.txt" &&
              grep -qx "Command Center: Quick Settings open=true" "$OUT/helper.txt" &&
              grep -qx "Command Center again: Quick Settings open=false" "$OUT/helper.txt" &&
-             grep -qx "locked: active=true app gone Quick Settings open=false" "$OUT/helper.txt" &&
+             grep -qx "fullscreen: true bar hidden" "$OUT/helper.txt" &&
+             grep -qx "Command Center over fullscreen: Quick Settings open=true bar shown" "$OUT/helper.txt" &&
+             grep -qx "closed over fullscreen: Quick Settings open=false bar hidden" "$OUT/helper.txt" &&
+             grep -qx "back paddle: app grid shown=true" "$OUT/helper.txt" &&
+             grep -qx "still over a game: pointer hidden=true" "$OUT/helper.txt" &&
+             grep -qx "moved: pointer hidden=false" "$OUT/helper.txt" &&
+             grep -qx "no game: pointer hidden=false visible=true" "$OUT/helper.txt" &&
+             grep -qx "locked: active=true app shown focused=true Quick Settings open=false" "$OUT/helper.txt" &&
              ! { grep -h "JS ERROR" -A3 "$OUT/shell.log" | grep -q "handheld@"; } ;;   # GNOME's own unlock dialog errors when killed locked
     fans-bios) grep -qx "fans toggle: visible=true subtitle=BIOS control checked=false" "$OUT/helper.txt" &&
                grep -qx "menu items: Control case fans too…" "$OUT/helper.txt" ;;

@@ -105,7 +105,7 @@ export default class X {
 
         if (GLib.getenv('SCENARIO') === 'buttons') {
             // The Ally's two buttons, as the kernel sends them (evdev codes).
-            const ARMOURY = 148, COMMAND = 186;   // KEY_PROG1, KEY_F16
+            const ARMOURY = 148, COMMAND = 186, PADDLE = 185;   // KEY_PROG1, KEY_F16, KEY_F15
             const kbd = Clutter.get_default_backend().get_default_seat()
                 .create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
             const press = code => {
@@ -130,10 +130,30 @@ export default class X {
             at(8000, () => { note(`Armoury Crate: app ${appState()}`); shot('app'); press(ARMOURY); });
             at(11000, () => { note(`Armoury Crate again: app ${appState()}`); press(COMMAND); });
             at(12500, () => { note(`Command Center: Quick Settings open=${qs()}`); shot('qs'); press(COMMAND); });
-            at(14000, () => { note(`Command Center again: Quick Settings open=${qs()}`); Main.screenShield.lock(false); });
-            at(16000, () => press(ARMOURY));
-            at(17000, () => press(COMMAND));
-            at(20000, () => {
+            at(14000, () => { note(`Command Center again: Quick Settings open=${qs()}`); press(ARMOURY); });
+            // Over a fullscreen window (a game) the top bar is hidden.
+            const ext = () => Main.extensionManager.lookup('handheld@beslintu.github.io')?.stateObj;
+            const ptr = Clutter.get_default_backend().get_default_seat()
+                .create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
+            const bar = () => Main.layoutManager.panelBox.visible ? 'shown' : 'hidden';
+            // The pointer off the top bar: GNOME would switch to the menu under it.
+            at(19000, () => { app()?.make_fullscreen(); ptr.notify_absolute_motion(GLib.get_monotonic_time(), 900, 700); });
+            at(20500, () => { note(`fullscreen: ${app()?.is_fullscreen()} bar ${bar()}`); press(COMMAND); });
+            at(21500, () => { note(`Command Center over fullscreen: Quick Settings open=${qs()} bar ${bar()}`); shot('qs-full'); press(COMMAND); });
+            at(22500, () => { note(`closed over fullscreen: Quick Settings open=${qs()} bar ${bar()}`); press(PADDLE); });
+            at(24000, () => {
+                note(`back paddle: app grid shown=${Main.overview.visible && Main.overview.dash.showAppsButton.checked}`);
+                Main.overview.hide();
+            });
+            // A still pointer hides over a game, and is back when it moves.
+            const tracker = global.backend.get_cursor_tracker();
+            at(25500, () => { ext()._game = true; ext()._syncPointer(); });
+            at(28500, () => { note(`still over a game: pointer hidden=${!!ext()._pointerHidden}`); ptr.notify_relative_motion(GLib.get_monotonic_time(), 20, 10); });
+            at(29200, () => { note(`moved: pointer hidden=${!!ext()._pointerHidden}`); ext()._game = false; ext()._syncPointer(); });
+            at(29400, () => { note(`no game: pointer hidden=${!!ext()._pointerHidden} visible=${tracker.get_pointer_visible()}`); Main.screenShield.lock(false); });
+            at(31000, () => press(ARMOURY));
+            at(32000, () => press(COMMAND));
+            at(35000, () => {
                 note(`locked: active=${Main.screenShield.locked} app ${appState()} Quick Settings open=${qs()}`);
                 shot('after');
                 shot('done');

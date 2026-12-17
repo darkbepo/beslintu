@@ -30,6 +30,7 @@ Gio._promisify(Gio.Subprocess.prototype, 'wait_async');
 
 const POLL = 10;   // s between status reads while the shell runs
 const POINTER_HOLD = 0.6;   // s a pointer speed lasts unless said again
+const POINTER_IDLE = 2;     // s a still pointer stays shown over a game
 const APP = 'org.beslintu.AllyControlCenter.desktop';
 
 // `ally-control-center --toggle` (the Armoury Crate button) asks the shell
@@ -90,6 +91,7 @@ export default class HandheldExtension extends Extension {
         });
         this._dbus.export(Gio.DBus.session, '/org/beslintu/Handheld');
         this._game = false;
+        this._quickOverGames();
         this._focusId = global.display.connect('notify::focus-window', () => this._watchFocus());
         this._watchFocus();
         const src = Gio.SettingsSchemaSource.get_default();
@@ -198,7 +200,92 @@ export default class HandheldExtension extends Extension {
         });
     }
 
+    // GNOME's Quick Settings shortcut (the Command Center button) does nothing
+    // while the top bar is hidden, as it is over a fullscreen game: show the
+    // bar while the menu is open, then hide it again.
+    _quickOverGames() {
+        const ext = this;
+        this._barForMenu = false;
+        this._qsInjections = new InjectionManager();
+        // GNOME hides the bar again whenever it checks for fullscreen windows;
+        // keep it while our menu is open.
+        this._qsInjections.overrideMethod(Main.layoutManager, '_updateActorVisibility', orig => function (actorData) {
+            orig.call(this, actorData);
+            if (ext._barForMenu && actorData.actor === this.panelBox)
+                this.panelBox.visible = true;
+        });
+        this._qsInjections.overrideMethod(Main.panel, 'toggleQuickSettings', orig => function (...args) {
+            const qs = this.statusArea.quickSettings;
+            const box = Main.layoutManager.panelBox;
+            if (!qs || qs.menu.isOpen || box.visible || !Main.sessionMode.hasWindows)
+                return orig.apply(this, args);
+            ext._barForMenu = true;
+            box.show();
+            orig.apply(this, args);
+            const done = () => {
+                ext._barForMenu = false;
+                Main.layoutManager._updateVisibility();
+            };
+            if (!qs.menu.isOpen)
+                return done();
+            const id = qs.menu.connect('open-state-changed', (_m, open) => {
+                if (open)
+                    return;
+                qs.menu.disconnect(id);
+                done();
+            });
+            return undefined;
+        });
+    }
+
+    // Over a game the pointer hides once it has been still for a moment (a
+    // game that shows its own cursor would leave it in a corner); it is back
+    // as soon as it moves, and whenever no game is in front.
+    _syncPointer() {
+        if (!this._game) {
+            if (this._idleId)
+                GLib.source_remove(this._idleId);
+            this._idleId = 0;
+            this._hidePointer(false);
+            return;
+        }
+        if (this._idleId)
+            return;
+        let [lx, ly] = global.get_pointer();
+        let still = GLib.get_monotonic_time();
+        this._idleId = GLib.timeout_add(GLib.PRIORITY_LOW, 250, () => {
+            const [x, y] = global.get_pointer();
+            const now = GLib.get_monotonic_time();
+            if (x !== lx || y !== ly) {
+                [lx, ly, still] = [x, y, now];
+                this._hidePointer(false);
+            } else if (now - still > POINTER_IDLE * 1e6) {
+                this._hidePointer(true);
+            }
+            return GLib.SOURCE_CONTINUE;
+        });
+    }
+
+    _hidePointer(hide) {
+        if (!!this._pointerHidden === hide)
+            return;
+        const tracker = global.backend.get_cursor_tracker();
+        if (hide)
+            tracker.inhibit_cursor_visibility();
+        else
+            tracker.uninhibit_cursor_visibility();
+        this._pointerHidden = hide;
+    }
+
     disable() {
+        this._qsInjections?.clear();
+        this._qsInjections = null;
+        if (this._barForMenu) {
+            this._barForMenu = false;
+            Main.layoutManager._updateVisibility();
+        }
+        this._game = false;
+        this._syncPointer();
         if (this._moveId)
             GLib.source_remove(this._moveId);
         this._moveId = 0;
@@ -278,6 +365,7 @@ export default class HandheldExtension extends Extension {
         if (game === this._game)
             return;
         this._game = game;
+        this._syncPointer();
         this._ctlToggle?.sync();
         this._dbus?.emit_signal('GameInFrontChanged', new GLib.Variant('(b)', [game]));
     }

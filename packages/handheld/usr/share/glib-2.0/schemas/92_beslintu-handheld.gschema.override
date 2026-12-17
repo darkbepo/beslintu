@@ -3,7 +3,10 @@
 # Quick Settings, as it opens Command Center
 # on Windows; Super+S keeps doing it too. The Armoury Crate button
 # (XF86Launch1) is a custom shortcut that look-setup adds once per user, so
-# it shows in Settings > Keyboard.
+# it shows in Settings > Keyboard. The back paddles (both KEY_F15, which the
+# keymap calls XF86Launch6) open the app grid, also from a game, where the
+# controller's own buttons belong to the game.
 
 [org.gnome.shell.keybindings]
 toggle-quick-settings = ['<Super>s', 'XF86Launch7']
+toggle-application-view = ['<Super>a', 'XF86Launch6']
