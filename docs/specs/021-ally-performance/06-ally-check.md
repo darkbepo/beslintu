@@ -1,7 +1,8 @@
 # 06: Check on the Ally
 
-Status: ready-for-agent
-Blocked by: 02, 03, 04, 05
+Status: in-progress
+Blocked by: 02
+Claimed by: Claude Code · manly-nvme · 2026-12-17 20:19
 Milestone: M14
 Goals: G10, G2
 
