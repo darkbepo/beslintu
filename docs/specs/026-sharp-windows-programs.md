@@ -1,6 +1,6 @@
 # 026: Sharp Windows programs (Proton in Wayland mode)
 
-Status: ready-for-agent
+Status: in-progress
 Blocked by: None
 Milestone: M5
 Goals: G5
