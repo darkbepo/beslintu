@@ -383,6 +383,11 @@ export default class X {
             return;
         }
 
+        if (GLib.getenv('SCENARIO') === 'starting') {
+            this._starting(at, shot);
+            return;
+        }
+
         if (GLib.getenv('SCENARIO') === 'watch') {
             at(2000, () => this._watch(at, shot));
             return;
@@ -862,6 +867,34 @@ export default class X {
             note(`off: shortcut released: ${action !== Meta.KeyBindingAction.NONE}`);
             if (action !== Meta.KeyBindingAction.NONE)
                 global.display.ungrab_accelerator(action);
+            shot('done');
+        });
+    }
+
+    _starting(at, shot) {
+        // The Windows-programs loading indicator (spec 028).
+        const dir = GLib.build_filenamev([GLib.get_user_runtime_dir(), 'beslintu-windows', 'starting']);
+        GLib.mkdir_with_parents(dir, 0o700);
+        const me = new Gio.Credentials().get_unix_pid();
+        const file = GLib.build_filenamev([dir, String(me)]);
+        const ext = () => Main.extensionManager.lookup('windows-starting@beslintu.github.io')?.stateObj;
+        const state = () => `shown=${ext()._button.visible}`;
+        at(2000, () => GLib.file_set_contents(file, JSON.stringify({pid: me, name: 'Test Setup.exe',
+            classes: ['test setup.exe', 'org.beslintu.TestStarting'], started: Math.floor(Date.now() / 1000)})));
+        at(3500, () => {
+            note(`while starting: ${state()} label=${ext()._label.text}`);
+            shot('starting');
+            GLib.spawn_async(null, ['gjs', '-c', "imports.gi.versions.Gtk = '4.0'; const {Gtk} = imports.gi; " +
+                "const app = new Gtk.Application({application_id: 'org.beslintu.TestStarting'}); " +
+                "app.connect('activate', () => new Gtk.Window({application: app, title: 'test setup'}).present()); app.run([]);"],
+            null, GLib.SpawnFlags.SEARCH_PATH, null);
+        });
+        at(8000, () => note(`its window appeared: ${state()} file gone=${!GLib.file_test(file, GLib.FileTest.EXISTS)}`));
+        const dead = GLib.build_filenamev([dir, '999999']);
+        at(8500, () => GLib.file_set_contents(dead, JSON.stringify({pid: 999999, name: 'Gone.exe', classes: ['gone.exe'], started: Math.floor(Date.now() / 1000)})));
+        at(10000, () => {
+            note(`a dead program's file: ${state()} file gone=${!GLib.file_test(dead, GLib.FileTest.EXISTS)}`);
+            shot('after');
             shot('done');
         });
     }

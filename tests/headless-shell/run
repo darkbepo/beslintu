@@ -1,5 +1,5 @@
 #!/bin/bash
-# tests/headless-shell/run [keyboard|lock|brave|osk-apps|ssh|rename|desktop|fans|fans-bios|volume|names|clipboard|wallpaper|handheld|ally-app|buttons|quick|controller|watch|pointer] [OUTDIR]: starts a throwaway
+# tests/headless-shell/run [keyboard|lock|brave|osk-apps|ssh|rename|desktop|fans|fans-bios|volume|names|clipboard|wallpaper|handheld|ally-app|buttons|quick|controller|watch|pointer|starting] [OUTDIR]: starts a throwaway
 # headless GNOME Shell (1280x800) with Beslintu's extensions and settings
 # straight from packages/, drives it with a helper extension and saves
 # before.png / after.png (and helper.txt) in OUTDIR. Needs gnome-shell on
@@ -32,6 +32,9 @@
 #             card made while hidden starts hidden; kept when turned off and on.
 #   pointer:  the handheld extension moves the pointer at the speed the
 #             controller helper says (PointerVelocity), and stops by itself.
+#   starting: the Windows-programs loading indicator (spec 028): a file for
+#             a starting program shows a spinner and its name; its window
+#             (a GTK window of that class) ends it; a dead program's file goes.
 #   watch:    the Proton watch (spec 026): the icon stays centred in its button
 #             with no dot, a red dot and an amber one; then its menu.
 #   volume:   the Volume boost button, with a private sound server that has
@@ -169,7 +172,7 @@ EOS
   fi
   env "${HOMEARG[@]}" XDG_CONFIG_HOME="$T/cfg" XDG_STATE_HOME="$T/state" XDG_CACHE_HOME="$T/cache" \
       XDG_DATA_HOME="$T/dh" XDG_RUNTIME_DIR="$T/rt" GSETTINGS_SCHEMA_DIR="$T/schemas" \
-      XDG_DATA_DIRS="$NAMES$T/data:$REPO/packages/look/usr/share:$REPO/packages/portable/usr/share:$REPO/packages/hardware/usr/share:$REPO/packages/handheld/usr/share:/usr/share${NAMES:+:/var/lib/snapd/desktop}" \
+      XDG_DATA_DIRS="$NAMES$T/data:$REPO/packages/look/usr/share:$REPO/packages/portable/usr/share:$REPO/packages/hardware/usr/share:$REPO/packages/handheld/usr/share:$REPO/packages/games/usr/share:/usr/share${NAMES:+:/var/lib/snapd/desktop}" \
       BESLINTU_ACC_BIN="$REPO/packages/handheld/usr/bin/ally-control-center" BESLINTU_ACC_DIR="$REPO/packages/handheld/usr/lib/beslintu/handheld/ally-control-center" \
       BESLINTU_ACC_REPORT="$OUT/acc.txt" BESLINTU_ACC_FOCUS=battery-limit \
       BESLINTU_HANDHELD_STATUS="$T/handheld/status.json" BESLINTU_HANDHELD_CMD="$T/bin/fake-handheld" BESLINTU_HANDHELD_APP="$T/bin/fake-ally-app" \
@@ -277,6 +280,10 @@ EOS
              grep -Eqx "not said again \(last at 2.75 s, lasts 0.6 s\): stopped after 1[2-5][0-9] more" "$OUT/helper.txt" &&
              grep -Eqx "stopped when told: (4[0-9]|5[0-9]|6[0-9]|7[0-9]) px in 0.2 s, then still" "$OUT/helper.txt" &&
              ! grep -q "JS ERROR" "$OUT/shell.log" ;;
+    starting) grep -qx "while starting: shown=true label=Starting Test Setup.exe…" "$OUT/helper.txt" &&
+              grep -qx "its window appeared: shown=false file gone=true" "$OUT/helper.txt" &&
+              grep -qx "a dead program's file: shown=false file gone=true" "$OUT/helper.txt" &&
+              ! grep -q "JS ERROR" "$OUT/shell.log" ;;
     watch) grep -qx "ok: dot=ok icon off centre by at most 1 px" "$OUT/helper.txt" &&
            grep -qx "red: dot=red icon off centre by at most 1 px" "$OUT/helper.txt" &&
            grep -qx "amber: dot=amber icon off centre by at most 1 px" "$OUT/helper.txt" &&
@@ -344,6 +351,7 @@ case $SCENARIO in
     "$REPO/packages/look/usr/lib/beslintu/look-setup"
     gsettings set org.gnome.desktop.interface text-scaling-factor "${TEXT:-1.0}" ;;
   watch) EXT="'proton-watch@beslintu.github.io'" ;;
+  starting) EXT="'windows-starting@beslintu.github.io'" ;;
   pointer) EXT="'handheld@beslintu.github.io'" ;;
   volume) EXT="'volume-boost@beslintu.github.io'"
     # A private sound server: no real devices, one fake speaker at 50 %.
