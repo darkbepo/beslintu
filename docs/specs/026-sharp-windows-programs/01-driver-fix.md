@@ -1,8 +1,7 @@
 # 01: Driver fix: patch, build script, both drivers
 
-Status: in-progress
+Status: done
 Blocked by: None
-Claimed by: Claude Code · manly-nvme · 2026-12-17 20:05
 Milestone: M5
 Goals: G5
 
@@ -10,7 +9,7 @@ Goals: G5
 
 - [x] The patch applies to GE-Proton11-19's patched Wine and the script builds both drivers from a clean checkout
 - [x] Exports match the originals; the fixed 64-bit driver behaves as in the owner's test
-- [ ] Package build ships them untouched (no strip, no shlibdeps on them)
+- [x] Package build ships them untouched (no strip, no shlibdeps on them)
 
 ## Comments
 - 2026-12-17: Built in podman (second run; the first needed `tools/make_specfiles` before configure). Both drivers have the originals' exports and libraries; the helper's overlay on a Proton copy started 64- and 32-bit Notepad in Wayland mode from user_settings.py alone; the owner checked menus, Alt and AltGr in both. Found: Wine's Notepad starts in the bitmap System font (7-8 pt at 120 DPI); windows-prefs now gives it Ubuntu Sans Mono 11 pt.

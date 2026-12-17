@@ -68,18 +68,18 @@ The fixed driver only fits the exact Proton build it was compiled from.
 - [x] Menus open by click and by Alt+letter; AltGr characters type (owner, test build)
 - [x] Text as sharp as GNOME's next to it (owner, test build)
 - [x] SuperTux: picture, sound, keys, mouse (owner, test build)
-- [ ] A game goes fullscreen and back
-- [ ] An Epic game started from Heroic runs in Wayland mode
-- [ ] Fresh install and an existing install both end with the pinned Proton,
+- [x] A game goes fullscreen and back
+- [x] An Epic game started from Heroic runs in Wayland mode
+- [x] Fresh install and an existing install both end with the pinned Proton,
       the fixed driver and `user_settings.py`; acceptance tests check it
-- [ ] A Proton whose driver checksum doesn't match gets no overlay and no
+- [x] A Proton whose driver checksum doesn't match gets no overlay and no
       Wayland settings (tested)
-- [ ] windows-prefs: DPI from the scale, fonts, wrapped values (tested)
-- [ ] The 32-bit driver carries the same fix (a 32-bit program's menus work)
+- [x] windows-prefs: DPI from the scale, fonts, wrapped values (tested)
+- [x] The 32-bit driver carries the same fix (a 32-bit program's menus work)
 - [ ] The rebuild watch shows on manly-nvme and lights for a test pin that is
       behind
 - [ ] Windows programs show their own icon in the dock, not a gear
-- [ ] Docs: DESIGN, DECISIONS, how to rebuild the fix for a new Proton
+- [x] Docs: DESIGN, DECISIONS, how to rebuild the fix for a new Proton
 
 ## Risks and open questions
 
