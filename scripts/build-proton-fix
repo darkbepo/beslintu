@@ -44,8 +44,8 @@ fi
 
 # --- GE's Wine patching, our patch, both builds (in the container) -----------------
 # The Wine part of GE's patch script: its helper functions (everything before
-# the first pushd) and the "pushd wine" ... "popd" section.
-awk '/^ *pushd /{p=1} !p' "$WORK/ge/patches/protonprep-valve-staging.sh" > "$WORK/prep.sh"
+# its first numbered section) and the "pushd wine" ... "popd" section.
+awk '/^### \(1\)/{exit} {print}' "$WORK/ge/patches/protonprep-valve-staging.sh" > "$WORK/prep.sh"
 awk '/^ *pushd wine$/{w=1} w{print} w&&/^ *popd$/{exit}' "$WORK/ge/patches/protonprep-valve-staging.sh" >> "$WORK/prep.sh"
 grep -q 'pushd wine' "$WORK/prep.sh" || { echo "GE's patch script has no Wine section" >&2; exit 1; }
 cp "$PATCH" "$WORK/winewayland.patch"
