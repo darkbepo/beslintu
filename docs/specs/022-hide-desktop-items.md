@@ -70,11 +70,11 @@ Hiding the panel; minimizing single cards; an entry in Ubuntu's icons
 right-click menu (needs patching Ubuntu's code); hiding items per screen.
 
 ## Acceptance
-- [ ] Super+Shift+D hides and shows the desktop icons, status card and SSH card.
-- [ ] The Desktop Items tile in the top-right menu does the same and shows the state.
+- [x] Super+Shift+D hides and shows the desktop icons, status card and SSH card.
+- [x] The Desktop Items tile in the top-right menu does the same and shows the state.
 - [ ] While hidden, right-click on the desktop offers Show Desktop Items.
 - [ ] Hidden stays hidden after logout and restart.
-- [ ] Container tests pass on testing and stable.
+- [x] Container tests pass on testing and stable.
 
 ## Comments
 - 2026-12-14, build: the cards are recognised by their existing style

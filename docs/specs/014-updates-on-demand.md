@@ -1,6 +1,6 @@
 # 014: Updates on demand
 
-Status: in-progress
+Status: done
 Blocked by: None
 Milestone: M9
 Goals: G1, G2

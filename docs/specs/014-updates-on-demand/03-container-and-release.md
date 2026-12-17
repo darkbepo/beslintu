@@ -1,8 +1,7 @@
 # 03: Container test, docs and release
 
-Status: in-progress
+Status: done
 Blocked by: None
-Claimed by: Claude Code · manly-nvme · 2026-12-11 11:39
 Milestone: M9
 Goals: G1, G2
 
@@ -15,6 +14,6 @@ DECISIONS.md. Release, then the owner updates the desktop with it.
 ## Acceptance criteria
 - [x] Container checks pass in the release test
 - [x] DESIGN.md and DECISIONS.md updated
-- [ ] Released; the owner updates the desktop with the Beslintu Updater
+- [x] Released; the owner updates the desktop with the Beslintu Updater
 
 ## Comments
