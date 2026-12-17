@@ -10,7 +10,8 @@ Goals: G5
 
 - [ ] A program run by double-click shows its own icon in the dock (test done; owner)
 - [x] Wine's Notepad shows a text editor icon, not a gear (checked on manly-nvme)
-- [ ] A Heroic game shows its own icon in the dock
+- [x] A Heroic game shows its own icon in the dock (owner, 2026.12.17.12)
 - [x] Hidden entries of removed programs are cleaned up like the visible ones
 
 ## Comments
+- 2026-12-17 (Claude Code): Owner on this laptop (2026.12.17.12): a Heroic game started fine and showed its own icon in the dock. Waiting for the double-clicked program check.
