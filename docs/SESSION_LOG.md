@@ -2,10 +2,10 @@
 
 Newest at the top.
 
-## 2026-12-17: On-screen keyboard opens only for typing
+## 2026-12-17: Laptops update on battery; on-screen keyboard only for typing
 - By: Claude Code · manly-nvme
-- Done: The floating keyboard no longer opens on taps in lists or when scrolling text (decision 0067). The edits left from 2026-12-15 broke Brave and GNOME's search field; both fixed. Headless tests pass: lock, brave, keyboard, and the new osk-apps in GTK and Qt.
-- Next: Release it to testing, then stable; try it by touch in qBittorrent and Brave on the Ally.
+- Done: The floating keyboard no longer opens on taps in lists or when scrolling text (decision 0067). The edits left from 2026-12-15 broke Brave and GNOME's search field; both fixed. Headless tests pass: lock, brave, keyboard, and the new osk-apps in GTK and Qt. Automatic updates now run on battery from 50 % and a skipped install is retried hourly (decision 0068); Ubuntu's mains-only rule had left this laptop two days behind. 2026.12.17.1 released to testing and promoted to stable, all tests passed.
+- Next: Try the keyboard by touch in qBittorrent and Brave on the Ally; see a laptop update itself on battery. Then the games check (M5) on this laptop.
 - Blockers: none.
 - Spec status: 019 in progress (ticket 05, the Ally check, is with another session).
 
