@@ -6,7 +6,10 @@ set -e
 # would keep the cycle, so it goes before debhelper enables the unit again.
 # Forgetting the old state too makes debhelper enable it as on a new install
 # (a missing link alone reads as "turned off by the admin").
-if [ "$1" = configure ] && [ -L /etc/systemd/system/multi-user.target.wants/beslintu-handheld.service ]; then
+# Once for an update from before 2026.12.17.11 too: .9 and .10 removed the old
+# link but left the unit off.
+if [ "$1" = configure ] && { [ -L /etc/systemd/system/multi-user.target.wants/beslintu-handheld.service ] || \
+   { [ -n "$2" ] && dpkg --compare-versions "$2" lt 2026.12.17.11; }; }; then
   rm -f /etc/systemd/system/multi-user.target.wants/beslintu-handheld.service
   deb-systemd-helper purge beslintu-handheld.service >/dev/null || true
 fi
