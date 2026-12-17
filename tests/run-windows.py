@@ -80,7 +80,9 @@ with open(os.path.join(bin_, "umu-run"), "w") as f:
 import json, os, sys
 open({calls!r}, "a").write(json.dumps({{"args": sys.argv[1:], "cwd": os.getcwd(),
     "prefix": os.environ.get("WINEPREFIX"), "gameid": os.environ.get("GAMEID"),
-    "protonpath": os.environ.get("PROTONPATH")}}) + "\\n")
+    "protonpath": os.environ.get("PROTONPATH"),
+    "starting": [json.load(open(os.path.join(os.environ["BESLINTU_STARTING"], f))) for f in sorted(os.listdir(os.environ["BESLINTU_STARTING"]))]
+        if os.path.isdir(os.environ.get("BESLINTU_STARTING", "/nonexistent")) else []}}) + "\\n")
 p = os.environ["WINEPREFIX"]
 open(os.path.join(p, "system.reg"), "a").close()
 act = os.environ.get("FAKE", "ok")
@@ -127,7 +129,7 @@ os.symlink("GE-Proton11-17", os.path.join(proton, "current"))
 base_env = {"HOME": home, "PATH": f"{bin_}:/usr/bin:/bin", "LNK_MODULE": lnk_module, "LANG": "C.UTF-8",
             "BESLINTU_PROTON": os.path.join(proton, "current"), "BESLINTU_COLOR_SCHEME": "'prefer-dark'",
             "BESLINTU_WINDOWS_PREFS": os.path.join(os.path.dirname(os.path.abspath(RUNNER)), "games", "windows-prefs"),
-            "BESLINTU_PROC": os.path.join(root, "noproc")}  # this PC's own Windows programs don't count
+            "BESLINTU_PROC": os.path.join(root, "noproc"), "BESLINTU_STARTING": os.path.join(root, "starting")}  # this PC's own Windows programs don't count
 base_env.pop("XDG_DATA_HOME", None)
 
 
@@ -409,6 +411,17 @@ check("another program running: one notification names it, then it runs",
       rc == 0 and len(c) == 1 and any("Waiting for Setup.exe to close" in x for x in n), n)
 rc, c, n = run(setup, BESLINTU_PROC=os.path.join(root, "noproc"))
 check("  nothing running: no waiting notification", not any("Waiting" in x for x in n), n)
+
+# The loading indicator: a file per program while it runs, gone after.
+rc, c, n = run(setup)
+st = c[0]["starting"] if c else []
+check("while starting, the loading indicator's file names the program and its window class",
+      len(st) == 1 and st[0]["name"] == "setup_foo.exe" and st[0]["classes"] == ["setup_foo.exe"]
+      and st[0]["pid"] > 0 and st[0]["started"] > 0, st)
+check("  gone once the program has ended", not os.listdir(os.path.join(root, "starting")))
+rc, c, n = run(["--window", msi], BESLINTU_SCREEN_SIZE="1920x1080")
+check("  an .msi in a window also ends at msiexec's or the window's own",
+      c and c[0]["starting"][0]["classes"] == ["bar installer.msi", "msiexec.exe", "explorer.exe"], c and c[0]["starting"])
 
 # "Run in a window" (spec 028): Wine's virtual desktop, 80 % of the screen.
 w_exe = os.path.join(home, "Downloads", "Old Setup.exe")

@@ -1,0 +1,7 @@
+{
+  "uuid": "windows-starting@beslintu.github.io",
+  "name": "Beslintu Windows program starting",
+  "description": "A spinner in the top bar while a Windows program started by Beslintu is still loading, until its window appears.",
+  "shell-version": ["50"],
+  "url": "https://github.com/darkbepo/beslintu"
+}
