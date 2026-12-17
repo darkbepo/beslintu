@@ -124,7 +124,7 @@ if [ "${BESLINTU_INNER:-}" != 1 ]; then
   # handheld-calls.txt. The fake helper switches this PC's power mode as the
   # real one does; the mode from before the test is put back at the end.
   mkdir -p "$T/handheld"; HOSTPROFILE=$(powerprofilesctl get 2>/dev/null || true)
-  printf '{"available": true, "manual": false}\n' > "$T/handheld/status.json"
+  printf '{"available": true, "manual": false, "profiles": ["Couch", "Max FPS"], "profile": null}\n' > "$T/handheld/status.json"
   if [ "$SCENARIO" = ally-app ]; then
     printf '%s\n' '{"available": true, "manual": false, "power_source": "plugged",' \
       ' "limit": {"battery": 15, "plugged": 25, "min": 7, "max": 30, "current": 25},' \
@@ -147,6 +147,10 @@ if a == ["manual", "on"]:
 elif a == ["manual", "off"]:
     if ppc("get") == "performance": ppc("set", open("$T/handheld/before").read())
     s["manual"] = False
+elif a[:2] == ["profile", "use"]:
+    if not s["manual"]:
+        open("$T/handheld/before", "w").write(ppc("get"))
+    ppc("set", "performance"); s["manual"] = True; s["profile"] = a[2]
 elif a[:1] == ["limit"]:
     s["limit"][a[1]] = int(a[2])
 json.dump(s, open(st + ".new", "w")); os.replace(st + ".new", st)
@@ -214,7 +218,9 @@ EOS
           grep -qx "after switch: subtitle=Balanced" "$OUT/helper.txt" &&
           grep -qx "menu items: Quiet, Balanced\*, Performance, Control case fans too…" "$OUT/helper.txt" &&
           grep -qx "case-fans " "$OUT/fans-calls.txt" ;;
-    handheld) grep -qx "menu: Performance, Balanced, Power Saver, Manual, Settings…" "$OUT/helper.txt" &&
+    handheld) grep -qx "menu: Performance, Balanced, Power Saver, Manual, Couch, Max FPS, Settings…" "$OUT/helper.txt" &&
+              grep -qx "after Max FPS: profile=performance subtitle=Max FPS manual=unchecked profiles=Max FPS" "$OUT/helper.txt" &&
+              grep -qx "handheld profile use Max FPS" "$OUT/handheld-calls.txt" &&
               grep -qx "keyboard light toggle found: true, hidden: true" "$OUT/helper.txt" &&
               grep -qx "after Manual: profile=performance subtitle=Manual icon=speedometer-symbolic manual=checked gnome=none panel=speedometer-symbolic shown" "$OUT/helper.txt" &&
               grep -qx "after Balanced: profile=balanced subtitle=Balanced manual=unchecked" "$OUT/helper.txt" &&

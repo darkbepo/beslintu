@@ -199,8 +199,9 @@ export default class X {
             const toggle = () => ind()._powerProfilesToggle;
             const ext = () => Main.extensionManager.lookup('handheld@beslintu.github.io')?.stateObj;
             const label = item => item.label?.text ?? '';
-            const menu = () => toggle().menu._getMenuItems().flatMap(i =>
-                i instanceof PopupMenu.PopupMenuSection ? (i.actor.visible ? i._getMenuItems() : []) : [i])
+            const flat = items => items.flatMap(i =>
+                i instanceof PopupMenu.PopupMenuSection ? (i.actor.visible ? flat(i._getMenuItems()) : []) : [i]);
+            const menu = () => flat(toggle().menu._getMenuItems())
                 .filter(i => !(i instanceof PopupMenu.PopupSeparatorMenuItem) && label(i)).map(label);
             const checked = item => item._ornament === PopupMenu.Ornament.CHECK;
             const gnomeChecked = () => [...toggle()._profileItems].filter(([, i]) => checked(i)).map(([p]) => p).join(',') || 'none';
@@ -225,9 +226,16 @@ export default class X {
             at(12000, () => ext()._manualItem.activate(null));
             at(15000, () => Gio.Subprocess.new(['powerprofilesctl', 'set', 'power-saver'], Gio.SubprocessFlags.NONE));
             at(19000, () => note(`after a mode chosen elsewhere: profile=${toggle()._proxy.ActiveProfile} subtitle=${toggle().subtitle} manual=${manualState()}`));
-            at(19500, () => Main.extensionManager.disableExtension('handheld@beslintu.github.io'));
-            at(21000, () => {
-                note(`disabled: GNOME's toggle back: ${!menu().includes('Manual') && toggle().subtitle === 'Power Saver'}`);
+            // Spec 027: a saved profile from the menu.
+            const profileItems = () => ext()._profileSection._getMenuItems();
+            at(19300, () => profileItems().find(i => label(i) === 'Max FPS').activate(null));
+            at(22500, () => note(`after Max FPS: profile=${toggle()._proxy.ActiveProfile} subtitle=${toggle().subtitle} ` +
+                `manual=${manualState()} profiles=${profileItems().filter(checked).map(label).join(',') || 'none'}`));
+            at(22600, () => { Main.panel.statusArea.quickSettings.menu.open(); toggle().menu.open(); });
+            at(22900, () => { shot('profiles'); toggle().menu.close(); Main.panel.statusArea.quickSettings.menu.close(); });
+            at(23200, () => Main.extensionManager.disableExtension('handheld@beslintu.github.io'));
+            at(24500, () => {
+                note(`disabled: GNOME's toggle back: ${!menu().includes('Manual') && toggle().subtitle === 'Performance'}`);
                 shot('after');
                 shot('done');
             });

@@ -4,6 +4,8 @@
 // "Settings…" (opens Ally Control Center). While Manual is on, it is the checked item, the
 // toggle says Manual and the panel shows a speedometer. Choosing one of
 // GNOME's modes (here, with the toggle's button or anywhere else) leaves it.
+// Saved profiles (spec 027) are listed under Manual; choosing one runs
+// `handheld profile use NAME` and the toggle shows its name.
 //
 // The helper writes /run/beslintu-handheld/status.json; this extension reads
 // it (on change, when the menu opens and every 10 s) and runs `pkexec
@@ -132,6 +134,10 @@ export default class HandheldExtension extends Extension {
         this._appItem = new PopupMenu.PopupMenuItem(M.APP_LABEL);
         this._appItem.connect('activate', () => this._openApp());
         this._section.addMenuItem(this._manualItem);
+        // Saved profiles (spec 027), between Manual and Settings….
+        this._profileSection = new PopupMenu.PopupMenuSection();
+        this._profileNames = '';
+        this._section.addMenuItem(this._profileSection);
         this._section.addMenuItem(this._appItem);
         this._section.actor.visible = false;
         this._toggle.menu.addMenuItem(this._section, 1);
@@ -231,7 +237,7 @@ export default class HandheldExtension extends Extension {
         this._injections.clear();
         this._section.destroy();
         const toggle = this._toggle;
-        this._toggle = this._section = this._manualItem = this._appItem = null;
+        this._toggle = this._section = this._manualItem = this._appItem = this._profileSection = null;
         this._signals = this._itemIds = this._injections = this._monitor = this._cancel = this._timer = null;
         toggle._sync();   // GNOME's own look back
     }
@@ -301,7 +307,8 @@ export default class HandheldExtension extends Extension {
             return;
         const v = M.view(this._status, this._profile());
         this._section.actor.visible = v.shown;
-        this._manualItem.setOrnament(v.manual ? PopupMenu.Ornament.CHECK : PopupMenu.Ornament.NONE);
+        this._manualItem.setOrnament(v.manual && !v.chosen ? PopupMenu.Ornament.CHECK : PopupMenu.Ornament.NONE);
+        this._syncProfiles(v.chosen);
         if (v.manual) {
             for (const item of this._toggle._profileItems.values())
                 item.setOrnament(PopupMenu.Ornament.NONE);
@@ -309,6 +316,39 @@ export default class HandheldExtension extends Extension {
         }
         if (v.leave && !this._leaving)
             this._manual(false);
+    }
+
+    // One item per saved profile, rebuilt only when the names change.
+    _syncProfiles(chosen) {
+        const names = this._status.profiles ?? [];
+        if (names.join('\n') !== this._profileNames) {
+            this._profileNames = names.join('\n');
+            this._profileSection.removeAll();
+            for (const name of names) {
+                const item = new PopupMenu.PopupMenuItem(name);
+                item._beslintuProfile = name;
+                item.connect('activate', () => this._useProfile(name));
+                this._profileSection.addMenuItem(item);
+            }
+        }
+        for (const item of this._profileSection._getMenuItems())
+            item.setOrnament(item._beslintuProfile === chosen ? PopupMenu.Ornament.CHECK : PopupMenu.Ornament.NONE);
+    }
+
+    async _useProfile(name) {
+        const cancel = this._cancel;
+        try {
+            const proc = Gio.Subprocess.new(M.profileCommand(name, GLib.getenv('BESLINTU_HANDHELD_CMD')),
+                Gio.SubprocessFlags.NONE);
+            await proc.wait_async(cancel);
+            if (!proc.get_successful() && proc.get_exit_status() !== 126)
+                Main.notifyError('Could not change the power mode', `The profile ${name} could not be switched on.`);
+        } catch (e) {
+            if (isCancel(e))
+                return;
+            Main.notifyError('Could not change the power mode', e.message);
+        }
+        this._refresh();
     }
 
     async _refresh() {
