@@ -1,7 +1,8 @@
 # 028: Disc images open like a disc
 
-Status: ready-for-agent
+Status: in-progress
 Blocked by: None
+Claimed by: Claude Code · manly-nvme · 2026-12-18 00:09
 Milestone: M5
 Goals: G5, G2
 
