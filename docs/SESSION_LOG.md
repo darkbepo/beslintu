@@ -2,6 +2,13 @@
 
 Newest at the top.
 
+## 2026-12-17: Games check on this laptop (M5)
+- By: Claude Code · manly-nvme
+- Done: Steam, Heroic and double-click each ran a free Windows game on this laptop (ticket 010/05). Fixed what the check found: Heroic had no Windows runner, Windows programs were half size on the scaled screen, Proton stayed under /usr until the next day, and running games showed as a gear in the dock (decisions 0069, 0070). Installers' desktop shortcuts now show on the desktop (0071). Released as 2026.12.17.3 to testing and stable.
+- Next: The same three games on the family PC with NVIDIA, then the portable-disk check (010/05). Backlog: Heroic games in the dock, 96 DPI in Steam and Heroic prefixes.
+- Blockers: needs the family PC.
+- Spec status: 010 in progress (ticket 05: laptop done, NVIDIA PC left); 019 in progress (Ally ticket with another session).
+
 ## 2026-12-17: Laptops update on battery; on-screen keyboard only for typing
 - By: Claude Code · manly-nvme
 - Done: The floating keyboard no longer opens on taps in lists or when scrolling text (decision 0067). The edits left from 2026-12-15 broke Brave and GNOME's search field; both fixed. Headless tests pass: lock, brave, keyboard, and the new osk-apps in GTK and Qt. Automatic updates now run on battery from 50 % and a skipped install is retried hourly (decision 0068); Ubuntu's mains-only rule had left this laptop two days behind. 2026.12.17.1 released to testing and promoted to stable, all tests passed.

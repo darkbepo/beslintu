@@ -2,7 +2,6 @@
 
 Status: in-progress
 Blocked by: None
-Claimed by: Claude Code · manly-nvme · 2026-12-17 09:45
 Milestone: M5
 Goals: G5, G1, G2
 
@@ -15,7 +14,7 @@ download site. M5 is done when the checks pass on stable.
 
 ## Acceptance criteria
 - [ ] Released to testing (ALL PASSED) and installed on the dev disk (released as 2026.12.09.5; dev disk not updated yet)
-- [ ] Owner on this laptop (AMD): a free Windows game on Steam, a free Epic or GOG game in Heroic, and a free DRM-free Windows installer (e.g. from itch.io) by double-click, then again from the app menu
+- [x] Owner on this laptop (AMD): a free Windows game on Steam, a free Epic or GOG game in Heroic, and a free DRM-free Windows installer (e.g. from itch.io) by double-click, then again from the app menu
 - [ ] Owner on the family PC with NVIDIA: the same three, using the NVIDIA card
 - [ ] The portable disk still boots and logs in on an AMD or Intel PC afterwards
 - [ ] Promoted to stable; ISO rebuilt and site redeployed; M5 `- Status: done`
