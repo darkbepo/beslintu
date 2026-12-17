@@ -1,6 +1,8 @@
 """Beslintu's right-click actions in Files (spec 017): Copy path, Open as
 administrator (folders), Make picture smaller (JPEG, PNG, WebP) and
-Desktop shortcut (a Windows program, with beslintu-games)."""
+Desktop shortcut (a Windows program, with beslintu-games). It also takes away
+the checkerboard Files draws behind thumbnails, so a program's icon shows as
+an icon, not as a picture on a chequered square."""
 
 import os
 import subprocess
@@ -13,7 +15,7 @@ for _v in ("4.1", "4.0"):  # Files 50 loads 4.1; asking for another version fail
         break
     except ValueError:
         continue
-from gi.repository import GObject, Nautilus  # noqa: E402
+from gi.repository import GLib, GObject, Nautilus  # noqa: E402
 
 SHRINK = os.environ.get("BESLINTU_SHRINK_PICTURE", "/usr/lib/beslintu/shrink-picture")  # tests point elsewhere
 PICTURES = (".jpg", ".jpeg", ".png", ".webp")
@@ -27,6 +29,29 @@ LABELS = {
     "small": ("Make picture smaller", "Gør billedet mindre"),
     "shortcut": ("Desktop shortcut", "Genvej på skrivebordet"),
 }
+
+
+# Files' own style puts a checkerboard and a frame behind every thumbnail.
+THUMBNAILS_PLAIN = b""".view .thumbnail, .nautilus-properties .thumbnail {
+  background: none;
+  box-shadow: none;
+}"""
+
+
+def plain_thumbnails():
+    try:
+        gi.require_version("Gtk", "4.0")
+        gi.require_version("Gdk", "4.0")
+        from gi.repository import Gdk, Gtk
+
+        display = Gdk.Display.get_default()
+        if display is None:
+            return
+        css = Gtk.CssProvider()
+        css.load_from_bytes(GLib.Bytes.new(THUMBNAILS_PLAIN))
+        Gtk.StyleContext.add_provider_for_display(display, css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
+    except (ValueError, ImportError, AttributeError):
+        pass
 
 
 def label(key):
@@ -55,6 +80,10 @@ def start(args):
 
 
 class BeslintuFiles(GObject.GObject, Nautilus.MenuProvider):
+    def __init__(self):
+        super().__init__()
+        plain_thumbnails()
+
     def get_file_items(self, files):
         paths = [local_path(f) for f in files]
         if not files or None in paths:
