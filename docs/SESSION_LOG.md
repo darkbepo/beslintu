@@ -11,7 +11,7 @@ Newest at the top.
 
 ## 2026-12-17: Games check on this laptop (M5)
 - By: Claude Code · manly-nvme
-- Done: Steam, Heroic and double-click each ran a free Windows game on this laptop (ticket 010/05). Fixed what the check found: Heroic had no Windows runner, Windows programs were half size on the scaled screen, Proton stayed under /usr until the next day, and running games showed as a gear in the dock (decisions 0069, 0070). Installers' desktop shortcuts now show on the desktop (0071). Released as 2026.12.17.3 to testing and stable.
+- Done: Steam, Heroic and double-click each ran a free Windows game on this laptop (ticket 010/05). Fixed what the check found: Heroic had no Windows runner, Windows programs were half size on the scaled screen, Proton stayed under /usr until the next day, and running games showed as a gear in the dock (decisions 0069, 0070). Installers' desktop shortcuts now show on the desktop (0071). Released as 2026.12.17.4 (with the wallpaper fix) to testing and stable.
 - Next: The same three games on the family PC with NVIDIA, then the portable-disk check (010/05). Backlog: Heroic games in the dock, 96 DPI in Steam and Heroic prefixes.
 - Blockers: needs the family PC.
 - Spec status: 010 in progress (ticket 05: laptop done, NVIDIA PC left); 019 in progress (Ally ticket with another session).
