@@ -29,9 +29,12 @@ const TITLES = {
 export default class ProtonWatch extends Extension {
     enable() {
         this._button = new PanelMenu.Button(0.0, 'Proton watch');
-        const box = new St.BoxLayout();
-        box.add_child(new St.Icon({icon_name: 'applications-games-symbolic', style_class: 'system-status-icon'}));
-        this._dot = new St.Label({text: '●', style_class: 'proton-watch-dot unknown', y_align: Clutter.ActorAlign.START});
+        // The dot sits on the icon's top-right corner, so the icon stays centred.
+        const box = new St.Widget({layout_manager: new Clutter.BinLayout(), x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+        box.add_child(new St.Icon({icon_name: 'applications-games-symbolic', style_class: 'system-status-icon',
+            x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.CENTER}));
+        this._dot = new St.Label({text: '●', style_class: 'proton-watch-dot unknown',
+            x_align: Clutter.ActorAlign.END, y_align: Clutter.ActorAlign.START, translation_x: 6, translation_y: -4});
         box.add_child(this._dot);
         this._button.add_child(box);
         Main.panel.addToStatusArea(this.uuid, this._button);

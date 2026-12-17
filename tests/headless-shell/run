@@ -1,5 +1,5 @@
 #!/bin/bash
-# tests/headless-shell/run [keyboard|lock|brave|osk-apps|ssh|rename|desktop|fans|fans-bios|volume|names|clipboard|wallpaper|handheld|ally-app|buttons|quick|controller] [OUTDIR]: starts a throwaway
+# tests/headless-shell/run [keyboard|lock|brave|osk-apps|ssh|rename|desktop|fans|fans-bios|volume|names|clipboard|wallpaper|handheld|ally-app|buttons|quick|controller|watch] [OUTDIR]: starts a throwaway
 # headless GNOME Shell (1280x800) with Beslintu's extensions and settings
 # straight from packages/, drives it with a helper extension and saves
 # before.png / after.png (and helper.txt) in OUTDIR. Needs gnome-shell on
@@ -30,6 +30,8 @@
 #             right-click opens GNOME's menu with Show Desktop Items; that
 #             entry, the Desktop Items tile and the shortcut switch them; a
 #             card made while hidden starts hidden; kept when turned off and on.
+#   watch:    the Proton watch (spec 026): the icon stays centred in its button
+#             with no dot, a red dot and an amber one; then its menu.
 #   volume:   the Volume boost button, with a private sound server that has
 #             one fake speaker (no real sound device is opened): on, up to
 #             140 %, off again (back to 100 %).
@@ -255,6 +257,10 @@ EOS
              ! { grep -h "JS ERROR" -A3 "$OUT/shell.log" | grep -q "handheld@"; } ;;   # GNOME's own unlock dialog errors when killed locked
     fans-bios) grep -qx "fans toggle: visible=true subtitle=BIOS control checked=false" "$OUT/helper.txt" &&
                grep -qx "menu items: Control case fans too…" "$OUT/helper.txt" ;;
+    watch) grep -qx "ok: dot=ok icon off centre by at most 1 px" "$OUT/helper.txt" &&
+           grep -qx "red: dot=red icon off centre by at most 1 px" "$OUT/helper.txt" &&
+           grep -qx "amber: dot=amber icon off centre by at most 1 px" "$OUT/helper.txt" &&
+           ! grep -q "JS ERROR" "$OUT/shell.log" ;;
     volume) grep -qx "start: shown=true checked=false setting=false slider max=1.00 volume=0.50" "$OUT/helper.txt" &&
             grep -qx "on: shown=true checked=true setting=true slider max=1.5[0-9] volume=0.50" "$OUT/helper.txt" &&
             grep -qx "dragged: shown=true checked=true setting=true slider max=1.5[0-9] volume=1.40" "$OUT/helper.txt" &&
@@ -317,6 +323,7 @@ case $SCENARIO in
   names) EXT="'full-names@beslintu.github.io'"
     "$REPO/packages/look/usr/lib/beslintu/look-setup"
     gsettings set org.gnome.desktop.interface text-scaling-factor "${TEXT:-1.0}" ;;
+  watch) EXT="'proton-watch@beslintu.github.io'" ;;
   volume) EXT="'volume-boost@beslintu.github.io'"
     # A private sound server: no real devices, one fake speaker at 50 %.
     mkdir -p "$XDG_CONFIG_HOME/wireplumber/wireplumber.conf.d" "$XDG_CONFIG_HOME/pipewire/pipewire.conf.d"

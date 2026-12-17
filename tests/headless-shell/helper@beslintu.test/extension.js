@@ -336,6 +336,11 @@ export default class X {
             return;
         }
 
+        if (GLib.getenv('SCENARIO') === 'watch') {
+            at(2000, () => this._watch(at, shot));
+            return;
+        }
+
         if (GLib.getenv('SCENARIO') === 'volume') {
             at(3000, () => this._volume(at, click, shot));
             return;
@@ -812,6 +817,30 @@ export default class X {
                 global.display.ungrab_accelerator(action);
             shot('done');
         });
+    }
+
+    _watch(at, shot) {
+        // The Proton watch: the icon stays centred in its button whatever the dot shows.
+        const ext = Main.extensionManager.lookup('proton-watch@beslintu.github.io')?.stateObj;
+        const steps = [['ok', {level: 'ok', pinned: 'GE-Proton11-19', newest: 'GE-Proton11-19', behind: 0}],
+            ['red', {level: 'red', pinned: 'GE-Proton11-17', newest: 'GE-Proton11-19', behind: 2,
+                reasons: ["GE's Wayland patches changed (16 files)"],
+                releases: [{tag: 'GE-Proton11-19', date: '2026-12-14', url: 'https://example.org', notes: 'Notes'}]}],
+            ['amber', {level: 'amber', pinned: 'GE-Proton11-16', newest: 'GE-Proton11-19', behind: 3, reasons: ['3 GE releases behind']}]];
+        steps.forEach(([name, r], i) => {
+            at(2000 + i * 1000, () => ext._show(r));
+            at(2000 + i * 1000 + 500, () => {
+                const button = ext._button, icon = button.get_first_child().get_first_child();
+                // Laid-out boxes (the panel isn't on screen in the overview).
+                const box = button.get_first_child(), b = box.allocation, c = icon.allocation;
+                const off = Math.round((b.x1 + (c.x1 + c.x2) / 2) - button.allocation.get_width() / 2);
+                note(`${name}: button ${button.allocation.get_width()} px, icon ${c.get_width()} px`);
+                note(`${name}: dot=${ext._dot.style_class.split(' ').pop()} icon off centre by ${Math.abs(off) <= 1 ? 'at most 1' : off} px`);
+                shot(name);
+            });
+        });
+        at(2000 + steps.length * 1000 + 500, () => { ext._button.menu.open(); });
+        at(2000 + steps.length * 1000 + 1500, () => { shot('after'); shot('done'); });
     }
 
     _names(at, shot) {

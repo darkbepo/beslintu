@@ -1,4 +1,4 @@
-.proton-watch-dot { font-size: 9px; padding-left: 1px; }
+.proton-watch-dot { font-size: 9px; }
 .proton-watch-dot.ok { color: transparent; }
 .proton-watch-dot.amber { color: #f0a020; }
 .proton-watch-dot.red { color: #e0303a; }
