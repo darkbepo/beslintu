@@ -112,16 +112,29 @@ receives them as ordinary system updates.
   adds the repo and apt keeps it current; unattended-upgrades allows Valve's
   origin); install Heroic and umu-launcher from their GitHub release `.deb`s
   and keep them current; keep one GE-Proton per machine in
-  `/var/lib/beslintu/proton/current` (checked against its release checksum;
+  `/var/lib/beslintu/proton/current`, pinned to the tag in
+  `games/proton-fix/manifest` (decision 0076; the newest release only without
+  a manifest) and checked against its release checksum (
   not under `/usr`, which Steam's container, steamrt4, won't take in; a copy
   in the old `/usr/lib/beslintu/proton` is moved there once, by the package's
-  update and by the helper); that Proton is linked into
+  update and by the helper). Into that Proton the helper puts Beslintu's fixed
+  `winewayland.so` (both, x86_64 and i386; the originals kept as `.orig`, and
+  only when they match the manifest's checksums) and a `user_settings.py`
+  that turns on Proton's Wayland driver (`PROTON_ENABLE_WAYLAND=1`) with a
+  fontconfig file asking for GNOME's subpixel text; a program's own
+  `PROTON_ENABLE_WAYLAND=0` still sends it to X11 (decision 0076). The fix
+  is `packages/games/proton-fix/winewayland.patch`, rebuilt for a new GE tag
+  with `scripts/build-proton-fix <tag>` (podman, ubuntu:26.04), which also
+  writes the manifest and so moves the pin; the dev disk's Proton watch says
+  when that is worth doing (decision 0078). That Proton is linked into
   `/usr/share/steam/compatibilitytools.d/Beslintu-Proton`, where Heroic and
   Steam find it, and a login step (`games/user-setup`) makes it Heroic's
   runner when Heroic has none that works (decision 0069), with ~/Games/Windows
   as its Windows folder; `windows-prefs` keeps every Windows folder (that one,
-  Heroic's old one, Steam's per game) at the screen's DPI and in a flat Yaru
-  palette, at login and every 10 minutes (decision 0074);
+  Heroic's old one, Steam's per game) at the screen's DPI (GNOME's scale x 96
+  when Proton draws through Wayland, else Xft.dpi), with Ubuntu Sans 9 pt
+  window fonts and ClearType, and in a flat Yaru palette, at login and every
+  10 minutes (decisions 0074, 0076);
   a user path unit (`beslintu-games-shortcuts`) adds `StartupWMClass=steam_app_<id>`
   to Steam's game shortcuts as Steam writes them, so the dock shows a running
   game with its icon (decision 0070); it also writes an app-menu entry per Epic game Heroic
@@ -129,12 +142,16 @@ receives them as ordinary system updates.
   add `libnvidia-gl-<N>:i386` where the NVIDIA driver's amd64 half is
   installed. Newest releases come from GitHub's releases-page redirect, not
   its API. `run-windows`, the default app for `.exe` and `.msi`, runs a file
-  with umu-launcher, that Proton (Windows' DPI set to the screen's Xft.dpi
-  and the desktop's colours first, by `windows-prefs`, decision 0074) and GameMode (asked for by
+  with umu-launcher, that Proton (Windows' DPI, fonts and the desktop's
+  colours set first, by `windows-prefs`, decisions 0074, 0076) and GameMode (asked for by
   the game's process id, decision 0073) in `~/Games/Windows`, turns the
   prefix's Start-menu shortcuts into app-menu entries
   (`~/.local/share/applications/beslintu-windows/`, with the .exe's own icon
-  and its window class, decision 0070), puts installers' desktop shortcuts on
+  and its window class, decision 0070), gives every Windows program in the
+  prefix and Heroic's game folders, Wine's own programs and each program it
+  starts a hidden entry with its icon and window class
+  (`beslintu-windows-hidden/`), since GNOME takes no window icons over
+  Wayland (decision 0077), puts installers' desktop shortcuts on
   the desktop (decision 0071; also at login) and shows one plain
   notification when a program fails at once. An AppArmor profile for umu-run
   (like Ubuntu's for Steam) lets Proton's container use user namespaces.
@@ -279,6 +296,12 @@ receives them as ordinary system updates.
   it, and after a failed boot Ubuntu's recordfail shows it for 5 s. It does
   not search for other systems (os-prober), which would force the menu open
   for 10 s on a PC with Windows; the PC's own boot menu starts those.
+  It also carries the dev disk's **Proton watch** (decision 0078): a top-bar
+  item whose checker compares GE-Proton's releases feed with the pinned tag
+  (git fetches of file lists only, no GitHub API), a minute after login and
+  every 6 hours: amber at 3+ releases behind, red when Wine's Wayland driver,
+  GE's Wayland patches or the Proton base changed; the menu lists the newer
+  releases and copies the rebuild command.
   It also carries the dev disk's **SSH card**: a second desktop card under
   the status card listing the `Host` aliases in `~/.ssh/config` (and its
   Includes; patterns skipped). Click opens `xdg-terminal-exec ssh <alias>`;

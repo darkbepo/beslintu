@@ -476,3 +476,12 @@ Heroic had its own Windows folder and Steam one per game, all at 96 DPI and in W
 
 ## 0075: Brave gets WebGPU through its Vulkan flag
 Brave on Linux has no WebGPU by default; the owner used `--enable-unsafe-webgpu`, which shows a warning bar on every start. Vulkan alone gives WebGPU (checked on AMD RDNA 2 and with the owner's Jellyfin), so the login script adds `enable-vulkan@1` to Brave's Local State once per user, while Brave is closed, leaving a Vulkan choice the user made. Skipped with NVIDIA's own driver until it is checked there.
+
+## 0076: Proton draws through Wayland with Beslintu's fixed driver, pinned
+At 125 % Windows programs were blurry: through Xwayland they are drawn at 200 % and shrunk. Proton's Wayland driver draws at the real scale but closed menus at once, ignored Alt+letter and drew grey text; Beslintu patches the driver (menu focus stays with its owner, Alt alone isn't AltGr), asks fontconfig for subpixel text and sets the DPI to the scale x 96 with Ubuntu Sans 9 pt window fonts. The patched driver only fits the Proton it was built from, so Proton is pinned to that tag (owner's choice over "newest, then X11 until rebuilt"); newer Proton arrives with a Beslintu release after a rebuild.
+
+## 0077: Hidden app entries give Windows programs their dock icons
+GNOME doesn't take window icons over Wayland (Mutter offers no xdg_toplevel_icon), so a Windows program without an app entry showed a gear. run-windows writes a hidden entry, with the program's icon and its file name as the window class, for every Windows program it finds, for Wine's own programs and for each program before it starts, and touches the applications folder, since GNOME doesn't notice new entries in a subfolder and keeps an open window's first match.
+
+## 0078: A dev-disk top-bar item watches GE-Proton for rebuilds
+With Proton pinned, someone has to notice when GE's releases matter. The watch ships in beslintu-portable, the dev disk's package (like the SSH card), instead of a loose tool, so it installs and updates like the rest. It uses GE's releases feed and git file lists, not GitHub's API, which this network refuses.
