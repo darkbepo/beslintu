@@ -397,6 +397,25 @@ check("  kept by the menu sync (it isn't from a Start menu)", os.path.exists(os.
 os.remove(sc); run("--sync", BESLINTU_DESKTOP=desk_dir)
 check("  both go once the program's file is gone", not os.path.exists(os.path.join(menu, own[0])) and not os.path.exists(os.path.join(desk_dir, own[0])))
 
+# "Run in a window" (spec 028): Wine's virtual desktop, 80 % of the screen.
+w_exe = os.path.join(home, "Downloads", "Old Setup.exe")
+open(w_exe, "w").close()
+rc, c, n = run(["--window", w_exe], BESLINTU_SCREEN_SIZE="2560x1600")
+win = "Z:" + w_exe.replace("/", "\\")
+check("in a window: explorer's desktop at 80 % of the screen, named after the program, the file inside",
+      rc == 0 and len(c) == 1 and c[0]["args"] == ["explorer", "/desktop=Old_Setup,2048x1280", win], c)
+check("  same Windows folder, started in the file's folder", c and c[0]["prefix"] == prefix and c[0]["cwd"] == os.path.dirname(w_exe), c)
+rc, c, n = run(["--window", msi], BESLINTU_SCREEN_SIZE="1920x1080")
+check("  an .msi through msiexec inside the window",
+      rc == 0 and c and c[0]["args"] == ["explorer", "/desktop=Bar_Installer,1536x864", "msiexec", "/i",
+                                         "Z:" + msi.replace("/", "\\")], c)
+rc, c, n = run(["--window", w_exe], BESLINTU_SCREEN_SIZE="")
+check("  screen size unknown: 1280x800", c and c[0]["args"][1] == "/desktop=Old_Setup,1280x800", c)
+odd = os.path.join(home, "Downloads", "a,b=c.exe")
+open(odd, "w").close()
+rc, c, n = run(["--window", odd], BESLINTU_SCREEN_SIZE="1366x768")
+check("  spaces, commas and = become _ in the window's name; sizes even", c and c[0]["args"][1] == "/desktop=a_b_c,1092x614", c)
+
 shutil.rmtree(root)
 print("ALL PASSED" if FAILS == 0 else f"{FAILS} FAILED")
 sys.exit(1 if FAILS else 0)

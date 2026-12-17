@@ -10,6 +10,9 @@ plain notification says so; details go to a log in the prefix.
 
   run-windows FILE [ARG...]   run FILE (an .exe or .msi), with its own arguments
                               (the kernel starts .exe files this way: binfmt_misc)
+  run-windows --window FILE   run FILE inside one window (Wine's virtual desktop),
+                              for installers and old games that take the whole
+                              screen (Files' right-click "Run in a window")
   run-windows --sync          only update the app-menu entries
   run-windows --shortcut FILE an app-menu entry and a desktop icon for FILE
                               (Files' right-click "Desktop shortcut")
@@ -618,7 +621,43 @@ def match_screen(umu, env):
             log.write(f"== screen: DPI {dpi}, {scheme} look\n")
 
 
-def run(path, args=()):
+WINDOW_SHARE = 0.8          # "Run in a window": this much of the screen
+WINDOW_FALLBACK = (1280, 800)
+
+
+def screen_size():
+    """The main screen's current mode in pixels, None if unknown."""
+    v = os.environ.get("BESLINTU_SCREEN_SIZE")
+    if v is None:
+        try:
+            v = subprocess.run(
+                ["gdbus", "call", "--session", "--dest", "org.gnome.Mutter.DisplayConfig",
+                 "--object-path", "/org/gnome/Mutter/DisplayConfig",
+                 "--method", "org.gnome.Mutter.DisplayConfig.GetCurrentState"],
+                capture_output=True, text=True, timeout=5).stdout
+        except (OSError, subprocess.SubprocessError):
+            return None
+        # modes: ('1920x1200@60.000', 1920, 1200, 60.0, 1.25, [...], {'is-current': <true>, ...})
+        m = re.search(r"\('[^']*', (\d+), (\d+), [0-9.]+, [0-9.]+, \[[^\]]*\], \{[^}]*'is-current': <true>", v)
+        v = f"{m.group(1)}x{m.group(2)}" if m else ""
+    m = re.fullmatch(r"(\d+)x(\d+)", v or "")
+    return (int(m.group(1)), int(m.group(2))) if m else None
+
+
+def window_desktop(path):
+    """explorer's /desktop= argument: the program's name, 80 % of the screen."""
+    size = screen_size()
+    w, h = (int(x * WINDOW_SHARE) // 2 * 2 for x in size) if size else WINDOW_FALLBACK
+    # explorer reads the name up to the first space, comma or quote.
+    name = "_".join(re.sub(r"[,=\"]", " ", os.path.splitext(os.path.basename(path))[0]).split()) or "Windows"
+    return f"/desktop={name},{w}x{h}"
+
+
+def windows_path(path):
+    return "Z:" + path.replace("/", "\\")
+
+
+def run(path, args=(), window=False):
     path = os.path.realpath(path)
     if not os.path.isfile(path):
         notify("This file isn't there any more", os.path.basename(path))
@@ -640,6 +679,10 @@ def run(path, args=()):
         except OSError:
             pass
     cmd = [umu, "msiexec", "/i", path] if path.lower().endswith(".msi") else [umu, path, *args]
+    if window:
+        # explorer runs what follows its /desktop= as a Windows command line.
+        inner = cmd[1:-1] + [windows_path(path)] if path.lower().endswith(".msi") else [windows_path(path), *args]
+        cmd = [umu, "explorer", window_desktop(path), *inner]
     # GameMode for the game: asked for from here, by the game's process id.
     # gamemoderun's preload would follow the game into Steam's container,
     # which can't see GameMode's library and logs "dlopen failed" for every
@@ -760,6 +803,8 @@ def main(argv):
         return 0
     if len(argv) == 5 and argv[1] == "--thumbnail":
         return thumbnail(argv[2], argv[3], argv[4])
+    if len(argv) >= 3 and argv[1] == "--window":
+        return run(argv[2], argv[3:], window=True)
     if len(argv) == 3 and argv[1] == "--shortcut":
         return shortcut(argv[2])
     if len(argv) < 2 or argv[1].startswith("--"):
