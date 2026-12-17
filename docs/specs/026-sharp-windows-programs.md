@@ -78,9 +78,13 @@ The fixed driver only fits the exact Proton build it was compiled from.
 - [ ] The 32-bit driver carries the same fix (a 32-bit program's menus work)
 - [ ] The rebuild watch shows on manly-nvme and lights for a test pin that is
       behind
+- [ ] Windows programs show their own icon in the dock, not a gear
 - [ ] Docs: DESIGN, DECISIONS, how to rebuild the fix for a new Proton
 
 ## Risks and open questions
+
+- GNOME has no Wayland window icons: a program started by another Windows
+  program, with no entry of its own, still shows a gear (ticket 06).
 
 - A program set back to X11 shares the prefix's 120 DPI and looks small at
   125%. Acceptable for an escape hatch; revisit if many programs need it.
