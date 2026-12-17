@@ -9,6 +9,13 @@ Newest at the top.
 - Blockers: None
 - Spec status: 020 done (story 18 changed: the overview no longer stops it)
 
+## 2026-12-17: Windows programs look like the desktop; one Windows folder
+- By: Claude Code · manly-nvme
+- Done: Windows programs now use flat Yaru colours (dark or light, red accent) instead of Wine's blue XP-like frame, and every Windows folder follows the screen's DPI (decision 0074). Heroic now uses ~/Games/Windows; Steam keeps its own folder per game. Heroic's Epic games get app-menu entries with their icon, and GameMode no longer floods game logs (0073). M4 is done: the owner has installed real PCs from the ISO. 2026.12.17.5 released to testing and stable, all tests passed.
+- Next: The games check on the family PC with NVIDIA (010/05). Look at a Windows program's dialogs (Open, Save) in the dark colours.
+- Blockers: needs the family PC.
+- Spec status: 009 done; 010 in progress (ticket 05: laptop done, NVIDIA PC left).
+
 ## 2026-12-17: Games check on this laptop (M5)
 - By: Claude Code · manly-nvme
 - Done: Steam, Heroic and double-click each ran a free Windows game on this laptop (ticket 010/05). Fixed what the check found: Heroic had no Windows runner, Windows programs were half size on the scaled screen, Proton stayed under /usr until the next day, and running games showed as a gear in the dock (decisions 0069, 0070). Installers' desktop shortcuts now show on the desktop (0071). Released as 2026.12.17.4 (with the wallpaper fix) to testing and stable.
