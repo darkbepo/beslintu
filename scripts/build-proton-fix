@@ -70,6 +70,8 @@ if [ ! -f include/wine/vulkan.h ]; then
   XDG_CACHE_HOME=/tmp dlls/winevulkan/make_vulkan -x vk.xml -X video.xml > /work/vulkan.log 2>&1 \
     || { tail -20 /work/vulkan.log; exit 1; }
 fi
+# Generated headers (ntsyscalls.h and others) the configure step expects.
+tools/make_specfiles > /work/specfiles.log 2>&1 || { tail -20 /work/specfiles.log; exit 1; }
 WITHOUT="--without-mingw --disable-tests --with-wayland --without-x --without-freetype --without-pulse
   --without-cups --without-sane --without-gphoto --without-krb5 --without-netapi --without-pcap
   --without-usb --without-v4l2 --without-capi --without-opencl --without-sdl --without-udev
