@@ -494,3 +494,6 @@ The Ally's owner wanted to keep several Manual setups. Profiles hold Manual's li
 
 ## 0081: Over a game, the Ally's buttons still reach the shell and a still pointer hides
 In a fullscreen game GNOME's Quick Settings shortcut does nothing (the hidden top bar has no menu to open), the controller's buttons belong to the game, and a game drawing its own cursor left GNOME's pointer in a corner. The handheld extension shows the bar while Quick Settings is open, the back paddles (unused so far) open the app grid, and a pointer still for 2 s over a game is hidden until it moves.
+
+## 0082: Disc images mount through udisks; misbehaving installers get a window
+Old games come as `.iso` or `.bin/.cue`, and some installers (Smart Install Maker) cover the screen with a background that hid the dialog and took the keyboard. `open-disc` mounts images read-only through udisks (no password, Files ejects them) and copies only a raw `.cue` track to a cached `.iso`, deleted on eject, rather than adding CDEmu's kernel module. "Run in a window" uses Wine's virtual desktop in Wayland mode, which held a full-screen background and dialog inside one window in a test on manly-nvme, so text stays sharp and the window's close button ends the programs.

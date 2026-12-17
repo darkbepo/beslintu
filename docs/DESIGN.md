@@ -153,7 +153,15 @@ receives them as ordinary system updates.
   (`beslintu-windows-hidden/`), since GNOME takes no window icons over
   Wayland (decision 0077), puts installers' desktop shortcuts on
   the desktop (decision 0071; also at login) and shows one plain
-  notification when a program fails at once. An AppArmor profile for umu-run
+  notification when a program fails at once. `run-windows --window` (Files'
+  "Run in a window") runs a program inside Wine's virtual desktop, 80 % of
+  the screen, drawn through Wayland like the rest, for installers and old
+  games that cover the screen (decision 0082). `open-disc`, the default app
+  for `.iso` and `.cue`, mounts a disc image read-only through udisks and
+  opens it in Files; a `.cue`'s raw data track is first copied as an `.iso`
+  into `~/.cache/beslintu/discs`, removed once the disc is ejected. Wine's
+  mount manager makes a mounted image a CD drive by itself (spec 028,
+  decision 0082). An AppArmor profile for umu-run
   (like Ubuntu's for Steam) lets Proton's container use user namespaces.
   Steam needs xterm (Ptyxis doesn't satisfy it), so the package diverts
   xterm's two menu entries aside: one terminal in the menu, `xterm` still runs.
