@@ -1,1 +1,2 @@
 var/lib/beslintu/proton/current usr/share/steam/compatibilitytools.d/Beslintu-Proton
+usr/lib/systemd/user/beslintu-games-shortcuts.path usr/lib/systemd/user/default.target.wants/beslintu-games-shortcuts.path

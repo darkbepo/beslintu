@@ -1,0 +1,6 @@
+[Unit]
+Description=Tie Steam game shortcuts to their windows
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/beslintu/games/user-setup --shortcuts

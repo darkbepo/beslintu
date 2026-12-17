@@ -458,3 +458,6 @@ Ubuntu installs updates once a day around 06:00 and only on mains power, so the 
 
 ## 0069: Windows games get Beslintu's Proton everywhere, at the screen's DPI
 Heroic picks its Windows runner once, from a `wine` command Beslintu doesn't have, so its Windows games could not start; and on a scaled screen GNOME has X11 apps draw at 200 % (Xft.dpi 192) while Wine drew at 96 DPI, so Windows programs came out half size. Beslintu's Proton is linked into /usr/share/steam/compatibilitytools.d, where Heroic and Steam look; a login step sets it as Heroic's runner only when Heroic has none that works; and run-windows sets the prefix's LogPixels to Xft.dpi before a program starts.
+
+## 0070: Game windows are tied to their app entries
+Running Steam games and installed Windows programs showed in the dock as a gear with no name: Steam names a game's window `steam_app_<id>` but writes its shortcut without `StartupWMClass`, and Wine names a window after its .exe. A user path unit adds `StartupWMClass` to Steam's shortcuts as they appear, and run-windows writes it into its own entries, with the program's icon taken from the .exe's resources (pure Python, no icoutils, which pulls in Perl's web libraries).

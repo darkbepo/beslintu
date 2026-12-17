@@ -1,6 +1,9 @@
 #!/usr/bin/python3
 """user-setup: run at login. Gives Heroic Beslintu's Proton as its Windows
-runner when it has none that works.
+runner when it has none that works, and ties Steam's game shortcuts to their
+windows. `user-setup --shortcuts` does only the second; a user path unit runs
+it whenever ~/.local/share/applications changes (Steam writes a shortcut when
+a game is installed).
 
 Heroic picks its runner once, on its first start, from a `wine` command,
 which Beslintu doesn't have, and then keeps "Default Wine - Not Found", so no
@@ -12,6 +15,7 @@ the runner and Heroic fills in the rest.
 """
 import json
 import os
+import re
 import sys
 
 HOME = os.path.expanduser("~")
@@ -19,6 +23,8 @@ CONFIG = os.environ.get("BESLINTU_HEROIC_CONFIG", os.path.join(
     os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config"), "heroic", "config.json"))
 NAME = "Beslintu-Proton"
 TOOL = os.environ.get("BESLINTU_PROTON_TOOL", "/usr/share/steam/compatibilitytools.d/" + NAME)
+APPS = os.environ.get("BESLINTU_APPS_DIR", os.path.join(
+    os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local", "share"), "applications"))
 RUNNER = {"bin": os.path.join(TOOL, "proton"), "name": NAME, "type": "proton"}
 
 
@@ -55,6 +61,39 @@ def heroic():
     return said
 
 
+STEAM_GAME = re.compile(r"^Exec=steam steam://rungameid/(\d+)\s*$", re.M)
+
+
+def steam_shortcuts():
+    """Steam names a game's window steam_app_<id> but writes its shortcut
+    without StartupWMClass, so the dock can't match them and shows a running
+    game as a gear with no name. Add the line to Steam's shortcuts lacking it."""
+    fixed = 0
+    try:
+        names = sorted(os.listdir(APPS))
+    except OSError:
+        return "no shortcuts"
+    for name in names:
+        path = os.path.join(APPS, name)
+        if not name.endswith(".desktop") or not os.path.isfile(path):
+            continue
+        try:
+            text = open(path, encoding="utf-8").read()
+        except (OSError, ValueError):
+            continue
+        m = STEAM_GAME.search(text)
+        if not m or re.search(r"^StartupWMClass=", text, re.M):
+            continue
+        tmp = path + ".beslintu"
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(text.rstrip("\n") + f"\nStartupWMClass=steam_app_{m.group(1)}\n")
+        os.replace(tmp, path)
+        fixed += 1
+    return f"{fixed} Steam shortcut(s) tied to their windows"
+
+
 if __name__ == "__main__":
-    print("user-setup:", heroic())
+    if sys.argv[1:] != ["--shortcuts"]:
+        print("user-setup:", heroic())
+    print("user-setup:", steam_shortcuts())
     sys.exit(0)

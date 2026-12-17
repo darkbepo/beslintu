@@ -212,6 +212,43 @@ check("the failure's details are in the log", "d3dx9_43.dll not found" in log an
 rc, c, n = run(os.path.join(home, "Downloads", "missing.exe"))
 check("a missing file: notification, nothing run", rc != 0 and not c and n and "isn't there" in n[0], n)
 
+def pe_with_icon(img, w=48):
+    """A minimal 64-bit PE whose resources hold one icon group with one icon."""
+    rva, raw = 0x1000, 0x200
+    grp = struct.pack("<HHH", 0, 1, 1) + struct.pack("<BBBBHHIH", w, w, 0, 0, 1, 32, len(img), 1)
+    # root(2 types) -> type(1 id) -> lang(1) -> data entry
+    def dirent(n):
+        return struct.pack("<IIHHHH", 0, 0, 0, 0, 0, n)
+    tree = b""
+    root = dirent(2) + struct.pack("<II", 3, 0x80000000 | 32) + struct.pack("<II", 14, 0x80000000 | 56)
+    t3 = dirent(1) + struct.pack("<II", 1, 0x80000000 | 80)
+    t14 = dirent(1) + struct.pack("<II", 1, 0x80000000 | 104)
+    l3 = dirent(1) + struct.pack("<II", 0x409, 128)
+    l14 = dirent(1) + struct.pack("<II", 0x409, 144)
+    tree = root + t3 + t14 + l3 + l14  # 32+24+24+24+24 = 128
+    d3 = struct.pack("<IIII", rva + 160, len(img), 0, 0)
+    d14 = struct.pack("<IIII", rva + 160 + len(img), len(grp), 0, 0)
+    rsrc = tree + d3 + d14 + img + grp
+    pe = 0x40
+    opt = struct.pack("<H", 0x20B) + bytes(110) + bytes(16) + struct.pack("<II", rva, len(rsrc)) + bytes(240 - 112 - 24)
+    head = (b"MZ" + bytes(0x3A) + struct.pack("<I", pe) + b"PE\0\0"
+            + struct.pack("<HHIIIHH", 0x8664, 1, 0, 0, 0, len(opt), 0) + opt
+            + b".rsrc\0\0\0" + struct.pack("<IIII", len(rsrc), rva, len(rsrc), raw) + bytes(16))
+    return head.ljust(raw, b"\0") + rsrc
+
+
+png = b"\x89PNG\r\n\x1a\n" + b"fake image"
+game_dir = os.path.join(prefix, "drive_c", "Games", "Foo")
+open(os.path.join(game_dir, "Foo.exe"), "wb").write(pe_with_icon(png))
+rc, c, n = run("--sync")
+foo = open(os.path.join(menu, "foo-game.desktop")).read()
+icon = os.path.join(home, ".local", "share", "icons", "beslintu-windows", "foo-game.png")
+check("the program's own icon shows in the menu and the dock",
+      f"Icon={icon}\n" in foo and open(icon, "rb").read() == png and "StartupWMClass=foo.exe\n" in foo, foo)
+os.remove(os.path.join(game_dir, "Foo.exe"))
+run("--sync")
+check("its icon goes with the program", not os.path.exists(icon))
+
 # A scaled screen: GNOME asks X11 apps for 192 DPI (Xft.dpi); Windows' DPI
 # follows before the program runs, once.
 with open(os.path.join(bin_, "xrdb"), "w") as f:

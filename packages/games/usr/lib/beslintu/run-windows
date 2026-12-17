@@ -25,6 +25,7 @@ LOG = os.path.join(PREFIX, "beslintu-run.log")
 DATA = os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local", "share")
 MENU = os.path.join(DATA, "applications", "beslintu-windows")
 SELF = "/usr/lib/beslintu/run-windows"
+ICONS = os.path.join(DATA, "icons", "beslintu-windows")
 # Outside /usr: Steam's container (steamrt4) won't take in /usr paths. Until
 # the daily helper has moved it, the old place is used.
 PROTON = os.environ.get("BESLINTU_PROTON") or next(
@@ -149,6 +150,85 @@ def entry_name(lnk_path):
 SKIP = re.compile(r"(uninstall|unins\d*|remove|readme|manual|help|website|support)", re.I)
 
 
+def exe_icon(exe):
+    """The largest icon in a Windows program's resources, as (bytes, ext):
+    a PNG as is, a bitmap one wrapped as a one-image .ico. None if it has none."""
+    try:
+        data = open(exe, "rb").read()
+        pe = struct.unpack_from("<I", data, 0x3C)[0]
+        if data[:2] != b"MZ" or data[pe:pe + 4] != b"PE\0\0":
+            return None
+        nsec, optsize = struct.unpack_from("<H", data, pe + 6)[0], struct.unpack_from("<H", data, pe + 20)[0]
+        opt = pe + 24
+        dd = opt + (96 if struct.unpack_from("<H", data, opt)[0] == 0x10B else 112)
+        rva = struct.unpack_from("<I", data, dd + 2 * 8)[0]  # resource directory
+        secs = [struct.unpack_from("<IIII", data, opt + optsize + 40 * i + 8) for i in range(nsec)]
+
+        def off(r):
+            for vsize, va, rawsize, raw in secs:
+                if va <= r < va + max(vsize, rawsize):
+                    return r - va + raw
+            raise ValueError(r)
+        base = off(rva)
+
+        def entries(d):
+            named, ids = struct.unpack_from("<HH", data, base + d + 12)
+            for i in range(named + ids):
+                n, o = struct.unpack_from("<II", data, base + d + 16 + 8 * i)
+                yield n, o
+
+        def leaf(o):  # first language's data
+            while o & 0x80000000:
+                o = next(entries(o & 0x7FFFFFFF))[1]
+            r, size = struct.unpack_from("<II", data, base + o)
+            return data[off(r):off(r) + size]
+
+        def table(kind):
+            for n, o in entries(0):
+                if n == kind:
+                    return {k: leaf(v) for k, v in entries(o & 0x7FFFFFFF)}
+            return {}
+        groups, icons = table(14), table(3)
+        if not groups:
+            return None
+        g = groups[min(groups)]
+        best = None
+        for i in range(struct.unpack_from("<H", g, 4)[0]):
+            w, h, cols, _, planes, bits, size, iid = struct.unpack_from("<BBBBHHIH", g, 6 + 14 * i)
+            score = ((w or 256) * (h or 256), bits)
+            if iid in icons and (best is None or score > best[0]):
+                best = (score, g[6 + 14 * i:6 + 14 * i + 12], icons[iid])
+        if not best:
+            return None
+        _, head, img = best
+        if img[:8] == b"\x89PNG\r\n\x1a\n":
+            return img, "png"
+        return struct.pack("<HHH", 0, 1, 1) + head[:8] + struct.pack("<II", len(img), 22) + img, "ico"
+    except (OSError, ValueError, struct.error, StopIteration, IndexError, KeyError):
+        return None
+
+
+def save_icon(key, exe):
+    got = exe_icon(exe)
+    for ext in ("png", "ico"):
+        old = os.path.join(ICONS, f"{key}.{ext}")
+        if os.path.exists(old) and (not got or got[1] != ext):
+            os.remove(old)
+    if not got:
+        return "applications-games"
+    path = os.path.join(ICONS, f"{key}.{got[1]}")
+    try:
+        if open(path, "rb").read() == got[0]:
+            return path
+    except OSError:
+        pass
+    os.makedirs(ICONS, exist_ok=True)
+    with open(path + ".tmp", "wb") as fh:
+        fh.write(got[0])
+    os.replace(path + ".tmp", path)
+    return path
+
+
 def sync_menu():
     """App-menu entries for the prefix's Start-menu programs; stale ones go."""
     wanted = {}
@@ -169,13 +249,20 @@ def sync_menu():
     for f in os.listdir(MENU):
         if f.endswith(".desktop") and f[:-8] not in wanted:
             os.remove(os.path.join(MENU, f))
+    if os.path.isdir(ICONS):
+        for f in os.listdir(ICONS):
+            if os.path.splitext(f)[0] not in wanted:
+                os.remove(os.path.join(ICONS, f))
     for key, (name, exe) in wanted.items():
         text = ("[Desktop Entry]\nType=Application\n"
                 f"Name={name}\n"
                 "Comment=Windows game or program\n"
                 f"Exec={SELF} {desktop_quote(exe)}\n"
                 f"Path={os.path.dirname(exe)}\n"
-                "Icon=applications-games\nCategories=Game;\nTerminal=false\n"
+                f"Icon={save_icon(key, exe)}\n"
+                # Wine names a program's window after its file, in lower case.
+                f"StartupWMClass={os.path.basename(exe).lower()}\n"
+                "Categories=Game;\nTerminal=false\n"
                 "X-Beslintu-Windows=true\n")
         p = os.path.join(MENU, key + ".desktop")
         try:
