@@ -1,7 +1,8 @@
 # 027: Ally profiles: saved Manual settings
 
-Status: ready-for-agent
+Status: in-progress
 Blocked by: None
+Claimed by: Claude Code · manly-nvme · 2026-12-17 22:05
 Milestone: M14
 Goals: G10, G8
 
