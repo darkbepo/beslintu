@@ -88,7 +88,10 @@ receives them as ordinary system updates.
   helper that installs Brave, AnyDesk, Discord and Parsec once and keeps
   Discord and Parsec current, Firefox removed and pinned away, Brave as
   default browser and dock entry (schema override plus a once-per-user login
-  script for existing users).
+  script for existing users). The login script also turns on Brave's Vulkan
+  flag once per user (`brave-webgpu`, as if chosen in brave://flags), so pages
+  such as Jellyfin's player get WebGPU without the "unsafe WebGPU" flag and its
+  warning bar; not with NVIDIA's own driver yet (decision 0075).
   The helper also installs Universal Edit (spec 016) from its newest GitHub
   release, checked against the SHA-256 on the release page, on every PC
   (both channels). `/etc/xdg/ubuntu-mimeapps.list` makes it the default

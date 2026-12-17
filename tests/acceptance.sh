@@ -329,6 +329,7 @@ check "login script: Brave is the default browser" grep -qx brave-browser.deskto
 printf "%s" "['org.gnome.Nautilus.desktop']" > /tmp/stub/fav
 HOME=/tmp/u PATH=/tmp/stub:$PATH /usr/lib/beslintu/user-setup
 check "login script: runs only once per user" grep -qx "\['org.gnome.Nautilus.desktop'\]" /tmp/stub/fav
+check "Brave gets WebGPU through its Vulkan flag, once per user" bash -c 'grep -q "^/usr/lib/beslintu/brave-webgpu" /usr/lib/beslintu/user-setup && python3 -I /tests/brave-webgpu.py /usr/lib/beslintu/brave-webgpu'
 check "login script starts at login" grep -qx 'Exec=/usr/lib/beslintu/user-setup' /etc/xdg/autostart/beslintu-user-setup.desktop
 # Keyring script, against a real gnome-keyring in a throwaway session.
 check "keyring script starts at login" grep -qx 'Exec=/usr/lib/beslintu/keyring-setup' /etc/xdg/autostart/beslintu-keyring-setup.desktop

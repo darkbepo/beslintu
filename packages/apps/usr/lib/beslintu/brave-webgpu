@@ -1,0 +1,71 @@
+#!/usr/bin/python3
+"""brave-webgpu: run at login by user-setup, once per user. Turns on Brave's
+Vulkan flag, as if picked in brave://flags, so pages get WebGPU (Jellyfin's
+player uses it) without the "unsafe WebGPU" flag and its warning bar.
+
+The flag goes in Brave's Local State; a Vulkan choice already there is the
+user's and stays. Brave writes that file back when it quits, so nothing is
+done while Brave runs: it is tried again at the next login. Skipped with
+NVIDIA's own driver until Vulkan in Brave has been checked on one.
+"""
+import json, os, sys
+
+HOME = os.path.expanduser("~")
+STATE = os.environ.get("XDG_STATE_HOME") or os.path.join(HOME, ".local", "state")
+DONE = os.path.join(STATE, "beslintu", "brave-webgpu-1")
+CONFIG = os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config")
+LOCAL_STATE = os.path.join(CONFIG, "BraveSoftware", "Brave-Browser", "Local State")
+BRAVE = os.environ.get("BESLINTU_BRAVE", "/opt/brave.com/brave/brave")
+NVIDIA = os.environ.get("BESLINTU_NVIDIA", "/proc/driver/nvidia/version")
+FLAG = "enable-vulkan"
+
+
+def brave_running():
+    for pid in os.listdir("/proc"):
+        if pid.isdigit():
+            try:
+                if os.readlink(f"/proc/{pid}/exe") == BRAVE:
+                    return True
+            except OSError:
+                pass
+    return False
+
+
+def main():
+    if os.path.exists(DONE):
+        return "done before"
+    if not os.path.exists(BRAVE):
+        return "Brave not installed yet"
+    if os.path.exists(NVIDIA):
+        return "NVIDIA driver: left alone"
+    if brave_running():
+        return "Brave is open: next login"
+    state = {}
+    if os.path.exists(LOCAL_STATE):
+        try:
+            with open(LOCAL_STATE) as f:
+                state = json.load(f)
+        except (OSError, ValueError):
+            return "Brave's settings unreadable: left alone"
+        if not isinstance(state, dict) or not isinstance(state.get("browser", {}), dict):
+            return "Brave's settings unusual: left alone"
+    flags = state.setdefault("browser", {}).setdefault("enabled_labs_experiments", [])
+    if not isinstance(flags, list):
+        return "Brave's settings unusual: left alone"
+    if any(isinstance(x, str) and x.split("@")[0] == FLAG for x in flags):
+        said = "Vulkan already chosen"
+    else:
+        flags.append(FLAG + "@1")
+        os.makedirs(os.path.dirname(LOCAL_STATE), exist_ok=True)
+        tmp = LOCAL_STATE + ".beslintu"
+        with open(tmp, "w") as f:
+            json.dump(state, f)
+        os.replace(tmp, LOCAL_STATE)
+        said = "Vulkan on: WebGPU for pages"
+    os.makedirs(os.path.dirname(DONE), exist_ok=True)
+    open(DONE, "w").close()
+    return said
+
+
+if __name__ == "__main__":
+    print("brave-webgpu:", main(), file=sys.stderr)

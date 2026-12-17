@@ -473,3 +473,6 @@ Heroic makes no shortcuts by default, so a running Epic game was a gear with no 
 
 ## 0074: One Windows folder, at the screen's DPI and in the desktop's colours
 Heroic had its own Windows folder and Steam one per game, all at 96 DPI and in Wine's blue XP-like theme (Proton draws window frames itself and has no switch to let GNOME draw them). Heroic now uses ~/Games/Windows like double-clicked programs (only Beslintu's earlier choice is changed; nothing could run there before it); Steam's per-game folders stay, since Steam makes, removes and versions them itself. `windows-prefs` writes the screen's DPI and a flat Yaru palette (dark or light as the desktop, red accent; Wine's theme off) into every folder's registry while nothing runs in it: at login, every 10 minutes, and before run-windows starts a program. The palette is set once per look, so the user's own colours stay.
+
+## 0075: Brave gets WebGPU through its Vulkan flag
+Brave on Linux has no WebGPU by default; the owner used `--enable-unsafe-webgpu`, which shows a warning bar on every start. Vulkan alone gives WebGPU (checked on AMD RDNA 2 and with the owner's Jellyfin), so the login script adds `enable-vulkan@1` to Brave's Local State once per user, while Brave is closed, leaving a Vulkan choice the user made. Skipped with NVIDIA's own driver until it is checked there.

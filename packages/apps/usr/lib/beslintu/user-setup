@@ -2,6 +2,8 @@
 # user-setup: runs at login (autostart), once per user. Puts Brave in the dock
 # in place of Firefox and makes it the default browser. Waits (exits without
 # marking done) until Brave is installed, so it retries at the next login.
+# Also turns on Brave's Vulkan flag (WebGPU), once, through brave-webgpu.
+/usr/lib/beslintu/brave-webgpu || true
 DONE=${XDG_STATE_HOME:-$HOME/.local/state}/beslintu/user-setup-1
 [ -e "$DONE" ] && exit 0
 BRAVE=brave-browser.desktop
