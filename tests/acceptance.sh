@@ -460,6 +460,8 @@ check "Windows programs (.exe, .msi) open with Beslintu's runner" bash -c 'expor
 apt-get install -y -qq apparmor >/dev/null 2>&1
 check "umu-run has an AppArmor profile allowing user namespaces (like Ubuntu's Steam one)" bash -c 'grep -q "^profile beslintu-umu-run /usr/bin/umu-run flags=(unconfined)" /etc/apparmor.d/beslintu-umu-run && apparmor_parser -Q -K /etc/apparmor.d/beslintu-umu-run'
 check "runner's app entry is valid and hidden from the app grid" bash -c 'desktop-file-validate /usr/share/applications/beslintu-run-windows.desktop && grep -qx NoDisplay=true /usr/share/applications/beslintu-run-windows.desktop'
+check "Heroic and Steam see Beslintu's Proton" bash -c '[ "$(readlink -f /usr/share/steam/compatibilitytools.d/Beslintu-Proton)" = "$(readlink -f /var/lib/beslintu/proton/current)" ] && test -x /usr/share/steam/compatibilitytools.d/Beslintu-Proton/proton'
+check "Heroic gets Beslintu's Proton at login when it has no runner" bash -c 'grep -qx "Exec=/usr/lib/beslintu/games/user-setup" /etc/xdg/autostart/beslintu-games-setup.desktop && python3 -I /tests/games-user-setup.py /usr/lib/beslintu/games/user-setup'
 OUT=$(python3 /tests/run-windows.py 2>&1); RC=$?
 if [ $RC -eq 0 ]; then pass "runner: $(grep -c '^PASS' <<<"$OUT") tests (what it runs, app-menu entries, notifications)"
 else fail "runner"; grep -A3 '^FAIL' <<<"$OUT"; tail -3 <<<"$OUT"; fi

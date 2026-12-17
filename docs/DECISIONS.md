@@ -455,3 +455,6 @@ It opened on any touch while a text box had the focus, so taps in qBittorrent's 
 
 ## 0068: Automatic updates also run on battery, from 50 %
 Ubuntu installs updates once a day around 06:00 and only on mains power, so the owner's laptop, unplugged at 06:55 on 2026-12-16, sat two days behind stable (G1). Beslintu lets the download and the install run on battery with at least 50 % left, and tries a skipped install again every hour from 07:00 to 23:00; Ubuntu's own day stamp keeps it to one install a day. Below 50 % they still wait for the charger, so an update never dies with the battery (G2).
+
+## 0069: Windows games get Beslintu's Proton everywhere, at the screen's DPI
+Heroic picks its Windows runner once, from a `wine` command Beslintu doesn't have, so its Windows games could not start; and on a scaled screen GNOME has X11 apps draw at 200 % (Xft.dpi 192) while Wine drew at 96 DPI, so Windows programs came out half size. Beslintu's Proton is linked into /usr/share/steam/compatibilitytools.d, where Heroic and Steam look; a login step sets it as Heroic's runner only when Heroic has none that works; and run-windows sets the prefix's LogPixels to Xft.dpi before a program starts.

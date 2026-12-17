@@ -212,6 +212,23 @@ check("the failure's details are in the log", "d3dx9_43.dll not found" in log an
 rc, c, n = run(os.path.join(home, "Downloads", "missing.exe"))
 check("a missing file: notification, nothing run", rc != 0 and not c and n and "isn't there" in n[0], n)
 
+# A scaled screen: GNOME asks X11 apps for 192 DPI (Xft.dpi); Windows' DPI
+# follows before the program runs, once.
+with open(os.path.join(bin_, "xrdb"), "w") as f:
+    f.write("#!/bin/sh\nprintf 'Xft.antialias:\\t1\\nXft.dpi:\\t192\\n'\n")
+os.chmod(os.path.join(bin_, "xrdb"), 0o755)
+game = os.path.join(home, "Downloads", "dpi.exe"); open(game, "w").close()
+rc, c, n = run(game)
+check("scaled screen: Windows' DPI set to 192 first, then the program",
+      len(c) == 2 and c[0]["args"] == ["reg", "add", "HKCU\\Control Panel\\Desktop", "/v", "LogPixels", "/t", "REG_DWORD", "/d", "192", "/f"]
+      and c[1]["args"] == [game], c)
+os.makedirs(os.path.join(prefix, "pfx"), exist_ok=True)
+with open(os.path.join(prefix, "pfx", "user.reg"), "w") as f:
+    f.write('WINE REGISTRY Version 2\n\n[Control Panel\\\\Desktop] 1797275375\n"ActiveWndTrackTimeout"=dword:00000000\n"LogPixels"=dword:000000c0\n\n[Software\\\\Wine] 1\n')
+rc, c, n = run(game)
+check("DPI already right: only the program runs", len(c) == 1 and c[0]["args"] == [game], c)
+os.remove(os.path.join(bin_, "xrdb"))
+
 shutil.rmtree(root)
 print("ALL PASSED" if FAILS == 0 else f"{FAILS} FAILED")
 sys.exit(1 if FAILS else 0)

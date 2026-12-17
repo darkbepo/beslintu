@@ -1,0 +1,60 @@
+#!/usr/bin/python3
+"""user-setup: run at login. Gives Heroic Beslintu's Proton as its Windows
+runner when it has none that works.
+
+Heroic picks its runner once, on its first start, from a `wine` command,
+which Beslintu doesn't have, and then keeps "Default Wine - Not Found", so no
+Windows game from Epic, GOG or Amazon could start. Beslintu's Proton is listed
+to Heroic (and Steam) through /usr/share/steam/compatibilitytools.d; this sets
+it as Heroic's default when the one there is missing. A runner the user chose
+that still exists is left alone. Before Heroic's first start, it writes only
+the runner and Heroic fills in the rest.
+"""
+import json
+import os
+import sys
+
+HOME = os.path.expanduser("~")
+CONFIG = os.environ.get("BESLINTU_HEROIC_CONFIG", os.path.join(
+    os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config"), "heroic", "config.json"))
+NAME = "Beslintu-Proton"
+TOOL = os.environ.get("BESLINTU_PROTON_TOOL", "/usr/share/steam/compatibilitytools.d/" + NAME)
+RUNNER = {"bin": os.path.join(TOOL, "proton"), "name": NAME, "type": "proton"}
+
+
+def works(wine):
+    return isinstance(wine, dict) and bool(wine.get("bin")) and os.path.exists(wine["bin"])
+
+
+def heroic():
+    if not os.path.exists(RUNNER["bin"]):
+        return "no Proton yet"
+    try:
+        config = json.load(open(CONFIG, encoding="utf-8"))
+    except FileNotFoundError:
+        config = None
+    except (OSError, ValueError) as e:
+        return f"Heroic's config unreadable, left alone: {e}"
+    if config is None:
+        prefixes = os.path.join(HOME, "Games", "Heroic", "Prefixes")
+        config = {"defaultSettings": {"wineVersion": RUNNER, "defaultWinePrefix": prefixes,
+                                      "defaultWinePrefixDir": prefixes,
+                                      "winePrefix": os.path.join(prefixes, "shared")}}
+        said = "Heroic set up with Beslintu's Proton"
+    else:
+        settings = config.get("defaultSettings")
+        if not isinstance(settings, dict) or works(settings.get("wineVersion")):
+            return "Heroic has a runner"
+        settings["wineVersion"] = RUNNER
+        said = "Heroic's missing runner replaced with Beslintu's Proton"
+    os.makedirs(os.path.dirname(CONFIG), exist_ok=True)
+    tmp = CONFIG + ".beslintu"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(config, f, indent=2)
+    os.replace(tmp, CONFIG)
+    return said
+
+
+if __name__ == "__main__":
+    print("user-setup:", heroic())
+    sys.exit(0)

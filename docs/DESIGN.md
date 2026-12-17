@@ -111,11 +111,16 @@ receives them as ordinary system updates.
   and keep them current; keep one GE-Proton per machine in
   `/var/lib/beslintu/proton/current` (checked against its release checksum;
   not under `/usr`, which Steam's container, steamrt4, won't take in; a copy
-  in the old `/usr/lib/beslintu/proton` is moved there once);
+  in the old `/usr/lib/beslintu/proton` is moved there once, by the package's
+  update and by the helper); that Proton is linked into
+  `/usr/share/steam/compatibilitytools.d/Beslintu-Proton`, where Heroic and
+  Steam find it, and a login step (`games/user-setup`) makes it Heroic's
+  runner when Heroic has none that works (decision 0069);
   add `libnvidia-gl-<N>:i386` where the NVIDIA driver's amd64 half is
   installed. Newest releases come from GitHub's releases-page redirect, not
   its API. `run-windows`, the default app for `.exe` and `.msi`, runs a file
-  with umu-launcher, that Proton and GameMode in `~/Games/Windows`, turns the
+  with umu-launcher, that Proton (Windows' DPI set to the screen's Xft.dpi
+  first, so it isn't half size on a scaled screen) and GameMode in `~/Games/Windows`, turns the
   prefix's Start-menu shortcuts into app-menu entries
   (`~/.local/share/applications/beslintu-windows/`) and shows one plain
   notification when a program fails at once. An AppArmor profile for umu-run
