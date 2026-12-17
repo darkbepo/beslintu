@@ -57,6 +57,13 @@ check('curve: one point lower pulls the earlier ones down',
 check('curve: the last point stays at full speed', M.dragCurve(CURVE, 7, 40)[7], [85, 100]);
 check('curve: speeds stay within 0-100 %', [M.dragCurve(CURVE, 0, -20)[0][1], M.dragCurve(CURVE, 1, 180)[1][1]], [0, 100]);
 check('curve: the original is left alone', CURVE[2], [55, 25]);
+// Which point a touch on the graph takes: the nearest temperature column,
+// anywhere up or down; never the last (always full speed).
+check('curve: a touch takes the point of the nearest temperature', M.pointAt(CURVE, 57), 2);
+check('curve: halfway between two points, the nearer one', [M.pointAt(CURVE, 66), M.pointAt(CURVE, 64)], [4, 3]);
+check('curve: left of the first point, the first', M.pointAt(CURVE, 20), 0);
+check('curve: right of the last point, the one before it', M.pointAt(CURVE, 90), 6);
+check('curve: no curve, no point', M.pointAt(null, 50), null);
 check('curve: the helper\'s argument', M.curveArg(CURVE), '30:10,45:15,55:25,62:35,68:45,74:60,80:80,85:100');
 
 // Commands.

@@ -50,7 +50,9 @@ function report(line) {
     }
 }
 
-// The fan curve: a graph whose points are dragged up or down.
+// The fan curve: a graph whose points are dragged up or down. A touch
+// anywhere takes the point of that temperature and moves it to the finger;
+// the graph keeps the touch, so the page doesn't scroll instead.
 class CurveEditor {
     constructor(onChanged) {
         this.curve = null;
@@ -67,7 +69,10 @@ class CurveEditor {
         });
         this.widget.update_property([Gtk.AccessibleProperty.LABEL], ['Fan curve']);
         const g = new Gtk.GestureDrag();
-        g.connect('drag-begin', (_g, x, y) => this._begin(x, y));
+        g.connect('drag-begin', (gesture, x, y) => {
+            if (this._begin(x, y))
+                gesture.set_state(Gtk.EventSequenceState.CLAIMED);
+        });
         g.connect('drag-update', (_g, dx, dy) => this._update(dy));
         g.connect('drag-end', () => this._end());
         this.widget.add_controller(g);
@@ -91,17 +96,14 @@ class CurveEditor {
     }
 
     _begin(x, y) {
-        if (!this.curve)
-            return;
-        let best = null, dist = 32;   // a finger's reach, in pixels
-        this.curve.forEach((pt, i) => {
-            const [px, py] = this._xy(pt);
-            const d = Math.hypot(px - x, py - y);
-            if (d < dist && i < this.curve.length - 1)
-                [best, dist] = [i, d];
-        });
-        if (best !== null)
-            this._drag = {i: best, y0: this._xy(this.curve[best])[1]};
+        const b = this._box();
+        const t = TEMPS[0] + (TEMPS[1] - TEMPS[0]) * (x - b.l) / (b.r - b.l);
+        const i = M.pointAt(this.curve, t);
+        if (i === null)
+            return false;
+        this._drag = {i, y0: y};
+        this._update(0);    // the point jumps to the finger
+        return true;
     }
 
     _update(dy) {

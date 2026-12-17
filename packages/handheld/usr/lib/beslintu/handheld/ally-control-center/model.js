@@ -65,6 +65,19 @@ export function dragCurve(curve, i, pct) {
     });
 }
 
+// The point a touch at temperature t takes: the nearest column, up or down
+// anywhere; never the last point, which stays at full speed.
+export function pointAt(curve, t) {
+    if (!curve?.length)
+        return null;
+    let best = null;
+    for (let i = 0; i < curve.length - 1; i++) {
+        if (best === null || Math.abs(curve[i][0] - t) < Math.abs(curve[best][0] - t))
+            best = i;
+    }
+    return best;
+}
+
 export function curveArg(curve) {
     return curve.map(([t, p]) => `${t}:${p}`).join(',');
 }
