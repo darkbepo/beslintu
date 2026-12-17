@@ -657,6 +657,35 @@ def windows_path(path):
     return "Z:" + path.replace("/", "\\")
 
 
+PROC = os.environ.get("BESLINTU_PROC", "/proc")
+
+
+def others_running():
+    """Files other run-windows processes of this user are running now.
+    Proton starts one program at a time in a Windows folder: the next waits."""
+    got, me = [], os.getpid()
+    try:
+        pids = [p for p in os.listdir(PROC) if p.isdigit() and int(p) != me]
+    except OSError:
+        return got
+    for pid in pids:
+        try:
+            with open(os.path.join(PROC, pid, "cmdline"), "rb") as f:
+                argv = f.read().split(b"\0")
+            if os.stat(os.path.join(PROC, pid)).st_uid != os.getuid():
+                continue
+        except OSError:
+            continue
+        argv = [a.decode("utf-8", "replace") for a in argv if a]
+        i = next((k for k, a in enumerate(argv[:2]) if a.endswith("/run-windows")), None)
+        if i is None:
+            continue
+        rest = [a for a in argv[i + 1:] if a != "--window"]
+        if rest and not rest[0].startswith("--"):
+            got.append(rest[0])
+    return got
+
+
 def run(path, args=(), window=False):
     path = os.path.realpath(path)
     if not os.path.isfile(path):
@@ -668,6 +697,10 @@ def run(path, args=(), window=False):
                "Beslintu installs Windows support by itself once the PC is online. Try again in a few minutes.")
         return 1
     os.makedirs(PREFIX, exist_ok=True)
+    busy = others_running()
+    if busy:
+        notify(f"Waiting for {os.path.basename(busy[0])} to close",
+               f"{os.path.basename(path)} starts once it has closed. One Windows program starts at a time.")
     if not os.path.exists(os.path.join(PREFIX, "system.reg")):
         notify("Getting Windows games ready", "The first time takes a few minutes. The game opens by itself after that.")
     env = dict(os.environ, WINEPREFIX=PREFIX, GAMEID=os.environ.get("GAMEID", "umu-default"), STORE="none",

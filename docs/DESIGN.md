@@ -156,7 +156,11 @@ receives them as ordinary system updates.
   notification when a program fails at once. `run-windows --window` (Files'
   "Run in a window") runs a program inside Wine's virtual desktop, 80 % of
   the screen, drawn through Wayland like the rest, for installers and old
-  games that cover the screen (decision 0082). `open-disc`, the default app
+  games that cover the screen (decision 0082); the desktop's icons don't load
+  Files' extensions, so `user-setup` also links it into the Scripts menu
+  (`~/.local/share/nautilus/scripts/Run in a window`). Proton starts one
+  program at a time per Windows folder, so a program started while another
+  runs says it waits for that one. `open-disc`, the default app
   for `.iso` and `.cue`, mounts a disc image read-only through udisks and
   opens it in Files; a `.cue`'s raw data track is first copied as an `.iso`
   into `~/.cache/beslintu/discs`, removed once the disc is ejected. Wine's

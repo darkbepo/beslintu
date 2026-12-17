@@ -126,7 +126,8 @@ open(os.path.join(proton, "GE-Proton11-17", "proton"), "w").close()
 os.symlink("GE-Proton11-17", os.path.join(proton, "current"))
 base_env = {"HOME": home, "PATH": f"{bin_}:/usr/bin:/bin", "LNK_MODULE": lnk_module, "LANG": "C.UTF-8",
             "BESLINTU_PROTON": os.path.join(proton, "current"), "BESLINTU_COLOR_SCHEME": "'prefer-dark'",
-            "BESLINTU_WINDOWS_PREFS": os.path.join(os.path.dirname(os.path.abspath(RUNNER)), "games", "windows-prefs")}
+            "BESLINTU_WINDOWS_PREFS": os.path.join(os.path.dirname(os.path.abspath(RUNNER)), "games", "windows-prefs"),
+            "BESLINTU_PROC": os.path.join(root, "noproc")}  # this PC's own Windows programs don't count
 base_env.pop("XDG_DATA_HOME", None)
 
 
@@ -396,6 +397,18 @@ run("--sync", BESLINTU_DESKTOP=desk_dir)
 check("  kept by the menu sync (it isn't from a Start menu)", os.path.exists(os.path.join(menu, own[0])) and os.path.exists(os.path.join(desk_dir, own[0])))
 os.remove(sc); run("--sync", BESLINTU_DESKTOP=desk_dir)
 check("  both go once the program's file is gone", not os.path.exists(os.path.join(menu, own[0])) and not os.path.exists(os.path.join(desk_dir, own[0])))
+
+# Another Windows program running: the new one says it waits.
+fp = os.path.join(root, "proc")
+for pid, argv in (("4242", ["/usr/bin/python3", "/usr/lib/beslintu/run-windows", "/home/u/Desktop/Setup.exe"]),
+                  ("4343", ["/usr/bin/python3", "/usr/bin/umu-run", "/x/other.exe"])):
+    os.makedirs(os.path.join(fp, pid))
+    open(os.path.join(fp, pid, "cmdline"), "wb").write(b"\0".join(a.encode() for a in argv) + b"\0")
+rc, c, n = run(setup, BESLINTU_PROC=fp)
+check("another program running: one notification names it, then it runs",
+      rc == 0 and len(c) == 1 and any("Waiting for Setup.exe to close" in x for x in n), n)
+rc, c, n = run(setup, BESLINTU_PROC=os.path.join(root, "noproc"))
+check("  nothing running: no waiting notification", not any("Waiting" in x for x in n), n)
 
 # "Run in a window" (spec 028): Wine's virtual desktop, 80 % of the screen.
 w_exe = os.path.join(home, "Downloads", "Old Setup.exe")
