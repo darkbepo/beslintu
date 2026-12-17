@@ -501,7 +501,8 @@ dpkg-reconfigure -fnoninteractive beslintu-games >/dev/null 2>&1
 check "the games update moves Proton out of /usr at once" bash -c 'test -x /var/lib/beslintu/proton/current/proton && ! test -e /usr/lib/beslintu/proton'
 check "Windows programs run with the Proton outside /usr" grep -q '"/var/lib/beslintu/proton/current"' /usr/lib/beslintu/run-windows
 OUT=$(HEROIC_REPO=http://127.0.0.1:9/x UMU_REPO=http://127.0.0.1:9/x PROTON_REPO=http://127.0.0.1:9/x $HELPER 2>&1); RC=$?
-if [ $RC -eq 0 ] && [ "$(grep -c 'no answer from GitHub' <<<"$OUT")" -ge 3 ]; then pass "games: exits 0 when GitHub can't be reached"
+# The pinned Proton is already here, so only Heroic and umu ask GitHub.
+if [ $RC -eq 0 ] && [ "$(grep -c 'no answer from GitHub' <<<"$OUT")" -ge 2 ] && grep -q "proton GE-Proton11-2 is up to date" <<<"$OUT"; then pass "games: exits 0 when GitHub can't be reached"
 else fail "games: exits 0 when GitHub can't be reached"; echo "$OUT"; fi
 apt-get install -y -qq libglib2.0-bin desktop-file-utils >/dev/null 2>&1
 check "Windows programs (.exe, .msi) open with Beslintu's runner" bash -c 'export HOME=$(mktemp -d) XDG_CONFIG_DIRS=/etc/xdg XDG_CURRENT_DESKTOP=ubuntu:GNOME; for t in application/x-msdownload application/x-dosexec application/vnd.microsoft.portable-executable application/x-msi; do gio mime $t | head -1 | grep -q "beslintu-run-windows.desktop" || exit 1; done'
