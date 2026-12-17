@@ -1,4 +1,4 @@
-# 028: Disc images open like a disc
+# 028: Disc images open like a disc; installers run in a window
 
 Status: in-progress
 Blocked by: None
@@ -30,6 +30,10 @@ Ejecting it in Files takes it away.
    left behind.
 5. As a family member, if an image can't be opened I get one plain
    notification saying so, not silence.
+6. As a family member, an installer or old game that covers the whole screen
+   (a white or gradient background, keys that don't work) I right-click in
+   Files and choose "Run in a window": it runs inside one normal window that
+   its close button always closes.
 
 ## Implementation Decisions
 - New `/usr/lib/beslintu/open-disc FILE` in `beslintu-games`, the default app
@@ -55,6 +59,13 @@ Ejecting it in Files takes it away.
   checks that a mounted image arrives as a CD drive; if Wine makes it a hard
   disk, `run-windows` marks image mounts as `cdrom` in the prefix before
   starting a program.
+- "Run in a window": `run-windows --window FILE` runs FILE in Wine's virtual
+  desktop (`explorer /desktop=<name>,WxH`), about 80 % of the screen's size in
+  logical pixels. The Files extension offers it for a single `.exe` or `.msi`
+  (next to "Desktop shortcut"). Whether this window is drawn through Wayland
+  (sharp) or X11 is decided by a test with a program that opens a full-screen
+  background and a dialog; X11 only if Wayland's virtual desktop fails.
+  Closing the window ends the programs in it.
 - Errors (no data track, unknown mode, the `.bin` missing, mount refused) give
   one notification; details in `~/.cache/beslintu/discs/open-disc.log`.
 
@@ -66,10 +77,14 @@ Ejecting it in Files takes it away.
   override.
 - tests/acceptance.sh: the package installs `open-disc`, its entry, and the
   defaults for the three types.
+- tests/run-windows.py: `--window` runs `explorer /desktop=…` with the file
+  and the size from the screen; `.msi` through msiexec inside it.
 - Real check on this laptop: a `.cue`/`.bin` made from a legitimate installer
   (SuperTux's `.msi` on a disc built with `xorriso`, written as raw 2352-byte
   sectors) and an `.iso` both open by double-click, the installer starts from
-  the disc and sees a CD drive, eject leaves no cached file.
+  the disc and sees a CD drive, eject leaves no cached file. A test program
+  with a full-screen background and a dialog (built with mingw) stays inside
+  the window, and the window's close button ends it.
 
 ## Out of Scope
 - CD audio tracks (music in some old games): only the data track is used.
@@ -81,6 +96,9 @@ Ejecting it in Files takes it away.
 
 ## Further Notes
 - Asked for by the owner on 2026-12-18 after a `.bin/.cue` game couldn't be
-  opened.
+  opened, and a Smart Install Maker installer covered the screen in white and
+  took the keyboard (closed with `wineserver -k`).
+- 2026-12-18: on this laptop Wine's mount manager made a mounted image a CD
+  drive (type 5) by itself, so `run-windows` needs no change for that.
 
 ## Comments
