@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for run-windows (beslintu-games) with a fake umu-run, gamemoderun
+"""Tests for run-windows (beslintu-games) with a fake umu-run, gamemoded
 and notify-send: what it runs, where, the app-menu entries it makes and
 removes, and its notifications. No real Windows program runs.
 
@@ -70,9 +70,9 @@ os.makedirs(os.path.join(home, "Downloads"))
 # notify-send: record title and body.
 with open(os.path.join(bin_, "notify-send"), "w") as f:
     f.write(f"#!/bin/sh\nfor a; do case $a in --*) ;; *) printf '%s|' \"$a\" >> {notes};; esac; done; echo >> {notes}\n")
-# gamemoderun: record that it wrapped the command, then run it.
-with open(os.path.join(bin_, "gamemoderun"), "w") as f:
-    f.write(f"#!/bin/sh\necho gamemode >> {root}/gamemode\nexec \"$@\"\n")
+# gamemoded -rPID: record the process GameMode was asked for.
+with open(os.path.join(bin_, "gamemoded"), "w") as f:
+    f.write(f"#!/bin/sh\necho \"$1\" >> {root}/gamemode\n")
 # umu-run: record args, env and cwd; then act out the scenario in $FAKE.
 with open(os.path.join(bin_, "umu-run"), "w") as f:
     f.write(f"""#!/usr/bin/python3
@@ -96,7 +96,7 @@ if act == "install":
     open(os.path.join(p, "drive_c", "Ærø Spil", "Spil.exe"), "w").close()
     exec(open(os.environ['LNK_MODULE']).read())
 """)
-for n in ("notify-send", "gamemoderun", "umu-run"):
+for n in ("notify-send", "gamemoded", "umu-run"):
     os.chmod(os.path.join(bin_, n), 0o755)
 
 # The fake installer writes its shortcuts with this module's lnk().
@@ -163,7 +163,9 @@ check("one Windows folder per user: ~/Games/Windows", c and c[0]["prefix"] == pr
 check("umu gets a game id (umu-default)", c and c[0]["gameid"] == "umu-default", c)
 check("umu uses Beslintu's Proton (the version current points at)", c and c[0]["protonpath"] == os.path.join(proton, "GE-Proton11-17"), c)
 check("starts in the file's folder", c and c[0]["cwd"] == os.path.dirname(setup), c)
-check("through GameMode", os.path.exists(os.path.join(root, "gamemode")))
+gml = open(os.path.join(root, "gamemode")).read().split() if os.path.exists(os.path.join(root, "gamemode")) else []
+check("GameMode asked for the game's process, from outside its container (no preload)",
+      len(gml) == 1 and gml[0].startswith("-r") and gml[0][2:].isdigit(), gml)
 check("first time: one 'getting ready' notification, no failure one",
       len(n) == 1 and "Getting Windows games ready" in n[0], n)
 check("log kept in the Windows folder", os.path.exists(os.path.join(prefix, "beslintu-run.log")))

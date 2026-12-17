@@ -416,16 +416,25 @@ def run(path):
                PROTONPATH=os.path.realpath(PROTON))
     match_dpi(umu, env)
     cmd = [umu, "msiexec", "/i", path] if path.lower().endswith(".msi") else [umu, path]
-    gm = shutil.which("gamemoderun") or shutil.which("gamemoderun", path="/usr/games")
-    if gm:
-        cmd = [gm] + cmd
+    # GameMode for the game: asked for from here, by the game's process id.
+    # gamemoderun's preload would follow the game into Steam's container,
+    # which can't see GameMode's library and logs "dlopen failed" for every
+    # process; gamemoded ends it by itself once that process is gone.
+    gm = shutil.which("gamemoded") or shutil.which("gamemoded", path="/usr/games")
     t0 = time.monotonic()
     with open(LOG, "a") as log:
         log.write(f"\n== {time.strftime('%Y-%m-%d %H:%M:%S')} {path}\n")
         log.flush()
         try:
-            rc = subprocess.run(cmd, cwd=os.path.dirname(path), env=env, stdin=subprocess.DEVNULL,
-                                stdout=log, stderr=log).returncode
+            proc = subprocess.Popen(cmd, cwd=os.path.dirname(path), env=env, stdin=subprocess.DEVNULL,
+                                    stdout=log, stderr=log)
+            if gm:
+                try:
+                    subprocess.run([gm, f"-r{proc.pid}"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                   stderr=subprocess.DEVNULL, timeout=10)
+                except (OSError, subprocess.SubprocessError):
+                    pass
+            rc = proc.wait()
         except OSError as e:
             log.write(f"could not start: {e}\n")
             rc = 127
