@@ -2,6 +2,13 @@
 
 Newest at the top.
 
+## 2026-12-17: Living wallpaper in swipes and the overview
+- By: Claude Code · manly-nvme
+- Done: A three-finger swipe (sideways or up) showed GNOME's plain picture instead of the moving wallpaper. Its swipe and overview backgrounds now carry a live copy of the layer, which keeps running there (decision 0072). Unit and headless wallpaper tests cover it.
+- Next: Ship it with the next release, then try the swipes on the real desktop. The headless wallpaper scenario expects 12 fps (battery); on mains power it reads 20, so that check fails off battery.
+- Blockers: None
+- Spec status: 020 done (story 18 changed: the overview no longer stops it)
+
 ## 2026-12-17: Games check on this laptop (M5)
 - By: Claude Code · manly-nvme
 - Done: Steam, Heroic and double-click each ran a free Windows game on this laptop (ticket 010/05). Fixed what the check found: Heroic had no Windows runner, Windows programs were half size on the scaled screen, Proton stayed under /usr until the next day, and running games showed as a gear in the dock (decisions 0069, 0070). Installers' desktop shortcuts now show on the desktop (0071). Released as 2026.12.17.3 to testing and stable.
