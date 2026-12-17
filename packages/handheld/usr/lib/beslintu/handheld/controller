@@ -6,16 +6,18 @@
 # Desktop mode: the Ally's own pad (the fixed 045e:028e USB device; a pad
 # plugged in is removable and left alone) is grabbed, so nothing else reads
 # it, and a virtual mouse and keyboard (uinput) follow this table:
-#   right stick  pointer, faster the further it is pushed
+#   right stick  pointer, faster the further it is pushed (moved by the
+#                handheld GNOME extension, so GNOME's mouse acceleration
+#                doesn't add to the stick's curve; uinput steps without it)
 #   left stick   arrow keys, like the d-pad (held: the keys repeat)
 #   A            Enter after the d-pad or left stick picked something,
 #                a click after the pointer moved
-#   RT           click            B, LT   right-click
+#   RB (R1)      click            RT (R2), B   right-click
 #   X            on-screen keyboard (Beslintu's keyboard-toggle)
 #   Y            Enter            View    Escape
 #   d-pad        arrow keys       Menu    the app grid (Super+A)
-#   RB, LB       next / previous window (Alt+Tab, Alt held until 0.8 s
-#                after the last bumper, or A picks the window at once)
+#   LB, LT       next / previous window (Alt+Tab, Alt held until 0.8 s
+#                after the last press, or A or RB picks the window at once)
 # Game mode: the grab is let go and nothing is sent; games get the pad as an
 # Xbox 360 controller. The mode comes from the setting controller-mode
 # (org.beslintu.handheld: auto | desktop | game); in auto it is game while a
@@ -46,11 +48,13 @@ OUT_KEYS = [BTN_LEFT, BTN_RIGHT, KEY_ESC, KEY_TAB, KEY_ENTER, KEY_LEFTSHIFT,
             KEY_LEFTALT, KEY_UP, KEY_LEFT, KEY_RIGHT, KEY_DOWN, KEY_LEFTMETA, KEY_A]
 OUT_RELS = [REL_X, REL_Y, REL_HWHEEL, REL_WHEEL, REL_WHEEL_HI_RES, REL_HWHEEL_HI_RES]
 
-BUTTONS = {BTN_B: BTN_RIGHT, BTN_Y: KEY_ENTER, BTN_SELECT: KEY_ESC}
-TRIGGERS = {ABS_RZ: BTN_LEFT, ABS_Z: BTN_RIGHT}
+BUTTONS = {BTN_B: BTN_RIGHT, BTN_Y: KEY_ENTER, BTN_SELECT: KEY_ESC, BTN_TR: BTN_LEFT}
+TRIGGERS = {ABS_RZ: BTN_RIGHT}   # ABS_Z (LT): previous window
 STICK_MAX = 32767
 DEAD = 0.15              # of a full push, round the centre
-POINTER = 1200.0         # pointer units per second at a full push
+POINTER = 1200.0         # uinput units per second at a full push (GNOME accelerates them)
+SHELL_POINTER = 900.0    # screen points per second at a full push, through the shell
+SHELL_REFRESH = 0.25     # s: the speed is said again this often while it holds
 ARROW_ON, ARROW_OFF = 0.5, 0.35   # of a full push: the left stick's arrow key down, up
 TRIGGER_ON, TRIGGER_OFF = 100, 60   # of 255
 SWITCH_HOLD = 0.8        # s Alt stays held after the last bumper
@@ -86,7 +90,9 @@ class Pad:
         self.a_out = None     # what A is holding down
         self.lstick = None    # the left stick's arrow key down
         self.switch_until = None
-        self.swallow_a = False
+        self.swallow = set()  # buttons that picked a window: their let-go does nothing
+        self.sent = (0.0, 0.0)   # the speed the shell was last told
+        self.sent_at = None
 
     # -- output
     def _hold(self, source, out, down):
@@ -114,6 +120,8 @@ class Pad:
         self.rest = [0.0, 0.0]
         self.switch_until = None
         self.a_out = self.lstick = None
+        self.swallow.clear()
+        self._say_speed(0.0, 0.0, None)
 
     # -- mode
     def set_desktop(self, on):
@@ -129,12 +137,12 @@ class Pad:
         if not self.desktop:
             return
         if type_ == EV_KEY:
-            if code == BTN_A and value == 1 and self.switch_until is not None:
-                self._end_switch()      # A picks the window, and doesn't click
-                self.swallow_a = True
+            if code in (BTN_A, BTN_TR) and value == 1 and self.switch_until is not None:
+                self._end_switch()      # A or RB picks the window, and doesn't click
+                self.swallow.add(code)
                 return
-            if code == BTN_A and value == 0 and self.swallow_a:
-                self.swallow_a = False
+            if code in (BTN_A, BTN_TR) and value == 0 and code in self.swallow:
+                self.swallow.discard(code)
                 return
             if code == BTN_A and value == 1:
                 self.a_out = KEY_ENTER if self.picked else BTN_LEFT
@@ -151,14 +159,17 @@ class Pad:
                 self._hold(("button", code), BUTTONS[code], value == 1)
             elif code == BTN_X and value == 1:
                 self.sink.osk()
-            elif code in (BTN_TR, BTN_TL) and value == 1:
-                self._switch(code == BTN_TL, now)
+            elif code == BTN_TL and value == 1:
+                self._switch(False, now)
         elif type_ == EV_ABS:
-            if code in TRIGGERS:
-                on = self.trigger.get(code, False)
-                on = value >= (TRIGGER_OFF if on else TRIGGER_ON)
+            if code in (ABS_RZ, ABS_Z):
+                was = self.trigger.get(code, False)
+                on = value >= (TRIGGER_OFF if was else TRIGGER_ON)
                 self.trigger[code] = on
-                self._hold(("trigger", code), TRIGGERS[code], on)
+                if code in TRIGGERS:
+                    self._hold(("trigger", code), TRIGGERS[code], on)
+                elif on and not was:
+                    self._switch(True, now)
             elif code == ABS_HAT0X:
                 self.picked = self.picked or value != 0
                 self._hold("hat", KEY_LEFT, value < 0)
@@ -220,6 +231,11 @@ class Pad:
         dt = 0.0 if self.last is None else min(now - self.last, 0.1)
         self.last = now
         px, py = stick(self.axes.get(ABS_RX, 0), self.axes.get(ABS_RY, 0))
+        if getattr(self.sink, "shell_pointer", False):
+            if px or py:
+                self.picked = False      # the pointer moves: A clicks again
+            self._say_speed(px * SHELL_POINTER, py * SHELL_POINTER, now)
+            return
         out = []
         for i, w in enumerate((px * POINTER * dt, py * POINTER * dt)):
             self.rest[i] = self.rest[i] + w if w else 0.0
@@ -233,6 +249,18 @@ class Pad:
             if out[1]:
                 self.sink.rel(REL_Y, out[1])
             self.sink.syn()
+
+    def _say_speed(self, vx, vy, now):
+        """Tell the shell the pointer's speed when it changes, and again every
+        SHELL_REFRESH s while it holds (the shell stops a speed not said again)."""
+        if not getattr(self.sink, "shell_pointer", False):
+            return
+        v = (vx, vy)
+        if v == self.sent and (v == (0.0, 0.0) or now is None or
+                               self.sent_at is not None and now - self.sent_at < SHELL_REFRESH):
+            return
+        self.sink.velocity(vx, vy)
+        self.sent, self.sent_at = v, now
 
 
 def mode(setting, game_in_front):
@@ -275,6 +303,9 @@ def is_ally(sysroot="/sys"):
 # -- running it -----------------------------------------------------------
 
 class UinputSink:
+    shell_pointer = False    # the handheld extension answers: it moves the pointer
+    tell_shell = None        # (vx, vy) -> asks the extension to move at that speed
+
     def __init__(self):
         import evdev
         from evdev import ecodes as e
@@ -290,6 +321,9 @@ class UinputSink:
     def syn(self):
         self.ui.syn()
 
+    def velocity(self, vx, vy):
+        self.tell_shell(vx, vy)
+
     def osk(self):
         import subprocess
         subprocess.Popen(["/usr/lib/beslintu/keyboard-toggle"],
@@ -302,6 +336,7 @@ class Helper:
         from gi.repository import Gio, GLib
         self.evdev, self.Gio, self.GLib = evdev, Gio, GLib
         self.pad = Pad(UinputSink())
+        self.pad.sink.tell_shell = self.tell_shell
         self.dev = None
         self.watch = None
         self.timer = None
@@ -317,17 +352,31 @@ class Helper:
                                   Gio.DBusSignalFlags.NONE,
                                   lambda *a: self.set_game(a[5].unpack()[0]))
         Gio.bus_watch_name_on_connection(self.bus, SHELL, Gio.BusNameWatcherFlags.NONE,
-                                         lambda *a: self.ask_shell(), lambda *a: self.set_game(False))
+                                         lambda *a: self.ask_shell(), lambda *a: self.shell_gone())
         self.find()
 
     def ask_shell(self):
         def done(bus, res):
             try:
                 self.set_game(bus.call_finish(res).unpack()[0])
+                self.pad.sink.shell_pointer = True
             except self.GLib.Error:
-                self.set_game(False)    # the handheld extension isn't on (yet)
+                self.shell_gone()       # the handheld extension isn't on (yet)
         self.bus.call(SHELL, PATH, IFACE, "GameInFront", None, self.GLib.VariantType("(b)"),
                       self.Gio.DBusCallFlags.NONE, 2000, None, done)
+
+    def shell_gone(self):
+        self.pad.sink.shell_pointer = False
+        self.set_game(False)
+
+    def tell_shell(self, vx, vy):
+        def done(bus, res):
+            try:
+                bus.call_finish(res)
+            except self.GLib.Error:
+                self.pad.sink.shell_pointer = False   # back to uinput steps
+        self.bus.call(SHELL, PATH, IFACE, "PointerVelocity", self.GLib.Variant("(dd)", (vx, vy)), None,
+                      self.Gio.DBusCallFlags.NO_AUTO_START, 500, None, done)
 
     def set_game(self, game):
         if game != self.game_in_front:

@@ -44,8 +44,19 @@ class Sink:
         return sum(o[2] for o in self.out if o[0] == "rel" and o[1] == code)
 
 
-def fresh():
-    s = Sink()
+class ShellSink(Sink):
+    """The handheld extension moves the pointer: velocities, not steps."""
+    shell_pointer = True
+
+    def velocity(self, vx, vy):
+        self.out.append(("vel", vx, vy))
+
+    def vels(self):
+        return [o[1:] for o in self.out if o[0] == "vel"]
+
+
+def fresh(sink=Sink):
+    s = sink()
     return C.Pad(s), s
 
 
@@ -94,8 +105,11 @@ check("A held across a d-pad press lets go of what it pressed (the click)",
       [k for k in s.keys() if k[0] == C.BTN_LEFT] == [(C.BTN_LEFT, True), (C.BTN_LEFT, False)], s.keys())
 pad, s = fresh()
 pad.event(C.EV_ABS, C.ABS_HAT0X, 1); pad.event(C.EV_ABS, C.ABS_HAT0X, 0)
-s.out.clear(); pad.event(C.EV_ABS, C.ABS_RZ, 255); pad.event(C.EV_ABS, C.ABS_RZ, 0)
-check("the right trigger always clicks", s.keys() == [(C.BTN_LEFT, True), (C.BTN_LEFT, False)], s.keys())
+s.out.clear(); press(pad, C.BTN_TR)
+check("RB (R1) always clicks", s.keys() == [(C.BTN_LEFT, True), (C.BTN_LEFT, False)], s.keys())
+pad, s = fresh()
+pad.event(C.EV_KEY, C.BTN_TR, 1)
+check("held RB holds the click (drag)", s.keys() == [(C.BTN_LEFT, True)], s.keys())
 
 pad, s = fresh()
 press(pad, C.BTN_X)
@@ -104,23 +118,24 @@ check("X opens the on-screen keyboard", s.out == [("osk",)], s.out)
 # triggers
 pad, s = fresh()
 pad.event(C.EV_ABS, C.ABS_RZ, 50)
-check("right trigger barely pulled: nothing", s.keys() == [], s.keys())
+check("RT (R2) barely pulled: nothing", s.keys() == [], s.keys())
 pad.event(C.EV_ABS, C.ABS_RZ, 200)
 pad.event(C.EV_ABS, C.ABS_RZ, 80)
-check("right trigger clicks, and a slight let-go keeps it held", s.keys() == [(C.BTN_LEFT, True)], s.keys())
+check("RT right-clicks, and a slight let-go keeps it held", s.keys() == [(C.BTN_RIGHT, True)], s.keys())
 pad.event(C.EV_ABS, C.ABS_RZ, 0)
-check("right trigger let go: click up", s.keys() == [(C.BTN_LEFT, True), (C.BTN_LEFT, False)], s.keys())
+check("RT let go: right button up", s.keys() == [(C.BTN_RIGHT, True), (C.BTN_RIGHT, False)], s.keys())
 pad, s = fresh()
-pad.event(C.EV_ABS, C.ABS_Z, 255)
-pad.event(C.EV_ABS, C.ABS_Z, 0)
-check("left trigger right-clicks", s.keys() == [(C.BTN_RIGHT, True), (C.BTN_RIGHT, False)], s.keys())
+pad.event(C.EV_ABS, C.ABS_Z, 255, now=1.0)
+pad.event(C.EV_ABS, C.ABS_Z, 0, now=1.1)
+check("LT (L2): previous window (Alt+Shift+Tab)",
+      s.keys() == [(C.KEY_LEFTALT, True), (C.KEY_LEFTSHIFT, True), (C.KEY_TAB, True), (C.KEY_TAB, False), (C.KEY_LEFTSHIFT, False)], s.keys())
 
 pad, s = fresh()
 pad.event(C.EV_KEY, C.BTN_A, 1)
-pad.event(C.EV_ABS, C.ABS_RZ, 255)
+pad.event(C.EV_KEY, C.BTN_TR, 1)
 pad.event(C.EV_KEY, C.BTN_A, 0)
-check("A and RT together: one click, held until both let go", s.keys() == [(C.BTN_LEFT, True)], s.keys())
-pad.event(C.EV_ABS, C.ABS_RZ, 0)
+check("A and RB together: one click, held until both let go", s.keys() == [(C.BTN_LEFT, True)], s.keys())
+pad.event(C.EV_KEY, C.BTN_TR, 0)
 check("  and up when the second lets go", s.keys()[-1] == (C.BTN_LEFT, False), s.keys())
 
 # d-pad
@@ -140,25 +155,28 @@ check("d-pad rocked up to down: up let go, down pressed",
 
 # bumpers: window switching
 pad, s = fresh()
-pad.event(C.EV_KEY, C.BTN_TR, 1, now=10.0)
-pad.event(C.EV_KEY, C.BTN_TR, 0, now=10.1)
-pad.event(C.EV_KEY, C.BTN_TR, 1, now=10.3)
-check("RB: Alt held, Tab twice",
+pad.event(C.EV_KEY, C.BTN_TL, 1, now=10.0)
+pad.event(C.EV_KEY, C.BTN_TL, 0, now=10.1)
+pad.event(C.EV_KEY, C.BTN_TL, 1, now=10.3)
+check("LB (L1): Alt held, Tab twice",
       s.keys() == [(C.KEY_LEFTALT, True), (C.KEY_TAB, True), (C.KEY_TAB, False), (C.KEY_TAB, True), (C.KEY_TAB, False)], s.keys())
 pad.tick(10.9)
-check("  Alt still held 0.6 s after the last bumper", (C.KEY_LEFTALT, False) not in s.keys())
+check("  Alt still held 0.6 s after the last press", (C.KEY_LEFTALT, False) not in s.keys())
 pad.tick(11.2)
 check("  Alt let go 0.8 s after it (the window is picked)", s.keys()[-1] == (C.KEY_LEFTALT, False), s.keys())
 pad, s = fresh()
 pad.event(C.EV_KEY, C.BTN_TL, 1, now=1.0)
-check("LB: Alt+Shift+Tab",
-      s.keys() == [(C.KEY_LEFTALT, True), (C.KEY_LEFTSHIFT, True), (C.KEY_TAB, True), (C.KEY_TAB, False), (C.KEY_LEFTSHIFT, False)], s.keys())
 s.out.clear()
 press(pad, C.BTN_A)
 check("A while switching picks the window at once and doesn't click", s.keys() == [(C.KEY_LEFTALT, False)], s.keys())
 s.out.clear()
 press(pad, C.BTN_A)
 check("  the next A clicks again", s.keys() == [(C.BTN_LEFT, True), (C.BTN_LEFT, False)], s.keys())
+pad, s = fresh()
+pad.event(C.EV_KEY, C.BTN_TL, 1, now=1.0)
+s.out.clear()
+press(pad, C.BTN_TR)
+check("RB while switching picks the window too, without a click", s.keys() == [(C.KEY_LEFTALT, False)], s.keys())
 
 # -- sticks
 def run_stick(axis_x, axis_y, x, y, seconds=1.0):
@@ -210,12 +228,41 @@ check("busy while a stick is pushed", pad.busy())
 pad.event(C.EV_ABS, C.ABS_RX, 0)
 check("not busy once it is back", not pad.busy())
 
+# -- the pointer through the shell (no mouse acceleration on top of the curve)
+pad, s = fresh(ShellSink)
+pad.event(C.EV_ABS, C.ABS_RX, 32767)
+for i in range(11):
+    pad.tick(i * 0.01)
+v = s.vels()
+check("shell: a full push asks for the top speed, no steps sent", v and v[0] == (C.SHELL_POINTER, 0.0)
+      and s.rel_sum(C.REL_X) == 0, (v[:2], s.rel_sum(C.REL_X)))
+check("  not again every tick while it holds", len(v) == 1, len(v))
+for i in range(11, 41):
+    pad.tick(i * 0.01)
+check("  but again every 0.25 s, so a lost helper can't leave the pointer moving", len(s.vels()) == 2, s.vels())
+pad.event(C.EV_ABS, C.ABS_RX, 16384); pad.tick(0.41)
+check("  half a push: much slower than half speed", 0 < s.vels()[-1][0] < C.SHELL_POINTER / 4, s.vels()[-1])
+pad.event(C.EV_ABS, C.ABS_RX, 0); pad.tick(0.42)
+check("  let go: stop", s.vels()[-1] == (0.0, 0.0) and not pad.busy(), s.vels()[-1])
+pad.event(C.EV_ABS, C.ABS_RX, 32767); pad.tick(0.5)
+s.out.clear(); press(pad, C.BTN_A)
+check("  A after the pointer moved clicks", s.keys() == [(C.BTN_LEFT, True), (C.BTN_LEFT, False)], s.keys())
+s.out.clear(); pad.set_desktop(False)
+check("  into game mode: the pointer stops", s.vels() == [(0.0, 0.0)], s.vels())
+pad, s = fresh(ShellSink)
+s.shell_pointer = False
+pad.event(C.EV_ABS, C.ABS_RX, 32767)
+for i in range(101):
+    pad.tick(i * 0.01)
+check("without the shell: steps through the virtual mouse, as before",
+      s.vels() == [] and 1150 <= s.rel_sum(C.REL_X) <= 1210, (s.vels()[:1], s.rel_sum(C.REL_X)))
+
 # -- game mode
 pad, s = fresh()
 pad.event(C.EV_KEY, C.BTN_A, 1)
 pad.event(C.EV_ABS, C.ABS_HAT0X, 1)
 pad.event(C.EV_ABS, C.ABS_Y, 32767)
-pad.event(C.EV_KEY, C.BTN_TR, 1, now=0)
+pad.event(C.EV_KEY, C.BTN_TL, 1, now=0)
 s.out.clear()
 pad.set_desktop(False)
 check("into game mode: everything held is let go",

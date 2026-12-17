@@ -531,13 +531,15 @@ receives them as ordinary system updates.
   `python3-evdev`, started by XDG autostart, exits at once on anything but
   a ROG Ally) gives it a desktop mode: it grabs the pad and drives a
   virtual mouse and keyboard (uinput): right stick pointer (dead zone 15 %,
-  squared speed curve, 1200 units/s), d-pad and left stick arrow keys (the
+  squared speed curve, 900 points/s, moved by the handheld extension's
+  PointerVelocity so GNOME's mouse acceleration doesn't stack on the curve;
+  uinput steps at 1200 units/s only without the extension; decision 0079), d-pad and left stick arrow keys (the
   stick's key down past half a push, up under a third; the system repeats
   it), A Enter after the d-pad or left stick picked something and a click
-  after the pointer moved, RT click, B/LT right-click, X the on-screen
-  keyboard, Y Enter, View Escape, Menu the app grid (Super+A), RB/LB
-  Alt+Tab forward and back (Alt held 0.8 s after the last bumper, A picks at
-  once). No scrolling of its own: a scroll wheel mixed with arrow keys made
+  after the pointer moved, RB (R1) click, RT (R2) and B right-click, X the
+  on-screen keyboard, Y Enter, View Escape, Menu the app grid (Super+A),
+  LB/LT Alt+Tab forward and back (Alt held 0.8 s after the last press, A or
+  RB picks at once; decision 0079). No scrolling of its own: a scroll wheel mixed with arrow keys made
   the app grid jump back to the page with the focus (seen on the Ally). In game mode it
   lets go and sends nothing. `controller-mode` (`org.beslintu.handheld`:
   auto, desktop, game) picks; in auto, a game window in front means game:

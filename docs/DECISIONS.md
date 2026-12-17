@@ -485,3 +485,6 @@ GNOME doesn't take window icons over Wayland (Mutter offers no xdg_toplevel_icon
 
 ## 0078: A dev-disk top-bar item watches GE-Proton for rebuilds
 With Proton pinned, someone has to notice when GE's releases matter. The watch ships in beslintu-portable, the dev disk's package (like the SSH card), instead of a loose tool, so it installs and updates like the rest. It uses GE's releases feed and git file lists, not GitHub's API, which this network refuses.
+
+## 0079: R1 clicks, R2 right-clicks, and the shell moves the Ally's pointer
+The Ally's user found the right stick's pointer hard to control and asked for R1 as the click and R2 as the right-click. The stick's squared curve went through a uinput mouse, which GNOME accelerates again, so speeds jumped; the helper now tells the handheld extension the speed and the shell's own virtual pointer moves at exactly that (900 points/s at a full push), stopping by itself if not told again within 0.6 s. Window switching moves to LB (next) and LT (previous); B still right-clicks.

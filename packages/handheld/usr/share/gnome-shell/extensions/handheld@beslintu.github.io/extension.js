@@ -11,6 +11,7 @@
 // local user do that without a password). What to show lives in menu.js,
 // tested with gjs. BESLINTU_HANDHELD_STATUS, BESLINTU_HANDHELD_CMD and
 // BESLINTU_HANDHELD_APP replace the path and commands in tests only.
+import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
 import GObject from 'gi://GObject';
@@ -26,14 +27,20 @@ Gio._promisify(Gio.File.prototype, 'load_contents_async');
 Gio._promisify(Gio.Subprocess.prototype, 'wait_async');
 
 const POLL = 10;   // s between status reads while the shell runs
+const POINTER_HOLD = 0.6;   // s a pointer speed lasts unless said again
 const APP = 'org.beslintu.AllyControlCenter.desktop';
 
 // `ally-control-center --toggle` (the Armoury Crate button) asks the shell
 // first: Wayland lets only the shell bring a window forward over a game.
 // The controller helper (spec 024) asks GameInFront at start and follows
 // GameInFrontChanged: a game in front makes the Ally's pad a plain Xbox pad.
+// It moves the pointer with PointerVelocity (points per second, x and y):
+// the shell's own virtual pointer skips GNOME's mouse acceleration, which
+// made the stick's speeds jump through a uinput mouse. A speed not said again
+// within POINTER_HOLD stops, so a helper that dies can't leave it moving.
 const IFACE = `<node><interface name="org.beslintu.Handheld">
   <method name="ToggleApp"/>
+  <method name="PointerVelocity"><arg type="d" direction="in"/><arg type="d" direction="in"/></method>
   <method name="GameInFront"><arg type="b" direction="out"/></method>
   <signal name="GameInFrontChanged"><arg type="b"/></signal>
 </interface></node>`;
@@ -77,6 +84,7 @@ export default class HandheldExtension extends Extension {
         this._dbus = Gio.DBusExportedObject.wrapJSObject(IFACE, {
             ToggleApp: () => this._toggleApp(),
             GameInFront: () => this._game,
+            PointerVelocity: (vx, vy) => this._pointerVelocity(vx, vy),
         });
         this._dbus.export(Gio.DBus.session, '/org/beslintu/Handheld');
         this._game = false;
@@ -161,7 +169,34 @@ export default class HandheldExtension extends Extension {
         this._refresh();
     }
 
+    _pointerVelocity(vx, vy) {
+        const ok = v => Number.isFinite(v) && Math.abs(v) <= 10000;
+        this._speed = ok(vx) && ok(vy) ? [vx, vy] : [0, 0];
+        this._speedAt = GLib.get_monotonic_time();
+        if (this._moveId || !(this._speed[0] || this._speed[1]))
+            return;
+        this._pointer ??= Clutter.get_default_backend().get_default_seat()
+            .create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
+        let last = GLib.get_monotonic_time();
+        this._moveId = GLib.timeout_add(GLib.PRIORITY_HIGH, 8, () => {
+            const now = GLib.get_monotonic_time();
+            const dt = Math.min(now - last, 50000) / 1e6;
+            last = now;
+            const [x, y] = this._speed;
+            if (!(x || y) || now - this._speedAt > POINTER_HOLD * 1e6) {
+                this._moveId = 0;
+                return GLib.SOURCE_REMOVE;
+            }
+            this._pointer.notify_relative_motion(now, x * dt, y * dt);
+            return GLib.SOURCE_CONTINUE;
+        });
+    }
+
     disable() {
+        if (this._moveId)
+            GLib.source_remove(this._moveId);
+        this._moveId = 0;
+        this._pointer = null;
         const kbd = this._kbdLight;
         this._kbdLight = null;
         kbd?.disconnectObject(this);

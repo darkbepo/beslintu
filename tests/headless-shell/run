@@ -1,5 +1,5 @@
 #!/bin/bash
-# tests/headless-shell/run [keyboard|lock|brave|osk-apps|ssh|rename|desktop|fans|fans-bios|volume|names|clipboard|wallpaper|handheld|ally-app|buttons|quick|controller|watch] [OUTDIR]: starts a throwaway
+# tests/headless-shell/run [keyboard|lock|brave|osk-apps|ssh|rename|desktop|fans|fans-bios|volume|names|clipboard|wallpaper|handheld|ally-app|buttons|quick|controller|watch|pointer] [OUTDIR]: starts a throwaway
 # headless GNOME Shell (1280x800) with Beslintu's extensions and settings
 # straight from packages/, drives it with a helper extension and saves
 # before.png / after.png (and helper.txt) in OUTDIR. Needs gnome-shell on
@@ -30,6 +30,8 @@
 #             right-click opens GNOME's menu with Show Desktop Items; that
 #             entry, the Desktop Items tile and the shortcut switch them; a
 #             card made while hidden starts hidden; kept when turned off and on.
+#   pointer:  the handheld extension moves the pointer at the speed the
+#             controller helper says (PointerVelocity), and stops by itself.
 #   watch:    the Proton watch (spec 026): the icon stays centred in its button
 #             with no dot, a red dot and an amber one; then its menu.
 #   volume:   the Volume boost button, with a private sound server that has
@@ -257,6 +259,10 @@ EOS
              ! { grep -h "JS ERROR" -A3 "$OUT/shell.log" | grep -q "handheld@"; } ;;   # GNOME's own unlock dialog errors when killed locked
     fans-bios) grep -qx "fans toggle: visible=true subtitle=BIOS control checked=false" "$OUT/helper.txt" &&
                grep -qx "menu items: Control case fans too…" "$OUT/helper.txt" ;;
+    pointer) grep -Eqx "after 0.5 s at 400,-200: moved (1[89][0-9]|20[0-9]|21[0-9]),-(9[0-9]|10[0-9])" "$OUT/helper.txt" &&
+             grep -Eqx "not said again \(last at 2.75 s, lasts 0.6 s\): stopped after 1[2-5][0-9] more" "$OUT/helper.txt" &&
+             grep -Eqx "stopped when told: (4[0-9]|5[0-9]|6[0-9]|7[0-9]) px in 0.2 s, then still" "$OUT/helper.txt" &&
+             ! grep -q "JS ERROR" "$OUT/shell.log" ;;
     watch) grep -qx "ok: dot=ok icon off centre by at most 1 px" "$OUT/helper.txt" &&
            grep -qx "red: dot=red icon off centre by at most 1 px" "$OUT/helper.txt" &&
            grep -qx "amber: dot=amber icon off centre by at most 1 px" "$OUT/helper.txt" &&
@@ -324,6 +330,7 @@ case $SCENARIO in
     "$REPO/packages/look/usr/lib/beslintu/look-setup"
     gsettings set org.gnome.desktop.interface text-scaling-factor "${TEXT:-1.0}" ;;
   watch) EXT="'proton-watch@beslintu.github.io'" ;;
+  pointer) EXT="'handheld@beslintu.github.io'" ;;
   volume) EXT="'volume-boost@beslintu.github.io'"
     # A private sound server: no real devices, one fake speaker at 50 %.
     mkdir -p "$XDG_CONFIG_HOME/wireplumber/wireplumber.conf.d" "$XDG_CONFIG_HOME/pipewire/pipewire.conf.d"

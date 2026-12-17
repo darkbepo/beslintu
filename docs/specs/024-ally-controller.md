@@ -19,9 +19,9 @@ Two modes, switched automatically:
 - **Desktop mode** (no game in front): the controller works the system. Right
   stick moves the pointer (faster the further it is pushed), the d-pad and
   left stick are the arrow keys, A opens what they picked (Enter) or clicks
-  after the pointer moved, right trigger clicks, B or left trigger
-  right-clicks, X opens the on-screen keyboard, Y is Enter, View is Escape,
-  Menu opens the app grid (Super+A), the bumpers switch windows (Alt+Tab).
+  after the pointer moved, RB (R1) clicks, RT (R2) or B right-clicks, X
+  opens the on-screen keyboard, Y is Enter, View is Escape, Menu opens the
+  app grid (Super+A), LB and LT switch windows (Alt+Tab forward and back).
   Games and other programs don't see these presses. (Changed after the first
   Ally try: the left stick only scrolled, A clicked away from what the d-pad
   picked, and the overview had nothing to pick.)
@@ -40,9 +40,9 @@ and the Ally app can force a mode; Auto is the default. Only on a ROG Ally.
    screen quickly.
 3. As an Ally owner, I want the left stick to scroll pages and lists, so
    that I can read without dragging.
-4. As an Ally owner, I want A (or the right trigger) to click, so that I can
+4. As an Ally owner, I want A (or R1) to click, so that I can
    open what the pointer is on.
-5. As an Ally owner, I want B (or the left trigger) to right-click, so that I
+5. As an Ally owner, I want B (or R2) to right-click, so that I
    get menus without holding a finger on the screen.
 6. As an Ally owner, I want X to open and close the on-screen keyboard, so
    that I can type with the touch keyboard when a field needs text.
@@ -50,7 +50,7 @@ and the Ally app can force a mode; Auto is the default. Only on a ROG Ally.
    View to be Escape, so that I can move through menus, dialogs and forms.
 8. As an Ally owner, I want Menu to open the app overview, so that I can
    start apps from the controller.
-9. As an Ally owner, I want the bumpers to switch between windows, so that I
+9. As an Ally owner, I want LB and LT to switch between windows, so that I
    can change apps without the touch screen.
 10. As an Ally owner, I want a game started from Steam, Heroic, Lutris or the
     menu to get the normal Xbox controller as soon as its window is in front,

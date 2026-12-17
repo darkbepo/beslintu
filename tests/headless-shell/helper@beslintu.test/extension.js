@@ -336,6 +336,25 @@ export default class X {
             return;
         }
 
+        if (GLib.getenv('SCENARIO') === 'pointer') {
+            // Spec 024: the controller helper's PointerVelocity, over D-Bus as it sends it.
+            const say = (vx, vy) => Gio.DBus.session.call('org.gnome.Shell', '/org/beslintu/Handheld',
+                'org.beslintu.Handheld', 'PointerVelocity', new GLib.Variant('(dd)', [vx, vy]), null,
+                Gio.DBusCallFlags.NONE, 1000, null, (c, r) => { try { c.call_finish(r); } catch (e) { note(`call ${e}`); } });
+            const dev = Clutter.get_default_backend().get_default_seat().create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
+            let x0, y0;
+            const pos = () => global.get_pointer().slice(0, 2);
+            at(2000, () => dev.notify_absolute_motion(GLib.get_monotonic_time(), 300, 300));
+            at(2500, () => { [x0, y0] = pos(); say(400, -200); });
+            at(2750, () => say(400, -200));     // said again, as the helper does every 0.25 s
+            at(3000, () => { const [x, y] = pos(); note(`after 0.5 s at 400,-200: moved ${Math.round(x - x0)},${Math.round(y - y0)}`); [x0, y0] = pos(); });
+            at(4000, () => { const [x, y] = pos(); note(`not said again (last at 2.75 s, lasts 0.6 s): stopped after ${Math.round(x - x0)} more`); say(0, 0); });
+            at(4200, () => { [x0, y0] = pos(); say(300, 0); });
+            at(4400, () => say(0, 0));
+            at(4900, () => { const [x] = pos(); note(`stopped when told: ${Math.round(x - x0)} px in 0.2 s, then still`); shot('after'); shot('done'); });
+            return;
+        }
+
         if (GLib.getenv('SCENARIO') === 'watch') {
             at(2000, () => this._watch(at, shot));
             return;
