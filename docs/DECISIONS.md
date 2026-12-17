@@ -461,3 +461,6 @@ Heroic picks its Windows runner once, from a `wine` command Beslintu doesn't hav
 
 ## 0070: Game windows are tied to their app entries
 Running Steam games and installed Windows programs showed in the dock as a gear with no name: Steam names a game's window `steam_app_<id>` but writes its shortcut without `StartupWMClass`, and Wine names a window after its .exe. A user path unit adds `StartupWMClass` to Steam's shortcuts as they appear, and run-windows writes it into its own entries, with the program's icon taken from the .exe's resources (pure Python, no icoutils, which pulls in Perl's web libraries).
+
+## 0071: Installers' desktop shortcuts show on the desktop
+A Windows installer's desktop shortcut lands in the prefix's `users/*/Desktop`, which nobody sees. run-windows' sync turns each into a trusted launcher in the real desktop folder, once: one the user deletes stays deleted (names placed are kept in the prefix), a file of the user's own is left alone, and it goes when the program's shortcut goes. The sync also runs at login, so programs installed before this get their icons too.

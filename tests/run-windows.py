@@ -249,6 +249,27 @@ os.remove(os.path.join(game_dir, "Foo.exe"))
 run("--sync")
 check("its icon goes with the program", not os.path.exists(icon))
 
+# A shortcut the installer put on Windows' desktop shows on the real one.
+wdesk = os.path.join(prefix, "drive_c", "users", "steamuser", "Desktop"); os.makedirs(wdesk, exist_ok=True)
+sys.path.insert(0, os.path.dirname(lnk_module))
+open(os.path.join(game_dir, "Foo.exe"), "w").close()
+open(os.path.join(wdesk, "Foo Game.lnk"), "wb").write(lnk(r"C:\\Games\\Foo\\Foo.exe"))
+desk = os.path.join(root, "Desktop")
+icon_on_desk = os.path.join(desk, "desktop-foo-game.desktop")
+run("--sync", BESLINTU_DESKTOP=desk)
+d = open(icon_on_desk).read() if os.path.exists(icon_on_desk) else ""
+check("an installer's desktop shortcut shows on the desktop, ready to start",
+      "Name=Foo Game\n" in d and "Foo.exe" in d and os.stat(icon_on_desk).st_mode & 0o111, d)
+os.remove(icon_on_desk); run("--sync", BESLINTU_DESKTOP=desk)
+check("one the user deleted stays deleted", not os.path.exists(icon_on_desk))
+os.remove(os.path.join(prefix, "beslintu-desktop-icons")); mine = "[Desktop Entry]\nName=mine\n"
+open(icon_on_desk, "w").write(mine); run("--sync", BESLINTU_DESKTOP=desk)
+check("a file of the user's own with that name is left alone", open(icon_on_desk).read() == mine)
+os.remove(icon_on_desk); run("--sync", BESLINTU_DESKTOP=desk)
+os.remove(os.path.join(wdesk, "Foo Game.lnk")); run("--sync", BESLINTU_DESKTOP=desk)
+check("it goes when the program's shortcut goes", os.path.exists(desk) and not os.path.exists(icon_on_desk))
+os.remove(os.path.join(game_dir, "Foo.exe"))
+
 # A scaled screen: GNOME asks X11 apps for 192 DPI (Xft.dpi); Windows' DPI
 # follows before the program runs, once.
 with open(os.path.join(bin_, "xrdb"), "w") as f:

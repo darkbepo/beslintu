@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 """user-setup: run at login. Gives Heroic Beslintu's Proton as its Windows
-runner when it has none that works, and ties Steam's game shortcuts to their
+runner when it has none that works, brings Windows programs' menu entries
+and desktop icons up to date, and ties Steam's game shortcuts to their
 windows. `user-setup --shortcuts` does only the second; a user path unit runs
 it whenever ~/.local/share/applications changes (Steam writes a shortcut when
 a game is installed).
@@ -95,5 +96,10 @@ def steam_shortcuts():
 if __name__ == "__main__":
     if sys.argv[1:] != ["--shortcuts"]:
         print("user-setup:", heroic())
+        # Windows programs' menu entries and desktop icons, also for ones
+        # installed before Beslintu made them.
+        if os.path.isdir(os.path.join(HOME, "Games", "Windows", "drive_c")) and os.path.exists("/usr/lib/beslintu/run-windows"):
+            import subprocess
+            subprocess.run(["/usr/lib/beslintu/run-windows", "--sync"], timeout=120)
     print("user-setup:", steam_shortcuts())
     sys.exit(0)

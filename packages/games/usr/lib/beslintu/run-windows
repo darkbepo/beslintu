@@ -229,10 +229,29 @@ def save_icon(key, exe):
     return path
 
 
-def sync_menu():
-    """App-menu entries for the prefix's Start-menu programs; stale ones go."""
+def desktops():
+    users = os.path.join(PREFIX, "drive_c", "users")
+    try:
+        return [os.path.join(users, u, "Desktop") for u in sorted(os.listdir(users))]
+    except OSError:
+        return []
+
+
+def desktop_dir():
+    d = os.environ.get("BESLINTU_DESKTOP")
+    if d:
+        return d
+    try:
+        d = subprocess.run(["xdg-user-dir", "DESKTOP"], capture_output=True, text=True, timeout=5).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        d = ""
+    return d if d and d != HOME else os.path.join(HOME, "Desktop")
+
+
+def programs(dirs):
+    """{key: (name, exe)} for the shortcuts to programs in these folders."""
     wanted = {}
-    for d in start_menus():
+    for d in dirs:
         for root, _, files in os.walk(d):
             for f in sorted(files):
                 if not f.lower().endswith(".lnk") or SKIP.search(f):
@@ -245,34 +264,98 @@ def sync_menu():
                 if key in wanted and wanted[key][1] != exe:
                     key = f"{key}-{len(wanted)}"
                 wanted.setdefault(key, (os.path.splitext(f)[0], exe))
+    return wanted
+
+
+def entry_text(key, name, exe):
+    return ("[Desktop Entry]\nType=Application\n"
+            f"Name={name}\n"
+            "Comment=Windows game or program\n"
+            f"Exec={SELF} {desktop_quote(exe)}\n"
+            f"Path={os.path.dirname(exe)}\n"
+            f"Icon={save_icon(key, exe)}\n"
+            # Wine names a program's window after its file, in lower case.
+            f"StartupWMClass={os.path.basename(exe).lower()}\n"
+            "Categories=Game;\nTerminal=false\n"
+            "X-Beslintu-Windows=true\n")
+
+
+def write_if_changed(p, text, mode=0o644):
+    try:
+        if open(p).read() == text:
+            return False
+    except OSError:
+        pass
+    with open(p + ".tmp", "w") as fh:
+        fh.write(text)
+    os.chmod(p + ".tmp", mode)
+    os.replace(p + ".tmp", p)
+    return True
+
+
+def sync_menu():
+    """App-menu entries for the prefix's Start-menu programs, and desktop
+    icons for the shortcuts installers put on Windows' desktop; stale ones go."""
+    wanted = programs(start_menus())
+    desk = {"desktop-" + k: v for k, v in programs(desktops()).items()}
     os.makedirs(MENU, exist_ok=True)
     for f in os.listdir(MENU):
         if f.endswith(".desktop") and f[:-8] not in wanted:
             os.remove(os.path.join(MENU, f))
     if os.path.isdir(ICONS):
         for f in os.listdir(ICONS):
-            if os.path.splitext(f)[0] not in wanted:
+            if os.path.splitext(f)[0] not in wanted and os.path.splitext(f)[0] not in desk:
                 os.remove(os.path.join(ICONS, f))
     for key, (name, exe) in wanted.items():
-        text = ("[Desktop Entry]\nType=Application\n"
-                f"Name={name}\n"
-                "Comment=Windows game or program\n"
-                f"Exec={SELF} {desktop_quote(exe)}\n"
-                f"Path={os.path.dirname(exe)}\n"
-                f"Icon={save_icon(key, exe)}\n"
-                # Wine names a program's window after its file, in lower case.
-                f"StartupWMClass={os.path.basename(exe).lower()}\n"
-                "Categories=Game;\nTerminal=false\n"
-                "X-Beslintu-Windows=true\n")
-        p = os.path.join(MENU, key + ".desktop")
+        write_if_changed(os.path.join(MENU, key + ".desktop"), entry_text(key, name, exe))
+    sync_desktop(desk)
+
+
+def sync_desktop(desk):
+    """Desktop icons, once each: one the user deleted stays deleted (the
+    names placed are kept in the prefix), a file of the user's own with the
+    same name is left alone."""
+    out = desktop_dir()
+    state = os.path.join(PREFIX, "beslintu-desktop-icons")
+    try:
+        placed = set(open(state).read().split())
+    except OSError:
+        placed = set()
+    if os.path.isdir(out):
+        for f in os.listdir(out):
+            key = f[:-8]
+            if f.endswith(".desktop") and key.startswith("desktop-") and key not in desk:
+                p = os.path.join(out, f)
+                try:
+                    if "\nX-Beslintu-Windows=true\n" in open(p).read():
+                        os.remove(p)
+                except OSError:
+                    pass
+    placed &= set(desk)
+    for key, (name, exe) in desk.items():
+        p = os.path.join(out, key + ".desktop")
+        if key in placed and not os.path.exists(p):
+            continue  # the user removed it
         try:
-            if open(p).read() == text:
+            if "\nX-Beslintu-Windows=true\n" not in open(p).read():
                 continue
-        except OSError:
+        except FileNotFoundError:
             pass
-        with open(p + ".tmp", "w") as fh:
-            fh.write(text)
-        os.replace(p + ".tmp", p)
+        except OSError:
+            continue
+        os.makedirs(out, exist_ok=True)
+        if write_if_changed(p, entry_text(key, name, exe), 0o755):
+            # Ubuntu's desktop icons launch only files marked trusted.
+            try:
+                subprocess.run(["gio", "set", "-t", "string", p, "metadata::trusted", "true"],
+                               capture_output=True, timeout=10)
+            except (OSError, subprocess.SubprocessError):
+                pass
+        placed.add(key)
+    if placed or os.path.exists(state):
+        with open(state + ".tmp", "w") as fh:
+            fh.write("".join(k + "\n" for k in sorted(placed)))
+        os.replace(state + ".tmp", state)
 
 
 # --- Running -----------------------------------------------------------------

@@ -126,7 +126,8 @@ receives them as ordinary system updates.
   first, so it isn't half size on a scaled screen) and GameMode in `~/Games/Windows`, turns the
   prefix's Start-menu shortcuts into app-menu entries
   (`~/.local/share/applications/beslintu-windows/`, with the .exe's own icon
-  and its window class, decision 0070) and shows one plain
+  and its window class, decision 0070), puts installers' desktop shortcuts on
+  the desktop (decision 0071; also at login) and shows one plain
   notification when a program fails at once. An AppArmor profile for umu-run
   (like Ubuntu's for Steam) lets Proton's container use user namespaces.
   Steam needs xterm (Ptyxis doesn't satisfy it), so the package diverts
