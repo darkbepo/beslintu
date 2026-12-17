@@ -183,6 +183,38 @@ class PerformancePage {
         manual.add(this._manual);
         this.page.add(manual);
 
+        // Spec 027: saved profiles of the settings below.
+        const profiles = new Adw.PreferencesGroup({title: 'Profiles',
+            description: 'Save the settings below under a name, and switch between them here or in the ' +
+                'system menu. Changes go into the chosen profile.'});
+        const save = new Gtk.Button({label: 'Save as New…', valign: Gtk.Align.CENTER, css_classes: ['flat'], name: 'profile-save'});
+        save.connect('clicked', () => this._askName('Save as New Profile', '', 'Save',
+            name => this._run(['profile', 'save', name])));
+        profiles.set_header_suffix(save);
+        this._profileList = new Gtk.StringList();
+        this._profile = new Adw.ComboRow({title: 'Profile', model: this._profileList, name: 'profile'});
+        this._profile.connect('notify::selected', () => {
+            const name = this._profileNames?.[this._profile.selected];
+            if (!this._syncing && name !== undefined && name !== this._model.profile)
+                this._run(['profile', 'use', name]);
+        });
+        this._rename = new Gtk.Button({icon_name: 'document-edit-symbolic', valign: Gtk.Align.CENTER,
+            css_classes: ['flat'], tooltip_text: 'Rename', name: 'profile-rename'});
+        this._rename.connect('clicked', () => {
+            const old = this._model.profile;
+            if (old)
+                this._askName('Rename Profile', old, 'Rename', name => this._run(['profile', 'rename', old, name]));
+        });
+        this._delete = new Gtk.Button({icon_name: 'user-trash-symbolic', valign: Gtk.Align.CENTER,
+            css_classes: ['flat'], tooltip_text: 'Delete', name: 'profile-delete'});
+        this._delete.connect('clicked', () => this._confirmDelete(this._model.profile));
+        this._profile.add_suffix(this._rename);
+        this._profile.add_suffix(this._delete);
+        this._noProfiles = new Adw.ActionRow({title: 'No profiles yet', subtitle: 'Set things up below, then Save as New.'});
+        profiles.add(this._profile);
+        profiles.add(this._noProfiles);
+        this.page.add(profiles);
+
         const limits = new Adw.PreferencesGroup({title: 'Power limit',
             description: 'How much power the processor may use while Manual is on.'});
         this._limit = {};
@@ -247,6 +279,34 @@ class PerformancePage {
         this.widget.add_named(this._empty, 'empty');
     }
 
+    // A name for a new or renamed profile; done(name) once one is given.
+    _askName(heading, current, action, done) {
+        const entry = new Gtk.Entry({text: current, max_length: 32, activates_default: true, name: 'profile-name'});
+        const dialog = new Adw.AlertDialog({heading, extra_child: entry, default_response: 'ok', close_response: 'cancel'});
+        dialog.add_response('cancel', 'Cancel');
+        dialog.add_response('ok', action);
+        dialog.set_response_appearance('ok', Adw.ResponseAppearance.SUGGESTED);
+        const taken = (this._model.profiles ?? []).filter(n => n !== current);
+        const check = () => dialog.set_response_enabled('ok', M.goodProfileName(entry.text, taken) && entry.text !== current);
+        entry.connect('changed', check);
+        check();
+        dialog.connect('response', (_d, r) => r === 'ok' && done(entry.text));
+        dialog.present(this._win.win);
+        entry.grab_focus();
+    }
+
+    _confirmDelete(name) {
+        if (!name)
+            return;
+        const dialog = new Adw.AlertDialog({heading: `Delete ${name}?`,
+            body: 'Manual keeps these settings until you change them.', close_response: 'cancel'});
+        dialog.add_response('cancel', 'Cancel');
+        dialog.add_response('delete', 'Delete');
+        dialog.set_response_appearance('delete', Adw.ResponseAppearance.DESTRUCTIVE);
+        dialog.connect('response', (_d, r) => r === 'delete' && this._run(['profile', 'delete', name]));
+        dialog.present(this._win.win);
+    }
+
     // A slider sends its value once it rests, not at every step.
     _later(key, fn) {
         if (this._timers[key])
@@ -266,6 +326,15 @@ class PerformancePage {
             if (!m.available)
                 return;
             this._manual.active = m.manual;
+            if (JSON.stringify(m.profiles) !== JSON.stringify(this._profileNames)) {
+                this._profileNames = m.profiles;
+                this._profileList.splice(0, this._profileList.get_n_items(), m.profiles);
+            }
+            this._profile.visible = m.profiles.length > 0;
+            this._noProfiles.visible = m.profiles.length === 0;
+            this._profile.selected = m.profile ? m.profiles.indexOf(m.profile) : Gtk.INVALID_LIST_POSITION;
+            this._profile.subtitle = m.profile ? (m.manual ? 'On' : 'Chosen when Manual is on') : 'None chosen';
+            this._rename.sensitive = this._delete.sensitive = m.profile !== null;
             for (const source of ['battery', 'plugged']) {
                 const {scale, row} = this._limit[source];
                 if (this._timers[source])

@@ -26,6 +26,7 @@ export function parseStatus(text) {
     const min = isNum(l.min) ? l.min : RANGE[0], max = isNum(l.max) && l.max > min ? l.max : Math.max(min, RANGE[1]);
     const curve = isCurve(s.fan_curve) ? s.fan_curve : null;
     const g = s.gpu_memory ?? {};
+    const profiles = Array.isArray(s.profiles) ? s.profiles.filter(n => typeof n === 'string' && n) : [];
     return {
         available: true,
         manual: s.manual === true,
@@ -40,7 +41,15 @@ export function parseStatus(text) {
             choices: Array.isArray(g.choices) ? g.choices.filter(c => typeof c === 'string') : [],
             pending: typeof g.pending === 'string' ? g.pending : null,
         },
+        profiles,
+        profile: profiles.includes(s.profile) ? s.profile : null,
     };
+}
+
+// A name the helper takes for a new or renamed profile (spec 027).
+export function goodProfileName(name, taken = []) {
+    return typeof name === 'string' && name.trim().length > 0 && name.length <= 32 &&
+        !/[\x00-\x1f\x7f]/.test(name) && !taken.includes(name);
 }
 
 // The driver's GPU memory values are gigabytes; 0 lets the firmware choose.
@@ -109,7 +118,8 @@ export function summary(m) {
     const b = m.boost === null ? 'unknown' : m.boost ? 'on' : 'off';
     return `manual=${m.manual ? 'on' : 'off'} battery=${m.limit.battery} plugged=${m.limit.plugged} ` +
         `range=${m.limit.min}-${m.limit.max} boost=${b} gpu=${m.gpu.current === null ? 'none' : gpuLabel(m.gpu.current)} ` +
-        `pending=${m.gpu.pending === null ? 'none' : gpuLabel(m.gpu.pending)} curve=${m.curve ? `${m.curve.length} points` : 'none'}`;
+        `pending=${m.gpu.pending === null ? 'none' : gpuLabel(m.gpu.pending)} curve=${m.curve ? `${m.curve.length} points` : 'none'} ` +
+        `profiles=${m.profiles.length} profile=${m.profile ?? 'none'}`;
 }
 
 // Controller page (spec 024): controller-mode's values in the order shown,

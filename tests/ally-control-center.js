@@ -34,7 +34,18 @@ check('status: the helper\'s file', s, {
     limit: {battery: 15, plugged: 25, min: 7, max: 30},
     curve: CURVE, curveDefault: CURVE, curveAvailable: true, boost: true,
     gpu: {current: '3', choices: ['0', '1', '2', '3', '4', '5', '6', '7', '8'], pending: null},
+    profiles: [], profile: null,
 });
+// Spec 027: saved profiles.
+const withProfiles = M.parseStatus(JSON.stringify({...JSON.parse(HELPER_STATUS), profiles: ['Couch', 'Max FPS', 4], profile: 'Max FPS'}));
+check('status: the profiles and the chosen one', [withProfiles.profiles, withProfiles.profile], [['Couch', 'Max FPS'], 'Max FPS']);
+check('status: a chosen profile that isn\'t listed is none',
+    M.parseStatus(JSON.stringify({...JSON.parse(HELPER_STATUS), profiles: ['A'], profile: 'B'})).profile, null);
+check('profile names: 1-32 characters, no control characters',
+    ['Couch', '', ' ', 'x'.repeat(33), 'a\tb', 'Max FPS 2'].map(n => M.goodProfileName(n)), [true, false, false, false, false, true]);
+check('profile names: a name in use is refused', M.goodProfileName('Couch', ['Couch']), false);
+check('command: save a profile', M.helperCommand(['profile', 'save', 'Max FPS'], null),
+    ['pkexec', '/usr/lib/beslintu/handheld/handheld', 'profile', 'save', 'Max FPS']);
 check('status: no file means nothing to control', M.parseStatus(null).available, false);
 check('status: not JSON', M.parseStatus('{x').available, false);
 check('status: no driver', M.parseStatus('{"available": false}').available, false);
@@ -79,7 +90,7 @@ check('toggle: open behind a game: bring it in front', M.toggleAction(true, fals
 check('toggle: in front: close', M.toggleAction(true, true), 'close');
 
 // What the page shows, in one line (the headless test reads it).
-check('summary', M.summary(s), 'manual=off battery=15 plugged=25 range=7-30 boost=on gpu=3 GB pending=none curve=8 points');
+check('summary', M.summary(s), 'manual=off battery=15 plugged=25 range=7-30 boost=on gpu=3 GB pending=none curve=8 points profiles=0 profile=none');
 
 // Controller page (spec 024): the modes in order, an unknown value as Automatic.
 check('controller: modes in order', M.CONTROLLER_MODES.map(m => m[0]), ['auto', 'desktop', 'game']);

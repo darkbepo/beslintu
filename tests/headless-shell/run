@@ -131,7 +131,8 @@ if [ "${BESLINTU_INNER:-}" != 1 ]; then
       ' "fan_curve": [[30, 10], [45, 15], [55, 25], [62, 35], [68, 45], [74, 60], [80, 80], [85, 100]],' \
       ' "fan_curve_default": [[30, 10], [45, 15], [55, 25], [62, 35], [68, 45], [74, 60], [80, 80], [85, 100]],' \
       ' "fan_curve_available": true, "fan": "firmware", "boost": true,' \
-      ' "gpu_memory": {"current": "3", "choices": ["0", "1", "2", "3", "4", "5", "6", "7", "8"], "pending": null}}' \
+      ' "gpu_memory": {"current": "3", "choices": ["0", "1", "2", "3", "4", "5", "6", "7", "8"], "pending": null},' \
+      ' "profiles": ["Couch", "Max FPS"], "profile": "Couch"}' \
       > "$T/handheld/status.json"
   fi
   cat > "$T/bin/fake-handheld" <<EOS
@@ -229,10 +230,10 @@ EOS
               [ "$(grep -cx "handheld manual off" "$OUT/handheld-calls.txt")" = 2 ] &&
               grep -qx "app " "$OUT/handheld-calls.txt" && grep -qx "disabled: GNOME's toggle back: true" "$OUT/helper.txt" &&
               ! grep -q "JS ERROR" "$OUT/shell.log" ;;
-    ally-app) grep -qx "shown: manual=off battery=15 plugged=25 range=7-30 boost=on gpu=3 GB pending=none curve=8 points" "$OUT/acc.txt" &&
+    ally-app) grep -qx "shown: manual=off battery=15 plugged=25 range=7-30 boost=on gpu=3 GB pending=none curve=8 points profiles=2 profile=Couch" "$OUT/acc.txt" &&
               grep -qx "window: shown focused=true" "$OUT/helper.txt" &&
               grep -qx "handheld limit battery 18" "$OUT/handheld-calls.txt" && [ "$(grep -c "^handheld" "$OUT/handheld-calls.txt")" = 1 ] &&
-              grep -qx "shown: manual=off battery=18 plugged=25 range=7-30 boost=on gpu=3 GB pending=none curve=8 points" "$OUT/acc.txt" &&
+              grep -qx "shown: manual=off battery=18 plugged=25 range=7-30 boost=on gpu=3 GB pending=none curve=8 points profiles=2 profile=Couch" "$OUT/acc.txt" &&
               grep -qx "toggle in front: gone" "$OUT/helper.txt" && grep -qx "toggle while closed: shown focused=true" "$OUT/helper.txt" &&
               grep -qx "game in front: true" "$OUT/helper.txt" &&
               grep -qx "toggle behind a game: shown focused=true attention=false" "$OUT/helper.txt" &&
