@@ -73,11 +73,13 @@ export function shows({enabled = true, wallpaper, options, lookalike = false}) {
 
 // One screen's mode: 'stopped', 'slow' or 'full'. Stopped whenever nobody can
 // see the desktop there (`covered`: a maximized or full-screen window on that
-// screen's active workspace; the overview; the screen shield or lock screen;
-// a blanked screen) and on the power saver profile; slow on battery.
+// screen's active workspace; the screen shield or lock screen; a blanked
+// screen) and on the power saver profile; slow on battery. The overview and a
+// workspace switch (`overview`) show every workspace's wallpaper, with a copy
+// of the layer, so then a covered screen runs too.
 export function mode({covered = false, overview = false, locked = false, blanked = false,
     onBattery = false, profile = null, ...wallpaper}) {
-    if (!shows(wallpaper) || covered || overview || locked || blanked || profile === 'power-saver')
+    if (!shows(wallpaper) || (covered && !overview) || locked || blanked || profile === 'power-saver')
         return 'stopped';
     return onBattery ? 'slow' : 'full';
 }
@@ -148,6 +150,15 @@ export function cover(screen, image) {
         x: screen.x + (screen.width - image[0] * scale) / 2,
         y: screen.y + (screen.height - image[1] * scale) / 2,
     };
+}
+
+// Where a screen's layer goes in a box of another shape (the overview's
+// workspace background, w x h), which GNOME fills with the picture as "zoom"
+// does: scaled evenly and centred, so the sun stays round.
+export function coverCopy(screen, image, w, h) {
+    const k = cover({x: 0, y: 0, width: w, height: h}, image).scale / cover(screen, image).scale;
+    const width = screen.width * k, height = screen.height * k;
+    return {x: (w - width) / 2, y: (h - height) / 2, width, height};
 }
 
 // The corona copy's square on a screen, relative to the screen's corner.

@@ -13,6 +13,11 @@
 // With every screen stopped there is no timer at all. Each screen's clock
 // only moves while it runs, so it carries on from where it stopped.
 //
+// The overview and a workspace switch (also by a three-finger swipe) draw
+// their own copies of GNOME's still background over the desktop; each of
+// those gets a live copy of its screen's layer (a Clutter.Clone), and while
+// one shows every screen runs, so the wallpaper keeps moving there too.
+//
 // Now and then a rare event plays in the sky of one screen, one at a time
 // (a shooting star, a far-away ship, a nova, a black hole). While something moves it draws 30 frames a
 // second, then back to 10. For tests and the curious, Looking Glass can start
@@ -34,6 +39,8 @@ import Meta from 'gi://Meta';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as Workspace from 'resource:///org/gnome/shell/ui/workspace.js';
+import * as WorkspaceAnimation from 'resource:///org/gnome/shell/ui/workspaceAnimation.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Motion from './motion.js';
 
@@ -115,6 +122,33 @@ const RimEffect = GObject.registerClass(class RimEffect extends Shell.GLSLEffect
     }
 });
 
+// Lays out a copy of a screen's layer in the overview's workspace
+// background, whose box has another shape than the screen: scaled evenly and
+// centred, as GNOME zooms the picture there (motion.js coverCopy). Asks for no
+// size, so the overview's layout is not changed.
+const CoverLayout = GObject.registerClass(class CoverLayout extends Clutter.LayoutManager {
+    _init(monitor, image) {
+        super._init();
+        this._monitor = monitor;
+        this._image = image;
+    }
+
+    vfunc_get_preferred_width() {
+        return [0, 0];
+    }
+
+    vfunc_get_preferred_height() {
+        return [0, 0];
+    }
+
+    vfunc_allocate(container, box) {
+        const c = Motion.coverCopy(this._monitor, this._image, box.get_width(), box.get_height());
+        const child = Clutter.ActorBox.new(c.x, c.y, c.x + c.width, c.y + c.height);
+        for (const a of container.get_children())
+            a.allocate(child);
+    }
+});
+
 export default class LivingWallpaper extends Extension {
     enable() {
         this._info = null;
@@ -129,6 +163,8 @@ export default class LivingWallpaper extends Extension {
         this._event = null;
         this._lookalike = new Map();   // file path -> true/false, this session only
         this._cancel = new Gio.Cancellable();
+        this._mirrors = new Set();     // live copies of the layers: {clone, parent, index, kind}
+        this._patches = [];
         try {
             const [ok, bytes] = GLib.file_get_contents(`${this.path}/corona.json`);
             this._info = ok ? JSON.parse(new TextDecoder().decode(bytes)) : null;
@@ -165,7 +201,10 @@ export default class LivingWallpaper extends Extension {
         on(global.workspace_manager, 'active-workspace-changed', later);
         for (const sig of ['size-changed', 'minimize', 'unminimize', 'map', 'destroy'])
             on(global.window_manager, sig, later);
-        on(Main.overview, 'showing', later);
+        on(Main.overview, 'showing', () => {
+            this._mirrorOverview();
+            later();
+        });
         on(Main.overview, 'hidden', later);
         if (Main.screenShield) {
             on(Main.screenShield, 'active-changed', later);
@@ -187,7 +226,90 @@ export default class LivingWallpaper extends Extension {
             if (child instanceof Meta.BackgroundActor)
                 this._raise();
         });
+        this._patchBackgrounds();
         this._sync();
+    }
+
+    // The overview's and the workspace switch's own backgrounds: a copy of
+    // the layer above each new one. GNOME's code runs first and unchanged.
+    _patchBackgrounds() {
+        const self = this;
+        const patch = (proto, name, after) => {
+            const orig = proto[name];
+            proto[name] = function (...args) {
+                const out = orig.apply(this, args);
+                try {
+                    after(this, args);
+                } catch (e) {
+                    console.warn(`living-wallpaper: no copy over this background: ${e}`);
+                }
+                return out;
+            };
+            this._patches.push([proto, name, orig]);
+        };
+        // the switch: built when it starts, above global.window_group
+        patch(WorkspaceAnimation.WorkspaceBackground.prototype, '_createBackground',
+            bg => self._mirror(bg, bg._monitor.index, 'switch'));
+        // the overview: a workspace added while it is open (the others are
+        // found when it shows, as they may be older than this extension)
+        patch(Workspace.WorkspaceBackground.prototype, '_init',
+            (bg, [index]) => self._mirror(bg._backgroundGroup, index, 'overview'));
+        this._mirrorOverview();
+    }
+
+    _mirrorOverview() {
+        const walk = actor => {
+            if (actor instanceof Workspace.WorkspaceBackground && actor._backgroundGroup)
+                this._mirror(actor._backgroundGroup, actor._monitorIndex, 'overview');
+            else
+                actor.get_children().forEach(walk);
+        };
+        this._guard(() => walk(Main.layoutManager.overviewGroup));
+    }
+
+    _mirror(parent, index, kind) {
+        if (!this._mirrors || parent._beslintuMirror)
+            return;
+        // the switch's background is the screen's size; the overview's has
+        // its own shape, so there the copy sits in a box that fits it in
+        const monitor = Main.layoutManager.monitors[index];
+        if (!monitor)
+            return;
+        const clone = new Clutter.Clone({
+            name: 'beslintu-living-wallpaper-copy',
+            source: this._layers[index]?.layer ?? null,
+            reactive: false,
+        });
+        if (kind === 'overview') {
+            const box = new Clutter.Actor({
+                layout_manager: new CoverLayout(monitor, this._info.image),
+                x_expand: true,
+                y_expand: true,
+                reactive: false,
+            });
+            box.add_child(clone);
+            parent.add_child(box);
+            clone.connect('destroy', () => box.destroy());
+        } else {
+            parent.add_child(clone);
+        }
+        parent._beslintuMirror = clone;
+        const rec = {clone, parent, index, kind};
+        this._mirrors.add(rec);
+        clone.connect('destroy', () => {
+            this._mirrors?.delete(rec);
+            delete parent._beslintuMirror;
+            if (kind === 'switch')
+                this._queue();
+        });
+        if (kind === 'switch')
+            this._queue();
+    }
+
+    // While a switch's copies exist (or the overview is open), every
+    // workspace's wallpaper can be seen.
+    _switching() {
+        return [...this._mirrors ?? []].some(r => r.kind === 'switch');
     }
 
     _watch(bus, name, path, iface, prop, set) {
@@ -247,7 +369,7 @@ export default class LivingWallpaper extends Extension {
             wallpaper,
             options: this._bg.get_string('picture-options'),
             lookalike: this._lookalike.get(path) === true,
-            overview: Main.overview.visible,
+            overview: Main.overview.visible || this._switching(),
             locked: Main.sessionMode.isLocked || !!Main.screenShield?.active || !!Main.screenShield?.locked,
             ...this._power,
         };
@@ -334,6 +456,8 @@ export default class LivingWallpaper extends Extension {
             this._layers.push({layer, copies, stars, rim, monitor: m, t: 0, mode: 'stopped'});
         }
         this._raise();
+        for (const r of this._mirrors)
+            r.clone.source = this._layers[r.index]?.layer ?? null;
         this._last = GLib.get_monotonic_time() / 1000;
         this._draw();
     }
@@ -830,6 +954,8 @@ export default class LivingWallpaper extends Extension {
     }
 
     _clear() {
+        for (const r of this._mirrors ?? [])
+            r.clone.source = null;
         for (const {layer} of this._layers)
             layer.destroy();
         this._layers = [];
@@ -866,6 +992,15 @@ export default class LivingWallpaper extends Extension {
             obj.disconnect(id);
         this._signals = [];
         this._bg = this._iface = this._info = null;
+        for (const [proto, name, orig] of this._patches)
+            proto[name] = orig;
+        this._patches = [];
+        const mirrors = [...this._mirrors];
+        this._mirrors = null;
+        for (const r of mirrors) {
+            r.clone.destroy();
+            delete r.parent._beslintuMirror;
+        }
         this._stars = this._starContents = this._starSheet = this._arcs = null;
         this._sheets = null;
     }

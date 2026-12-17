@@ -464,3 +464,6 @@ Running Steam games and installed Windows programs showed in the dock as a gear 
 
 ## 0071: Installers' desktop shortcuts show on the desktop
 A Windows installer's desktop shortcut lands in the prefix's `users/*/Desktop`, which nobody sees. run-windows' sync turns each into a trusted launcher in the real desktop folder, once: one the user deletes stays deleted (names placed are kept in the prefix), a file of the user's own is left alone, and it goes when the program's shortcut goes. The sync also runs at login, so programs installed before this get their icons too.
+
+## 0072: The living wallpaper keeps moving in swipes and the overview
+A workspace swipe and the overview draw GNOME's own still copies of the background over the desktop, so the wallpaper jumped to the plain picture (other stars, other corona) mid-gesture. The extension now puts a live `Clutter.Clone` of each screen's layer over those backgrounds (zoomed into the overview's box like the picture, so the sun stays round), and while a switch or the overview shows, every screen runs, a covered one too. This replaces story 18's "stopped in the overview": the wallpaper is plainly visible there.

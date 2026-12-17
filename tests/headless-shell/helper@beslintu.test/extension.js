@@ -1156,8 +1156,19 @@ export default class X {
             check('window back to normal size', true);
         });
         at(24000, () => cover()?.delete(global.get_current_time()));
+        // the overview shows the wallpaper (in each workspace), so it runs
+        // there, with a live copy of the layer over the overview's background
+        const copies = root => {
+            const out = [];
+            const walk = a => (a.name === 'beslintu-living-wallpaper-copy' ? out.push(a) : a.get_children().forEach(walk));
+            walk(root);
+            return out;
+        };
         at(25000, () => Main.overview.show());
-        at(26500, () => check('overview', false));
+        at(26500, () => check('overview', true));
+        at(27300, () => note(`overview has a live copy: ${copies(Main.layoutManager.overviewGroup)
+            .some(c => c.source?.name === 'beslintu-living-wallpaper' && c.mapped)}`));
+        at(27350, () => shot('overview'));
         at(27500, () => Main.overview.hide());
         at(29000, () => check('overview closed', true));
         at(30000, () => Main.screenShield.lock(false));
@@ -1429,7 +1440,39 @@ export default class X {
             note(`  processor: ${(onMs / 10).toFixed(0)} ms a second with the wallpaper, ${(offMs / 10).toFixed(0)} without; its frame code ${(jsMs / 10).toFixed(1)} ms a second over ${frames} frames`);
             Main.extensionManager.enableExtension(UUID);
         });
-        at(87000, () => shot('done'));
+        // A workspace switch (a three-finger swipe sideways) draws its own
+        // background over the desktop: it holds a live copy of the layer, so
+        // the screen looks the same as the swipe starts and keeps moving
+        // (also after the extension was turned off and on, just above).
+        const wsAnim = Main.wm._workspaceAnimation, tracker = {orientation: 0, confirmSwipe() {}};
+        let swipeAngle = null;
+        at(87000, () => shot('desk'));
+        at(87500, () => {
+            wsAnim._switchWorkspaceBegin(tracker, Main.layoutManager.primaryIndex);
+            swipeAngle = angle();
+        });
+        at(88200, () => {
+            const c = copies(Main.uiGroup).filter(a => a.source?.name === 'beslintu-living-wallpaper' && a.mapped);
+            note(`swipe has a live copy: ${c.length > 0}`);
+            note(`swipe: ${!!live()?._timer && angle() !== swipeAngle ? 'runs' : 'WRONG'}`);
+            shot('swipe');
+        });
+        at(88900, () => {
+            const desk = read('desk'), sw = read('swipe');
+            const l = live()?._layers[0], cp = l?.copies[0];
+            const box = cp ? {x: Math.floor(l.layer.x + cp.x), y: Math.floor(l.layer.y + cp.y), w: Math.ceil(cp.width), h: Math.ceil(cp.height)} : {x: 0, y: 0, w: 0, h: 0};
+            // the corona moves meanwhile: compare the whole screen outside it,
+            // where only the twinkling stars may differ a little
+            const all = diff(desk, sw, {x: 0, y: Main.panel.height + 1, w: desk.w, h: desk.h}, 40);
+            const inSun = diff(desk, sw, box, 40);
+            note(`  swipe vs desktop: ${all - inSun} px differ outside the sun, ${inSun} in its square`);
+            note(`swipe looks like the desktop: ${all - inSun < desk.w * desk.h / 500}`);
+            wsAnim._switchWorkspaceEnd(tracker, 100, wsAnim._switchData?.baseMonitorGroup.progress ?? 0);
+        });
+        at(90000, () => {
+            note(`swipe over, copies gone: ${!wsAnim._switchData && !live()?._switching()}`);
+            shot('done');
+        });
     }
 
     disable() {}

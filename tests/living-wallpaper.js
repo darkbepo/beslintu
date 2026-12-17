@@ -52,7 +52,9 @@ const ON = {wallpaper: ECL, options: 'zoom'};
 check('layer shows on the eclipse', M.shows(ON), true);
 check('no layer when off or on another wallpaper', [M.shows({...ON, enabled: false}), M.shows({...ON, wallpaper: OTHER})], [false, false]);
 check('a covered screen stops', M.mode({...ON, covered: true}), 'stopped');
-check('the overview stops', M.mode({...ON, overview: true}), 'stopped');
+check('the overview runs', M.mode({...ON, overview: true}), 'full');
+check('the overview or a workspace switch runs a covered screen too', M.mode({...ON, overview: true, covered: true}), 'full');
+check('the overview on the lock screen stops', M.mode({...ON, overview: true, locked: true}), 'stopped');
 check('the screen shield / lock screen stops', M.mode({...ON, locked: true}), 'stopped');
 check('a blanked screen stops', M.mode({...ON, blanked: true}), 'stopped');
 check('on battery: slow', M.mode({...ON, onBattery: true}), 'slow');
@@ -61,7 +63,18 @@ check('balanced and performance run', [M.mode({...ON, profile: 'balanced'}), M.m
 check('no power service (null) runs', M.mode({...ON, onBattery: null, profile: null}), 'full');
 check('off beats battery', M.mode({...ON, enabled: false, onBattery: true}), 'stopped');
 check('maximized on one of two screens stops only that one', M.screenModes(ON, [true, false]), ['stopped', 'full']);
-check('the overview stops both screens', M.screenModes({...ON, overview: true}, [false, false]), ['stopped', 'stopped']);
+check('the overview runs both screens, covered or not', M.screenModes({...ON, overview: true}, [true, false]), ['full', 'full']);
+// the overview's background is the picture zoomed into its own box: the copy
+// keeps its shape (a 1280x800 screen, a 1920x1080 picture, a wide 1227x578 box)
+{
+    const scr = {x: 0, y: 0, width: 1280, height: 800}, img = [1920, 1080];
+    check('copy in the same box is the layer itself', M.coverCopy(scr, img, 1280, 800), {x: 0, y: 0, width: 1280, height: 800});
+    const c = M.coverCopy(scr, img, 1227, 578);
+    // (it may not reach the box's sides: there GNOME's own picture shows)
+    check('copy in a wider box: evenly scaled, centred', [near(c.width / c.height, 1.6), near(c.x + c.width / 2, 613.5), near(c.y + c.height / 2, 289)],
+        [true, true, true]);
+    check('picture at the same scale as GNOME zooms it', near(c.width / 1280 * Math.max(1280 / 1920, 800 / 1080), Math.max(1227 / 1920, 578 / 1080)), true);
+}
 check('battery slows both screens', M.screenModes({...ON, onBattery: true}, [false, true]), ['slow', 'stopped']);
 check('timer rate: 20 on power, 12 on battery, the faster screen wins', [M.rate(['full', 'stopped']), M.rate(['slow', 'slow']), M.rate(['slow', 'full'])], [20, 12, 20]);
 check('no timer when every screen is stopped (or none)', [M.rate(['stopped', 'stopped']), M.rate([])], [0, 0]);

@@ -64,9 +64,11 @@
 #             matches the still picture, the corona moves, the stars twinkle
 #             without moving, nothing else changes, the black disc stays black; another wallpaper
 #             removes the layer, a copy of the eclipse in another file and
-#             the eclipse itself bring it back. A maximized window, the
-#             overview and the lock screen stop it (no timer, nothing moves);
-#             it runs again after each, without a jump. The debug hook starts a
+#             the eclipse itself bring it back. A maximized window and the
+#             lock screen stop it (no timer, nothing moves); it runs again
+#             after each, without a jump. The overview and a workspace swipe
+#             show a live copy of it and keep it running; the swipe's first
+#             frame looks like the desktop. The debug hook starts a
 #             shooting star: seen in open sky at 30 fps, then back to 10; a
 #             ship (steady, no blinking) and a nova, each seen in open sky;
 #             a black hole forming, full, without its lens, and gone; the
@@ -281,7 +283,7 @@ EOS
                grep -qE "^nova seen: true" "$OUT/helper.txt" &&
                grep -qE "^stars round a nova brighten after its flash: true" "$OUT/helper.txt" &&
                ( for w in "empty desktop: runs" "cover window: true" "normal-size window: runs" "maximized window: stopped" \
-                 "resumes without a jump: true" "window back to normal size: runs" "overview: stopped" "overview closed: runs" \
+                 "resumes without a jump: true" "window back to normal size: runs" "overview: runs" "overview has a live copy: true" "overview closed: runs" "swipe has a live copy: true" "swipe: runs" "swipe looks like the desktop: true" "swipe over, copies gone: true" \
                  "lock screen: stopped" "unlocked: runs" "stars twinkle: true" "ring bends: true" "the disc stays a circle: true" "stars are drawn where they drift to: true" "stars drift at their speed: true" "drifting stars stay in the sky: true" "drifted stars are drawn there: true" \
                  "debug hook starts a shooting star: true" "frame rate while it flies: 30" "shooting star only in open sky: true" \
                  "after it: event gone, frame rate 12" "debug hook starts a ship: true" "frame rate while it drifts: 30" \
@@ -380,7 +382,7 @@ if [ "$SCENARIO" = keyboard ]; then
   echo "keyboard-visible=$(gsettings get org.gnome.shell.extensions.gjsosk.indicator keyboard-visible)" > "$OUT/result.txt"
   sleep 6
 else
-  N=60; [ "$SCENARIO" = lock ] && N=75; [ "$SCENARIO" = wallpaper ] && N=90
+  N=60; [ "$SCENARIO" = lock ] && N=75; [ "$SCENARIO" = wallpaper ] && N=100
   for i in $(seq $N); do [ -s "$OUT/after.png" ] && { [ "$SCENARIO" = keyboard ] || [ -s "$OUT/done.png" ]; } && break; sleep 1; done; sleep 1
 fi
 kill $P; wait $P || true

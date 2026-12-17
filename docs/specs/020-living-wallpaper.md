@@ -82,7 +82,7 @@ round 2 had to be looked for to be noticed):
 15. As a user working in a maximized or full-screen window, I want it to stop, so that it costs nothing while I can't see it.
 16. As a gamer, I want it to stop while a full-screen game runs, so that the GPU is all the game's.
 17. As a user with several screens, I want each screen to animate only while its desktop is visible, so that a maximized window on one screen stops only that screen.
-18. As a user in the overview or on the lock screen, I want it stopped, so that it never animates behind a dimmed or hidden desktop.
+18. As a user on the lock screen, I want it stopped, so that it never animates behind a hidden desktop. (The overview and workspace swipes now show it moving: decision 0072.)
 19. As a user who picked another wallpaper, I want nothing to change, so that my choice is respected.
 20. As a user who doesn't like it, I want to turn it off and have that stick, so that I get the still picture back.
 21. As a user with desktop icons and the status card, I want the animation behind them, so that icons and cards stay on top and clickable.

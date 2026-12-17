@@ -386,9 +386,13 @@ receives them as ordinary system updates.
   above GNOME's background actors, below DING and the cards; the GPU only
   turns and fades them, so only the square around the sun is redrawn. The
   copies fade in over 3 s, so the first frame is the still picture. A screen
-  whose desktop a maximized or full-screen window hides stops; the overview,
-  the screen shield, a blanked screen (Mutter's PowerSaveMode) and the power
-  saver profile stop every screen; on battery (UPower) it runs at 12 frames a
+  whose desktop a maximized or full-screen window hides stops; the screen
+  shield, a blanked screen (Mutter's PowerSaveMode) and the power
+  saver profile stop every screen. The overview and a workspace switch (a
+  three-finger swipe) draw their own still backgrounds: each gets a live
+  `Clutter.Clone` of its screen's layer (in the overview zoomed into its box as
+  GNOME zooms the picture, `coverCopy`), and while one shows every screen
+  runs; on battery (UPower) it runs at 12 frames a
   second and the events come half as often (5 made the corona jerk; each
   frame a second costs about 0.04 W on this laptop, so 20 was over 0.5 W). All stopped means no timer at all; each screen's clock moves only
   while it runs, so it carries on without a jump. Changes are read from Shell
