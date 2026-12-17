@@ -76,7 +76,7 @@ The fixed driver only fits the exact Proton build it was compiled from.
       Wayland settings (tested)
 - [x] windows-prefs: DPI from the scale, fonts, wrapped values (tested)
 - [x] The 32-bit driver carries the same fix (a 32-bit program's menus work)
-- [ ] The rebuild watch shows on manly-nvme and lights for a test pin that is
+- [x] The rebuild watch shows on manly-nvme and lights for a test pin that is
       behind
 - [ ] Windows programs show their own icon in the dock, not a gear
 - [x] Docs: DESIGN, DECISIONS, how to rebuild the fix for a new Proton
