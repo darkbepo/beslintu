@@ -102,3 +102,4 @@ Ejecting it in Files takes it away.
   drive (type 5) by itself, so `run-windows` needs no change for that.
 
 ## Comments
+- 2026-12-18 (Claude Code): Released as 2026.12.18.1 (ALL PASSED) and installed on this laptop: .cue opens with open-disc. Waiting for the owner's checks after logging out and in.
