@@ -100,7 +100,7 @@ Description: Beslintu desktop look
 
 Package: beslintu-portable
 Architecture: all
-Depends: ${misc:Depends}, beslintu-base (= ${binary:Version})
+Depends: ${misc:Depends}, beslintu-base (= ${binary:Version}), git, python3
 Recommends: openssh-client
 Description: Beslintu for USB-disk installs
  For a Beslintu system that runs from an external disk and boots on many

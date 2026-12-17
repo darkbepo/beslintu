@@ -56,8 +56,8 @@ The fixed driver only fits the exact Proton build it was compiled from.
   `winewayland.so` (32-bit programs use the latter), each with its checksum.
 - The patch is offered upstream (Wine/GE) so pinning can end some day.
 - **Rebuild watch on the dev PC** (owner, 2026-12-17). A GNOME top-bar
-  indicator on manly-nvme only (a dev tool in `tools/`, not in any package)
-  checks GE-Proton's releases daily against the pinned tag. No dot: up to
+  indicator on the dev disk only (in `beslintu-portable`, like the SSH card)
+  checks GE-Proton's releases every 6 hours against the pinned tag. No dot: up to
   date. Amber: 3 or more GE releases behind. Red: a newer release changes
   Wine's Wayland driver (`dlls/winewayland.drv`, compared through GE's wine
   submodule) or moves to a new Proton/Wine base. Clicking shows the pinned and

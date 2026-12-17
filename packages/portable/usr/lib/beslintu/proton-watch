@@ -1,0 +1,157 @@
+#!/usr/bin/python3
+"""proton-watch: is a newer GE-Proton worth rebuilding Beslintu's Wayland fix
+for? (spec 026; dev disk only, shown by the proton-watch top-bar item.)
+
+Beslintu pins Proton to the GE-Proton tag its fixed winewayland.so was built
+for (/usr/lib/beslintu/games/proton-fix/manifest). This compares that tag
+with GE's newer releases and prints one JSON object:
+
+  level     "ok" | "amber" | "red" | "unknown"
+  pinned, newest, behind (newer releases), reasons (sentences, red first),
+  releases  [{tag, url, date, notes}] newest first, checked (ISO time), error
+
+Red: a newer release changes Wine's Wayland driver (dlls/winewayland.drv in
+GE's wine submodule) or GE's own Wayland patches, or moves to a new Proton
+base (11 -> 12). Amber: 3 or more releases behind. GitHub's API isn't used
+(some networks refuse it): releases come from the Atom feed, changes from
+git fetches of file lists only (no file contents), kept in ~/.cache.
+"""
+import datetime
+import html
+import json
+import os
+import re
+import subprocess
+import sys
+import urllib.request
+
+GE = os.environ.get("BESLINTU_GE_REPO", "https://github.com/GloriousEggroll/proton-ge-custom")
+MANIFEST = os.environ.get("BESLINTU_PROTON_FIX_MANIFEST", "/usr/lib/beslintu/games/proton-fix/manifest")
+CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "beslintu", "proton-watch")
+AMBER_BEHIND = 3
+WAYLAND_DIR = "dlls/winewayland.drv"
+
+
+def pinned_tag():
+    try:
+        for line in open(MANIFEST):
+            if line.startswith("tag "):
+                return line.split()[1]
+    except OSError:
+        pass
+    return None
+
+
+def releases():
+    """[{tag, url, date, notes}] from the releases feed, newest first."""
+    req = urllib.request.Request(GE + "/releases.atom", headers={"User-Agent": "beslintu-proton-watch"})
+    feed = urllib.request.urlopen(req, timeout=30).read().decode("utf-8", "replace")
+    out = []
+    for entry in re.findall(r"<entry>(.*?)</entry>", feed, re.S):
+        link = re.search(r'<link [^>]*href="([^"]+/releases/tag/([^"]+))"', entry)
+        if not link:
+            continue
+        date = re.search(r"<updated>([^<]+)</updated>", entry)
+        content = re.search(r"<content[^>]*>(.*?)</content>", entry, re.S)
+        notes = html.unescape(content.group(1)) if content else ""
+        notes = re.sub(r"<[^>]+>", " ", html.unescape(notes))
+        notes = re.sub(r"\s+", " ", notes).strip()
+        out.append({"tag": html.unescape(link.group(2)), "url": html.unescape(link.group(1)),
+                    "date": date.group(1)[:10] if date else "", "notes": notes[:600]})
+    return out
+
+
+def version(tag):
+    m = re.match(r"GE-Proton(\d+)-(\d+)", tag or "")
+    return (int(m.group(1)), int(m.group(2))) if m else None
+
+
+def git(*args):
+    return subprocess.run(["git", "-C", os.path.join(CACHE, "git"), *args], capture_output=True,
+                          text=True, timeout=300, check=True).stdout.strip()
+
+
+def fetch(url, ref):
+    """File lists (trees, no contents) of one ref, once."""
+    os.makedirs(CACHE, exist_ok=True)
+    if not os.path.isdir(os.path.join(CACHE, "git")):
+        subprocess.run(["git", "init", "-q", "--bare", os.path.join(CACHE, "git")], check=True)
+    if ref.startswith("refs/"):
+        local = ref.replace("refs/tags/", "refs/ge/")
+        try:
+            return git("rev-parse", local)
+        except subprocess.CalledProcessError:
+            git("fetch", "-q", "--depth", "1", "--filter=blob:none", url, f"+{ref}:{local}")
+            return git("rev-parse", local)
+    try:
+        git("cat-file", "-e", ref)
+    except subprocess.CalledProcessError:
+        git("fetch", "-q", "--depth", "1", "--filter=blob:none", url, ref)
+    return ref
+
+
+def tree(commit, path):
+    try:
+        return git("rev-parse", f"{commit}:{path}")
+    except subprocess.CalledProcessError:
+        return None
+
+
+def changes(pinned, newest):
+    """Reasons for red between two GE tags, from their file lists."""
+    reasons = []
+    a, b = fetch(GE, f"refs/tags/{pinned}"), fetch(GE, f"refs/tags/{newest}")
+    wa, wb = git("ls-tree", a, "wine").split(), git("ls-tree", b, "wine").split()
+    if wa and wb and wa[2] != wb[2]:
+        wine = os.environ.get("BESLINTU_WINE_REPO", "https://github.com/ValveSoftware/wine")
+        if tree(fetch(wine, wa[2]), WAYLAND_DIR) != tree(fetch(wine, wb[2]), WAYLAND_DIR):
+            reasons.append("Wine's Wayland driver changed, where the fix lives")
+    ge = [f for f in git("diff", "--name-only", a, b).splitlines() if "wayland" in f.lower()]
+    if ge:
+        reasons.append(f"GE's Wayland patches changed ({len(ge)} file{'s' if len(ge) > 1 else ''})")
+    return reasons
+
+
+def check():
+    pinned = pinned_tag()
+    result = {"pinned": pinned, "checked": datetime.datetime.now().isoformat(timespec="minutes")}
+    if not pinned:
+        return dict(result, level="unknown", error="No pinned Proton: the games package has no fix manifest")
+    rels = [r for r in releases() if version(r["tag"])]
+    tags = [r["tag"] for r in rels]
+    newer = rels[:tags.index(pinned)] if pinned in tags else [r for r in rels if version(r["tag"]) > version(pinned)]
+    result.update(newest=rels[0]["tag"] if rels else pinned, behind=len(newer), releases=newer)
+    red, amber = [], []
+    if newer:
+        if max(version(r["tag"])[0] for r in newer) > version(pinned)[0]:
+            red.append(f"A new Proton base: {newer[0]['tag']}")
+        try:
+            red += changes(pinned, newer[0]["tag"])
+        except (subprocess.SubprocessError, OSError, IndexError) as e:
+            amber.append(f"Couldn't compare the code: {e}")
+    if len(newer) >= AMBER_BEHIND:
+        amber.append(f"{len(newer)} GE releases behind")
+    level = "red" if red else "amber" if amber else "ok"
+    return dict(result, level=level, reasons=red + amber)
+
+
+def main():
+    try:
+        result = check()
+    except Exception as e:  # offline, GitHub down: say so, keep the last answer
+        result = {"level": "unknown", "error": f"Couldn't check: {e}", "pinned": pinned_tag()}
+        try:
+            last = json.load(open(os.path.join(CACHE, "last.json")))
+            result = dict(last, error=result["error"])
+        except (OSError, ValueError):
+            pass
+    else:
+        os.makedirs(CACHE, exist_ok=True)
+        with open(os.path.join(CACHE, "last.json"), "w") as f:
+            json.dump(result, f)
+    print(json.dumps(result))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

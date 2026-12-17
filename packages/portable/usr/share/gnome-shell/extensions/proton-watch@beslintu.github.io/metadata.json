@@ -1,0 +1,7 @@
+{
+  "uuid": "proton-watch@beslintu.github.io",
+  "name": "Beslintu Proton watch",
+  "description": "Dev disk only. A top-bar item that says when a newer GE-Proton is worth rebuilding Beslintu's Wayland fix for: amber when 3 or more releases behind, red when Wine's Wayland driver, GE's Wayland patches or the Proton base changed.",
+  "shell-version": ["50"],
+  "url": "https://github.com/darkbepo/beslintu"
+}
