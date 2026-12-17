@@ -16,5 +16,12 @@ if [ "$1" = configure ]; then
       --add /usr/share/applications/$f.desktop
   done
 fi
+# Proton moved out of /usr (Steam's container won't use it there). Move a
+# copy left in the old place now, so Windows programs work again with this
+# update, not only after the helper's next daily run. A rename, no download.
+if [ "$1" = configure ] && [ -d /usr/lib/beslintu/proton ] && [ ! -e /var/lib/beslintu/proton ]; then
+  mkdir -p /var/lib/beslintu
+  mv /usr/lib/beslintu/proton /var/lib/beslintu/proton || true
+fi
 #DEBHELPER#
 exit 0

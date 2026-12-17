@@ -447,6 +447,10 @@ if [ "$(readlink /var/lib/beslintu/proton/current)" = GE-Proton11-2 ] && test -x
    && grep -q "proton moved to /var/lib/beslintu/proton" <<<"$OUT" && grep -q "proton GE-Proton11-2 is up to date" <<<"$OUT"; then
   pass "Proton from the old place (/usr) is moved to /var/lib, not downloaded again"
 else fail "Proton from the old place (/usr) is moved to /var/lib, not downloaded again"; grep proton <<<"$OUT"; fi
+# The update itself moves it too, so programs work before the helper's next run.
+mv /var/lib/beslintu/proton /usr/lib/beslintu/proton
+dpkg-reconfigure -fnoninteractive beslintu-games >/dev/null 2>&1
+check "the games update moves Proton out of /usr at once" bash -c 'test -x /var/lib/beslintu/proton/current/proton && ! test -e /usr/lib/beslintu/proton'
 check "Windows programs run with the Proton outside /usr" grep -q '"/var/lib/beslintu/proton/current"' /usr/lib/beslintu/run-windows
 OUT=$(HEROIC_REPO=http://127.0.0.1:9/x UMU_REPO=http://127.0.0.1:9/x PROTON_REPO=http://127.0.0.1:9/x $HELPER 2>&1); RC=$?
 if [ $RC -eq 0 ] && [ "$(grep -c 'no answer from GitHub' <<<"$OUT")" -ge 3 ]; then pass "games: exits 0 when GitHub can't be reached"
