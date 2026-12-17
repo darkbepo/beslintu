@@ -34,6 +34,9 @@ FONTS_VERSION = "1"
 PROTON = os.environ.get("BESLINTU_PROTON", "/var/lib/beslintu/proton/current")
 FONT = "Ubuntu Sans"
 FONT_POINTS = 9
+# Wine's Notepad starts in the bitmap "System" font, 7-8 pt at 120 DPI;
+# Windows 11's starts in Consolas 11 pt. Kept once the user picks another.
+NOTEPAD_FONT = ("Ubuntu Sans Mono", 11)
 WINDOW_FONTS = ("CaptionFont", "IconFont", "MenuFont", "MessageFont", "SmCaptionFont", "StatusFont")
 
 YARU = {
@@ -249,6 +252,9 @@ def apply(prefix, dpi, scheme):
         new = set_values(new, r"Control Panel\Colors", {k: f'"{v}"' for k, v in YARU[scheme].items()})
         new = set_values(new, r"Software\Microsoft\Windows\CurrentVersion\ThemeManager", {"ThemeActive": '"0"'})
         new = set_values(new, r"Software\Beslintu", {"Look": look})
+    if get_value(new, r"Software\Microsoft\Notepad", "lfFaceName") in (None, '"System"'):
+        new = set_values(new, r"Software\Microsoft\Notepad", {
+            "lfFaceName": f'"{NOTEPAD_FONT[0]}"', "iPointSize": f"dword:{NOTEPAD_FONT[1] * 10:08x}"})
     fonts = f'"{FONTS_VERSION}-{dpi}"'
     if dpi and get_value(new, r"Software\Beslintu", "Fonts") != fonts:
         new = set_values(new, r"Control Panel\Desktop\WindowMetrics",

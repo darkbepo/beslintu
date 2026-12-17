@@ -106,6 +106,9 @@ check("MS Shell Dlg (2) are Ubuntu Sans",
       and W.get_value(system, r"Software\Microsoft\Windows NT\CurrentVersion\FontSubstitutes", "MS Shell Dlg 2") == '"Ubuntu Sans"')
 check("other substitutes kept",
       W.get_value(system, r"Software\Microsoft\Windows NT\CurrentVersion\FontSubstitutes", "Times") == '"Times New Roman"')
+check("Notepad starts in Ubuntu Sans Mono 11 pt, not Wine's bitmap System font",
+      W.get_value(user, r"Software\Microsoft\Notepad", "lfFaceName") == '"Ubuntu Sans Mono"'
+      and W.get_value(user, r"Software\Microsoft\Notepad", "iPointSize") == "dword:0000006e")
 check("second run: up to date", W.apply(p, 120, "dark") == "up to date")
 
 # The user's own font is kept until the DPI changes.
@@ -115,6 +118,23 @@ check("a user's own menu font: up to date", W.apply(p, 120, "dark") == "up to da
 check("a new DPI: updated", W.apply(p, 96, "dark") == "updated")
 user = open(f"{p}/pfx/user.reg").read()
 check("fonts follow the new DPI (12 px at 96)", font_height(user, "MenuFont")[:2] == (-12, "Ubuntu Sans"))
+
+# Notepad saves Wine's default back on exit; that isn't a choice.
+own = W.set_values(user, r"Software\Microsoft\Notepad", {"lfFaceName": '"System"', "iPointSize": "dword:00000048"})
+open(f"{p}/pfx/user.reg", "w").write(own)
+W.apply(p, 120, "dark")
+user = open(f"{p}/pfx/user.reg").read()
+check("Wine's System font saved by Notepad is replaced",
+      W.get_value(user, r"Software\Microsoft\Notepad", "lfFaceName") == '"Ubuntu Sans Mono"'
+      and W.get_value(user, r"Software\Microsoft\Notepad", "iPointSize") == "dword:0000006e")
+# A font the user picked in Notepad stays, also when the DPI changes.
+own = W.set_values(user, r"Software\Microsoft\Notepad", {"lfFaceName": '"Courier New"', "iPointSize": "dword:00000078"})
+open(f"{p}/pfx/user.reg", "w").write(own)
+W.apply(p, 120, "dark")
+user = open(f"{p}/pfx/user.reg").read()
+check("the user's own Notepad font is kept",
+      W.get_value(user, r"Software\Microsoft\Notepad", "lfFaceName") == '"Courier New"'
+      and W.get_value(user, r"Software\Microsoft\Notepad", "iPointSize") == "dword:00000078")
 
 # No DPI known: fonts and DPI untouched.
 p = prefix()
