@@ -8,6 +8,10 @@
 #   handheld limit battery|plugged WATTS  Manual's power limit for that source
 #   handheld fan-curve T:P,T:P,...        Manual's fan curve (°C : %)
 #   handheld boost on|off                 CPU boost, in every mode
+#   handheld profile save NAME            a profile (spec 027): Manual's limits,
+#   handheld profile use NAME             fan curve and boost under a name; use
+#   handheld profile rename OLD NEW       turns Manual on with them, and later
+#   handheld profile delete NAME          changes go into the chosen one
 #   handheld gpu-memory VALUE             asus-armoury's apu_mem, from the next boot
 #   handheld reapply                      at boot, on charger change, after sleep
 #
@@ -34,7 +38,11 @@ POINTS = 8                         # the driver's points per fan
 DEFAULT_CURVE = [[30, 10], [45, 15], [55, 25], [62, 35], [68, 45], [74, 60], [80, 80], [85, 100]]
 DEFAULTS = {'manual': False, 'limit': {'battery': 15, 'plugged': 25},
             'fan_curve': DEFAULT_CURVE, 'boost': None, 'profile_before': None,
-            'gpu_memory_set': None, 'range': {'battery': None, 'plugged': None}}
+            'gpu_memory_set': None, 'range': {'battery': None, 'plugged': None},
+            'profiles': {}, 'profile': None}
+# Profiles (spec 027): named sets of Manual's settings.
+KEPT = ('limit', 'fan_curve', 'boost')
+MAX_PROFILES = 10
 
 
 class Refused(Exception):
@@ -210,6 +218,8 @@ def status(s):
         'fan_curve_available': bool(fans(hw)),
         'fan': 'custom' if any(read(f'{hw}/pwm{n}_enable') == '1' for n in fans(hw)) else 'firmware',
         'boost': None if boost is None else boost == '1',
+        'profiles': sorted(s['profiles'], key=str.casefold),
+        'profile': s['profile'],
         'gpu_memory': {'current': read(f'{mem}/current_value'), 'choices': choices,
                        'pending': pending['value'] if pending and pending.get('boot') == boot_id() else None},
     }
@@ -276,6 +286,69 @@ def apply_manual(s):
 
 
 # --- Commands ----------------------------------------------------------------------
+def profile_name(name):
+    if not 1 <= len(name) <= 32 or any(ord(c) < 32 or c == '\x7f' for c in name):
+        raise Refused(f'profile: a name is 1-32 characters with no control characters, got {name!r}')
+    return name
+
+
+def known(s, name):
+    if name not in s['profiles']:
+        raise Refused(f'profile: no profile named {name!r}')
+    return name
+
+
+def into_profile(s):
+    """A change while a profile is chosen changes that profile."""
+    if s['profile'] in s['profiles']:
+        s['profiles'][s['profile']] = json.loads(json.dumps({k: s[k] for k in KEPT}))
+
+
+def turn_manual_on(s):
+    if not armoury():
+        raise Refused('no asus-armoury power limits on this machine', 1)
+    if not s['manual']:
+        s['profile_before'] = profile()
+    s['manual'] = True
+    save(s)
+    profile('performance')
+    apply_manual(s)
+
+
+def profile_command(s, rest):
+    if rest[0] == 'save' and len(rest) == 2:
+        name = profile_name(rest[1])
+        if name in s['profiles']:
+            raise Refused(f'profile: {name!r} is already there')
+        if len(s['profiles']) >= MAX_PROFILES:
+            raise Refused(f'profile: at most {MAX_PROFILES} profiles')
+        s['profiles'][name] = None
+        s['profile'] = name
+        into_profile(s)
+        save(s)
+    elif rest[0] == 'use' and len(rest) == 2:
+        name = known(s, rest[1])
+        s.update(json.loads(json.dumps(s['profiles'][name])))
+        s['profile'] = name
+        turn_manual_on(s)
+        apply_boost(s)
+    elif rest[0] == 'rename' and len(rest) == 3:
+        old, new = known(s, rest[1]), profile_name(rest[2])
+        if new in s['profiles'] and new != old:
+            raise Refused(f'profile: {new!r} is already there')
+        s['profiles'] = {new if k == old else k: v for k, v in s['profiles'].items()}
+        if s['profile'] == old:
+            s['profile'] = new
+        save(s)
+    elif rest[0] == 'delete' and len(rest) == 2:
+        del s['profiles'][known(s, rest[1])]
+        if s['profile'] == rest[1]:
+            s['profile'] = None
+        save(s)
+    else:
+        raise Refused('usage: handheld profile save NAME | use NAME | rename OLD NEW | delete NAME')
+
+
 def on_off(v):
     if v not in ('on', 'off'):
         raise Refused(f'expected on or off, got {v!r}')
@@ -284,7 +357,7 @@ def on_off(v):
 
 def main(args):
     if not args:
-        raise Refused('usage: handheld status|manual|limit|fan-curve|boost|gpu-memory|reapply')
+        raise Refused('usage: handheld status|manual|limit|fan-curve|boost|profile|gpu-memory|reapply')
     cmd, rest = args[0], args[1:]
     if cmd == 'status' and not rest and not os.access(os.path.dirname(STATE) if not os.path.isdir(STATE) else STATE, os.W_OK):
         print(json.dumps(status(load()), indent=1))   # not root: look only
@@ -300,14 +373,7 @@ def main(args):
         elif cmd == 'manual' and len(rest) == 1:
             on = on_off(rest[0])
             if on:
-                if not armoury():
-                    raise Refused('no asus-armoury power limits on this machine', 1)
-                if not s['manual']:
-                    s['profile_before'] = profile()
-                s['manual'] = True
-                save(s)
-                profile('performance')
-                apply_manual(s)
+                turn_manual_on(s)
             else:
                 was = s['manual']
                 s['manual'] = False
@@ -329,16 +395,19 @@ def main(args):
             spl = armoury().get(LIMITS[0])
             lo, hi = rng if rng else (spl['min'] if spl else 1, None)
             s['limit'][rest[0]] = max(lo, watts if hi is None else min(hi, watts))
+            into_profile(s)
             save(s)
             if s['manual'] and (rest[0] == 'plugged') == plugged():
                 apply_limits(s)
         elif cmd == 'fan-curve' and len(rest) == 1:
             s['fan_curve'] = safe_curve(parse_curve(rest[0]))
+            into_profile(s)
             save(s)
             if s['manual']:
                 apply_curve(s['fan_curve'])
         elif cmd == 'boost' and len(rest) == 1:
             s['boost'] = on_off(rest[0])
+            into_profile(s)
             save(s)
             apply_boost(s)
         elif cmd == 'gpu-memory' and len(rest) == 1:
@@ -347,6 +416,8 @@ def main(args):
             write(f'{ATTRS}/apu_mem/current_value', rest[0])
             s['gpu_memory_set'] = {'value': rest[0], 'boot': boot_id()}
             save(s)
+        elif cmd == 'profile' and rest:
+            profile_command(s, rest)
         elif cmd == 'reapply' and not rest:
             apply_boost(s)
             if s['manual'] and armoury():

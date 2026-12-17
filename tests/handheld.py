@@ -224,6 +224,44 @@ for args in (("limit", "both", "10"), ("limit", "battery", "x"), ("fan-curve", "
     r = a.run(*args, ok=False)
     check(f"refused: handheld {' '.join(args) or '(nothing)'}", r.returncode == 2)
 
+# --- profiles (spec 027): named sets of Manual's settings -------------------------
+q = Ally(plugged=False)
+check("profiles: none on a new Ally", q.run("status").returncode == 0 and q.status()["profiles"] == [] and q.status()["profile"] is None, q.status())
+q.run("limit", "battery", "10"); q.run("fan-curve", "30:0,60:40,85:100"); q.run("boost", "off")
+check("profile save: the current values under a name, chosen", q.run("profile", "save", "Quiet couch").returncode == 0
+      and q.status()["profiles"] == ["Quiet couch"] and q.status()["profile"] == "Quiet couch", q.status())
+q.run("profile", "save", "Max FPS")
+q.run("limit", "battery", "25"); q.run("limit", "plugged", "30"); q.run("fan-curve", "30:40,85:100"); q.run("boost", "on")
+saved = json.load(open(f"{q.root}/state/state.json"))["profiles"]
+check("a change while a profile is chosen goes into it", saved["Max FPS"]["limit"] == {"battery": 25, "plugged": 30}
+      and saved["Max FPS"]["boost"] is True and saved["Quiet couch"]["limit"]["battery"] == 10, saved)
+q.run("profile", "use", "Quiet couch")
+check("profile use: its limits, fan curve and boost apply, Manual on",
+      q.status()["manual"] and q.attr("ppt_pl1_spl") == 10 and q.fan(1)[0] == 1 and q.fan(1)[1][0][1] == 0
+      and get(f"{q.root}/sys/devices/system/cpu/cpufreq/boost") == "0" and q.profile() == "performance"
+      and q.status()["profile"] == "Quiet couch", (q.status(), q.attr("ppt_pl1_spl"), q.fan(1)))
+check("profile use: the plain values follow it", q.status()["limit"]["battery"] == 10 and q.status()["boost"] is False, q.status())
+q.run("limit", "battery", "25"); q.run("reapply")
+check("reapply puts the chosen profile back (at boot, after sleep)", q.attr("ppt_pl1_spl") == 25)
+q.run("profile", "rename", "Quiet couch", "Couch")
+check("profile rename: kept, still chosen", q.status()["profiles"] == ["Couch", "Max FPS"] and q.status()["profile"] == "Couch", q.status())
+q.run("profile", "delete", "Couch")
+check("profile delete of the chosen one: Manual stays on with its values, no profile",
+      q.status()["profiles"] == ["Max FPS"] and q.status()["profile"] is None and q.status()["manual"] and q.attr("ppt_pl1_spl") == 25, q.status())
+q.run("limit", "battery", "12")
+check("with no profile chosen, a change goes into none", json.load(open(f"{q.root}/state/state.json"))["profiles"]["Max FPS"]["limit"]["battery"] == 25)
+q.run("profile", "use", "Max FPS"); q.run("manual", "off")
+check("manual off: the profile is kept for next time", q.status()["profile"] == "Max FPS" and not q.status()["manual"], q.status())
+for i in range(9):
+    q.run("profile", "save", f"P{i}")
+for args, why in ((("profile", "save", "P10"), "an 11th profile"), (("profile", "save", "P1"), "a name in use"),
+                  (("profile", "save", ""), "an empty name"), (("profile", "save", "x" * 33), "a name over 32 characters"),
+                  (("profile", "save", "a\nb"), "a control character"), (("profile", "use", "Nope"), "using one that isn't there"),
+                  (("profile", "rename", "P1", "P2"), "renaming onto another"), (("profile", "delete", "Nope"), "deleting one that isn't there")):
+    r = q.run(*args, ok=False)
+    check(f"profiles refuse {why}", r.returncode == 2, r.stderr)
+check("profiles: the refusals changed nothing", len(q.status()["profiles"]) == 10, q.status()["profiles"])
+
 # --- not an Ally: harmless -------------------------------------------------------
 n = Ally(fan=False, armoury=False)
 s = json.loads(n.run("status").stdout)
