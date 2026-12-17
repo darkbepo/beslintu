@@ -617,6 +617,15 @@ if [ $RC -eq 0 ]; then pass "helper: $(grep -c '^PASS' <<<"$OUT") tests (limits 
 else fail "handheld helper"; grep '^FAIL' <<<"$OUT"; tail -3 <<<"$OUT"; fi
 check "the person at the Ally changes settings without a password (polkit)" bash -c 'grep -q "<allow_active>yes</allow_active>" /usr/share/polkit-1/actions/org.beslintu.handheld.policy && grep -q "exec.path\">/usr/lib/beslintu/handheld/handheld<" /usr/share/polkit-1/actions/org.beslintu.handheld.policy'
 check "Manual reapplied at boot (unit enabled under graphical.target, not multi-user: no cycle with power-profiles-daemon; only with asus-armoury)" bash -c 'test -L /etc/systemd/system/graphical.target.wants/beslintu-handheld.service && ! test -e /etc/systemd/system/multi-user.target.wants/beslintu-handheld.service && grep -qx "ConditionPathExists=/sys/class/firmware-attributes/asus-armoury" /usr/lib/systemd/system/beslintu-handheld.service'
+# An Ally updated from before: the link under multi-user.target, as debhelper recorded it.
+D=/var/lib/systemd/deb-systemd-helper-enabled
+rm -f /etc/systemd/system/graphical.target.wants/beslintu-handheld.service "$D/graphical.target.wants/beslintu-handheld.service"
+mkdir -p /etc/systemd/system/multi-user.target.wants "$D/multi-user.target.wants"
+ln -sf /usr/lib/systemd/system/beslintu-handheld.service /etc/systemd/system/multi-user.target.wants/beslintu-handheld.service
+touch "$D/multi-user.target.wants/beslintu-handheld.service"
+echo /etc/systemd/system/multi-user.target.wants/beslintu-handheld.service > "$D/beslintu-handheld.service.dsh-also"
+dpkg-reconfigure -fnoninteractive beslintu-handheld >/dev/null 2>&1
+check "an Ally updated from before: the boot step moves to graphical.target, still enabled" bash -c 'test -L /etc/systemd/system/graphical.target.wants/beslintu-handheld.service && ! test -e /etc/systemd/system/multi-user.target.wants/beslintu-handheld.service'
 check "... on charger change (udev) and after sleep" bash -c 'grep -q "beslintu-handheld-reapply.service" /usr/lib/udev/rules.d/90-beslintu-handheld.rules && test -x /usr/lib/systemd/system-sleep/beslintu-handheld && test -e /usr/lib/systemd/system/beslintu-handheld-reapply.service'
 HHX=/usr/share/gnome-shell/extensions/handheld@beslintu.github.io
 check "Power Mode additions installed, support GNOME Shell 50" python3 -c "import json,os,sys; m=json.load(open('$HHX/metadata.json')); sys.exit(not (m['uuid']=='handheld@beslintu.github.io' and '50' in m['shell-version'] and all(os.path.getsize('$HHX/'+f) for f in ['extension.js','menu.js','game.js'])))"

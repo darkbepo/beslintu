@@ -4,8 +4,11 @@ set -e
 # systemd dropped it at every boot (an ordering cycle with
 # power-profiles-daemon); it is wanted by graphical.target now. The old link
 # would keep the cycle, so it goes before debhelper enables the unit again.
-if [ "$1" = configure ]; then
+# Forgetting the old state too makes debhelper enable it as on a new install
+# (a missing link alone reads as "turned off by the admin").
+if [ "$1" = configure ] && [ -L /etc/systemd/system/multi-user.target.wants/beslintu-handheld.service ]; then
   rm -f /etc/systemd/system/multi-user.target.wants/beslintu-handheld.service
+  deb-systemd-helper purge beslintu-handheld.service >/dev/null || true
 fi
 
 #DEBHELPER#
