@@ -521,6 +521,8 @@ OUT=$(python3 /tests/run-windows.py 2>&1); RC=$?
 if [ $RC -eq 0 ]; then pass "runner: $(grep -c '^PASS' <<<"$OUT") tests (what it runs, app-menu entries, notifications)"
 else fail "runner"; grep -A3 '^FAIL' <<<"$OUT"; tail -3 <<<"$OUT"; fi
 check "desktop right-click: Scripts > Run in a window (user-setup links it)" bash -c 'test -x /usr/lib/beslintu/games/run-in-window'
+apt-get install -y -qq gjs >/dev/null 2>&1
+check "a spinner shows while a Windows program loads (extension, turned on at login)" bash -c 'D=/usr/share/gnome-shell/extensions/windows-starting@beslintu.github.io; test -f $D/extension.js && grep -q "\"50\"" $D/metadata.json && gjs -m /tests/windows-starting.js $D | tail -1 | grep -qx "ALL PASSED" && grep -q "enable_once look-setup-19 windows-starting@beslintu.github.io" /usr/lib/beslintu/look-setup'
 OUT=$(python3 /tests/open-disc.py 2>&1); RC=$?
 if [ $RC -eq 0 ]; then pass "disc images: $(grep -c '^PASS' <<<"$OUT") tests (.cue, raw sectors, mount, cleanup)"
 else fail "disc images"; grep -A3 '^FAIL' <<<"$OUT"; tail -3 <<<"$OUT"; fi
@@ -590,7 +592,6 @@ kill $CCD 2>/dev/null; wait $CCD 2>/dev/null
 FANSX=/usr/share/gnome-shell/extensions/fans@beslintu.github.io
 check "Fans menu installed, supports GNOME Shell 50" python3 -c "import json,os,sys; m=json.load(open('$FANSX/metadata.json')); sys.exit(not (m['uuid']=='fans@beslintu.github.io' and '50' in m['shell-version'] and all(os.path.getsize('$FANSX/'+f) for f in ['extension.js','fans.js','icons/fan-symbolic.svg'])))"
 apt-get install -y -qq gjs >/dev/null 2>&1
-check "a spinner shows while a Windows program loads (extension, turned on at login)" bash -c 'D=/usr/share/gnome-shell/extensions/windows-starting@beslintu.github.io; test -f $D/extension.js && grep -q "\"50\"" $D/metadata.json && gjs -m /tests/windows-starting.js $D | tail -1 | grep -qx "ALL PASSED" && grep -q "enable_once look-setup-19 windows-starting@beslintu.github.io" /usr/lib/beslintu/look-setup'
 OUT=$(gjs -m /tests/fans-menu.js $FANSX 2>&1); RC=$?
 if [ $RC -eq 0 ]; then pass "Fans menu logic: $(grep -c '^PASS' <<<"$OUT") gjs tests"
 else fail "Fans menu logic"; grep -A2 '^FAIL' <<<"$OUT"; tail -3 <<<"$OUT"; fi
