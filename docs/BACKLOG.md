@@ -2,6 +2,8 @@
 
 Newest at the top. Format: `- [source, YYYY-MM-DD] item`
 
+- [spec 029, 2026-12-18] Test runs that use their own Windows prefix still write shortcuts into the owner's menu and desktop (run-windows' shortcut watcher). Let a test prefix opt out.
+- [spec 029, 2026-12-18] Smart Install Maker paints its own white panels, so with dark Windows colours (decision 0076) its text is invisible; light colours fixed it. Also blurry at 125% (not DPI-aware). Decide per-program light colours / HIGHDPIAWARE.
 - [Brave WebGPU, 2026-12-17] Check Brave's Vulkan flag (WebGPU, Jellyfin) on the family PC with NVIDIA's driver; if it works, drop the NVIDIA skip in `brave-webgpu` (decision 0075).
 - [spec 020, 2026-12-13] Living wallpaper on the NVIDIA desktop PC: power on vs off (idle, 2 min) and a full-screen game with no frames drawn by it. Skipped in ticket 07.
 - [crash, 2026-12-12] The dev disk (JMicron JMS583 USB enclosure, Samsung 960 EVO) stopped taking writes at 20:18 during a release test plus npm work in Minimap; the PC carried on from memory (the release still reached GitHub), then hung. Same cut-off pattern on 2026-12-10 22:12. No kernel message survives (nothing can be logged once the disk is gone). Candidates: UAS on this bridge (kept on by choice, 001/05), heat or power under heavy writes, cable or port.
