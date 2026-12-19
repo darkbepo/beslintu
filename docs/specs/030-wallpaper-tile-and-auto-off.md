@@ -1,4 +1,4 @@
-# 030: Living wallpaper turns itself off where it slows the PC down
+# 030: Living wallpaper: Off / Normal / Fast tile, and off by itself where it slows the PC down
 
 Status: ready-for-agent
 Blocked by: None
@@ -15,7 +15,10 @@ gnome-shell used 59 % of a core while nobody touched the PC. With the
 wallpaper off, it used 27 %, measured over 10 s on 2026-12-19. That load is
 taken from the browser and every window. The owner wants the wallpaper to turn
 itself off on chips too weak for it, and to keep running where it costs
-nothing noticeable (the owner's Ryzen laptop, the ROG Ally, desktops).
+nothing noticeable (the owner's Ryzen laptop, the ROG Ally, desktops). The
+owner also wants to choose it from the top-right menu: a tile that cycles
+Off, Normal and Fast, where Fast moves a little faster and has events more
+often (owner, 2026-12-19).
 
 ## Solution
 
@@ -42,15 +45,34 @@ resolution and the scaling all count together.
   unplugged, a new resolution or scaling) runs the check again, because the
   cost depends on them. So does the next login (a driver or kernel update may
   change it).
-- **What the user sees.** Only that the picture holds still. One line goes to
+- **Wallpaper tile.** A tile in the top-right menu (Quick Settings), next to
+  Desktop Items, named "Wallpaper". Each click moves on one step: Off, Normal,
+  Fast, then Off again. Its subtitle shows the current step. The choice is
+  stored in a GSettings key (`mode`: `off` | `normal` | `fast`, in the
+  extension's own schema like Desktop Items) and kept across logins.
+  - Normal: as today.
+  - Fast: the corona turns and breathes 1.5 times as fast, the stars drift
+    1.5 times as fast, and events come twice as often (on average every
+    12.5 s instead of 25 s). The frame rate stays the same, so it costs about
+    the same as Normal.
+  - Off: the still eclipse picture, no timer.
+- **The user's choice wins.** As long as the user has never clicked the tile
+  (the key has no user value), the cost check decides: a too-heavy PC counts
+  as Off, and the tile shows Off with the subtitle "Off: too heavy for this
+  PC". Once the user picks a step, that step is kept, including Normal or Fast
+  on a PC the check would turn off, and the check no longer runs.
+- **What the user sees.** On a too-heavy PC, the picture holds still, and the
+  tile says why. One line goes to
   the journal (`living-wallpaper: costs N % of a core here, turned off`), so it
   can be explained.
 
 ## Decisions
 
-- The decision is in the pure `motion.js` (`tooHeavy(running, paused, seconds)`
-  and its threshold `MAX_COST = 0.15`). `mode()` gets a `tooHeavy` input that
-  gives `stopped`, like `profile === 'power-saver'`. Tests in
+- The decisions are in the pure `motion.js`: `tooHeavy(running, paused,
+  seconds)` with its threshold `MAX_COST = 0.15`; `effectiveMode(chosen,
+  tooHeavy)` (the user's step, else Off when too heavy, else Normal);
+  `nextMode()` for the tile's cycle; and the Fast speed and event factors.
+  `mode()` gives `stopped` for Off, like `profile === 'power-saver'`. Tests in
   `tests/living-wallpaper.js`.
 - The measurement (CPU time, idle monitor, pausing the timer, retries) stays
   in `extension.js`, kept small.
@@ -61,7 +83,11 @@ resolution and the scaling all count together.
 ## Acceptance criteria
 
 - [ ] `tests/living-wallpaper.js` covers `tooHeavy` (below, at, above the
-      threshold; zero or negative time) and `mode()` with `tooHeavy`.
+      threshold; zero or negative time), `effectiveMode`, `nextMode`, Fast's
+      speeds and event timing, and `mode()` for Off.
+- [ ] The tile cycles Off, Normal, Fast, Off; the choice survives a logout;
+      on a too-heavy PC with no choice made, it shows "Off: too heavy for
+      this PC", and picking Normal there starts the wallpaper.
 - [ ] `tests/headless-shell/run wallpaper` still passes.
 - [ ] On the NUC, with the extension back on: within about 2 minutes of
       idling, the journal line says it is turned off, and gnome-shell's idle
@@ -72,8 +98,7 @@ resolution and the scaling all count together.
 
 ## Open questions
 
-- Should the user be able to keep it on anyway on a PC where it stops? The
-  proposal is no for now (in `docs/BACKLOG.md`), because there is no UI for
-  the wallpaper's settings yet.
+None. (Keeping it on anyway on a too-heavy PC: answered by the tile, owner
+2026-12-19.)
 
 ## Comments
