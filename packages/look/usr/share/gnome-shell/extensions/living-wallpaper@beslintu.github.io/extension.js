@@ -478,7 +478,8 @@ export default class LivingWallpaper extends Extension {
             const modes = Motion.screenModes(state, this._covered());
             this._layers.forEach((l, i) => (l.mode = modes[i] ?? 'stopped'));
             this._setRate(Motion.rateWith(modes, this._event?.kind));
-            this._checkDue(this._rate === Motion.FPS && !this._event);
+            // events come about every 25 s, so they don't hold the check back
+            this._checkDue(Motion.rate(modes) === Motion.FPS);
         });
     }
 
@@ -495,7 +496,7 @@ export default class LivingWallpaper extends Extension {
     // After every check of the state: start the cost check after a minute of
     // running at full rate, if nothing decided yet; drop a running check when
     // the wallpaper no longer runs at full rate (a window, an event, a step
-    // picked). `full`: running at the full rate, no event.
+    // picked). `full`: running at the full rate (an event may play).
     _checkDue(full) {
         if (this._chosen() !== null || this._heavy !== null || this._tries >= CHECK_TRIES) {
             if (this._cost || this._checkTimer)
@@ -522,6 +523,7 @@ export default class LivingWallpaper extends Extension {
         if (this._checkTimer)
             GLib.source_remove(this._checkTimer);
         this._checkTimer = 0;
+        this._quiet = false;
     }
 
     _later(seconds, fn) {
@@ -534,7 +536,13 @@ export default class LivingWallpaper extends Extension {
     }
 
     _startCheck() {
-        if (this._rate !== Motion.FPS || this._event)
+        if (this._event) {
+            this._later(10, () => this._startCheck());
+            this._quiet = true;   // no new event while it waits for this one to end
+            return;
+        }
+        this._quiet = false;
+        if (this._rate !== Motion.FPS)
             return;   // _sync starts the minute again when it runs
         if (idleMs() < CHECK_IDLE) {
             this._later(CHECK_RETRY, () => this._startCheck());
@@ -569,6 +577,7 @@ export default class LivingWallpaper extends Extension {
         const ok = idleMs() >= c.idle + 2 * Motion.CHECK_SECONDS * 1000 - 1000 &&
             Motion.rate(modes) === Motion.FPS;
         this._cost = null;
+        this._quiet = false;
         if (!ok) {
             this._tries++;
             this._sync();
@@ -587,6 +596,7 @@ export default class LivingWallpaper extends Extension {
         this._clearCheckTimer();
         const wasPaused = this._cost?.paused;
         this._cost = null;
+        this._quiet = false;
         if (retry)
             this._tries++;
         if (wasPaused)
@@ -762,7 +772,7 @@ export default class LivingWallpaper extends Extension {
     _events(dt) {
         const modes = this._layers.map(l => l.mode);
         // no new event while the cost check measures (it would cost more)
-        if (!this._cost) {
+        if (!this._cost && !this._quiet) {
             const out = Motion.schedulerTick(this._sched, dt, modes, Math.random,
                 Object.keys(LivingWallpaper.EVENTS), Motion.pace(this._mode()).events);
             this._sched = out.s;
