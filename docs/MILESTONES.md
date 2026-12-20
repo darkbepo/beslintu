@@ -72,8 +72,8 @@
 
 ## M15: Living wallpaper
 - Goals: G3, G2
-- Done when: the eclipse wallpaper's corona turns, its stars twinkle and rare events show on every Beslintu PC, it stops whenever the desktop is hidden, and on this laptop it costs at most 0.5 W (spec 020; 0.3 W until round 3), on stable.
-- Status: done
+- Done when: the eclipse wallpaper's corona turns, its stars twinkle and rare events show on every Beslintu PC, it stops whenever the desktop is hidden, and on this laptop it costs at most 0.5 W (spec 020; 0.3 W until round 3), and a Wallpaper tile switches it Off / Normal / Fast while it turns itself off on PCs too weak for it (spec 030), on stable.
+- Status: active
 
 ## M16: Just the wallpaper
 - Goals: G3, G2

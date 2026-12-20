@@ -500,3 +500,6 @@ Old games come as `.iso` or `.bin/.cue`, and some installers (Smart Install Make
 
 ## 0083: A top-bar spinner, not a busy pointer, while a Windows program loads
 Some Windows programs show nothing for minutes (an installer unpacking a 400 MB archive). GNOME's startup notification would stop after its own short timeout and can't follow a Wine window, so a small Shell extension shows a spinner until a window of the program's class appears; `run-windows` tells it which programs are starting through files in the runtime dir, which go when the program ends.
+
+## 0084: The living wallpaper measures its own cost and turns off where it is too heavy
+On the owner's NUC (2-core i3, Iris Plus 655, 4K at 250 %) the wallpaper took about 32 % of a core and made the desktop sluggish. Rather than a list of weak chips or a core count, which miss how chip, screen size and scaling add up, it compares the Shell's CPU time running and paused once per login and turns off above 15 % of a core, unless the user picked a step on the new Wallpaper tile (Off / Normal / Fast), which always wins (spec 030).

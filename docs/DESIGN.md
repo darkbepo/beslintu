@@ -450,7 +450,18 @@ receives them as ordinary system updates.
   main thread once per file, matches a grey fingerprint in `corona.json`.
   Another wallpaper or layout removes the layer; any error does too. Desktop session
   only. Decisions in a pure `motion.js` tested with gjs; on by default, turned
-  on once per user by the look login script. `tests/headless-shell/run
+  on once per user by the look login script. A Wallpaper tile in the
+  top-right menu (spec 030, shown only while the eclipse is the wallpaper)
+  cycles Off, Normal and Fast; the step is the `mode` key of
+  `org.gnome.shell.extensions.beslintu-wallpaper`. Off removes the layer; Fast
+  runs every clock 1.5 x as fast and counts the wait for events down twice as
+  fast, at the same frame rate. Until the user picks a step (no user value), a
+  cost check decides: after 60 s at the full rate, with 5 s without input, it
+  reads the Shell's CPU time (`/proc/self/stat`) for 15 s running and 15 s
+  paused (no new events meanwhile); if nobody touched the PC and it still
+  runs, the difference above 15 % of a core turns it off for the login and the
+  tile says "Off (too heavy)". A dropped check is tried again (5 times); a
+  change of screens checks again. One journal line gives the cost. `tests/headless-shell/run
   wallpaper` tests it in a real Shell.
 - Files right-click actions (spec 017, `beslintu-look`): one nautilus-python
   extension, `beslintu-files.py` (English and Danish), adds Copy path (files,
