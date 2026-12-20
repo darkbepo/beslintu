@@ -25,6 +25,13 @@
 //   Main.extensionManager.lookup('living-wallpaper@beslintu.github.io')
 //       .stateObj.startEvent('meteor')   // or 'ship', 'nova', 'hole'
 //
+// Spec 030: a Wallpaper tile in the top-right menu cycles Off, Normal and
+// Fast (faster movement, events twice as often). Until the user picks a step,
+// a cost check decides: once per login (and after a change of screens), while
+// nobody uses the PC, it compares the Shell's CPU time over 15 s running with
+// 15 s paused, and turns the wallpaper off where it costs more than 15 % of a
+// core.
+//
 // Decisions live in motion.js; this file reads settings and screens, places
 // actors and moves them. Any error removes the layer and leaves the still
 // wallpaper.
@@ -41,8 +48,42 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as Workspace from 'resource:///org/gnome/shell/ui/workspace.js';
 import * as WorkspaceAnimation from 'resource:///org/gnome/shell/ui/workspaceAnimation.js';
+import {QuickToggle, SystemIndicator} from 'resource:///org/gnome/shell/ui/quickSettings.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Motion from './motion.js';
+
+const SCHEMA = 'org.gnome.shell.extensions.beslintu-wallpaper';
+const CHECK_AFTER = 60;     // s of running at full rate before the cost check
+const CHECK_RETRY = 30;     // s before trying again (someone used the PC)
+const CHECK_TRIES = 5;      // dropped checks per login (or change of screens)
+const CHECK_IDLE = 5000;    // ms without input before the check starts
+
+// The Shell's own CPU time so far, in ticks (utime + stime).
+function shellTicks() {
+    const [, bytes] = GLib.file_get_contents('/proc/self/stat');
+    const text = new TextDecoder().decode(bytes);
+    const f = text.slice(text.lastIndexOf(')') + 2).split(' ');
+    return Number(f[11]) + Number(f[12]);
+}
+
+function idleMs() {
+    return global.backend.get_core_idle_monitor().get_idletime();
+}
+
+const WallpaperToggle = GObject.registerClass(
+class WallpaperToggle extends QuickToggle {
+    _init(onClick) {
+        super._init({title: 'Wallpaper', iconName: 'preferences-desktop-wallpaper-symbolic', toggleMode: false});
+        this.add_style_class_name('beslintu-wallpaper');
+        this.connect('clicked', onClick);
+    }
+
+    show(t, visible) {
+        this.checked = t.checked;
+        this.subtitle = t.subtitle;
+        this.visible = visible;
+    }
+});
 
 Gio._promisify(Gio.File.prototype, 'read_async');
 Gio._promisify(GdkPixbuf.Pixbuf, 'new_from_stream_at_scale_async', 'new_from_stream_finish');
@@ -190,6 +231,19 @@ export default class LivingWallpaper extends Extension {
         this._iface = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
         const group = Main.layoutManager._backgroundGroup;
         const on = (obj, sig, fn) => this._signals.push([obj, obj.connect(sig, fn)]);
+        // the Wallpaper tile and the cost check (spec 030)
+        this._heavy = null;   // the check's answer this login: true, false or not yet
+        this._tries = 0;
+        this._cost = null;
+        this._checkTimer = 0;
+        this._settings = this.getSettings(SCHEMA);
+        on(this._settings, 'changed::mode', () => this._sync());
+        this._toggle = new WallpaperToggle(() => {
+            this._settings.set_string('mode', Motion.nextMode(this._mode()));
+        });
+        this._indicator = new SystemIndicator();
+        this._indicator.quickSettingsItems.push(this._toggle);
+        Main.panel.statusArea.quickSettings.addExternalIndicator(this._indicator);
         for (const key of ['picture-uri', 'picture-uri-dark', 'picture-options'])
             on(this._bg, `changed::${key}`, () => this._sync());
         on(this._iface, 'changed::color-scheme', () => this._sync());
@@ -367,6 +421,8 @@ export default class LivingWallpaper extends Extension {
             this._check(path);
         return {
             wallpaper,
+            wallpaperMode: this._mode(),
+            measuring: !!this._cost?.paused,
             options: this._bg.get_string('picture-options'),
             lookalike: this._lookalike.get(path) === true,
             overview: Main.overview.visible || this._switching(),
@@ -408,9 +464,13 @@ export default class LivingWallpaper extends Extension {
             return;   // a late answer after disable()
         this._guard(() => {
             const state = this._state();
+            const m = state.wallpaperMode;
+            this._toggle.show(Motion.tile(m, m === 'off' && this._chosen() === null),
+                Motion.shows({...state, wallpaperMode: 'normal'}));
             if (!Motion.shows(state)) {
                 this._stop();
                 this._clear();
+                this._checkDue(false);
                 return;
             }
             if (!this._layers.length)
@@ -418,11 +478,127 @@ export default class LivingWallpaper extends Extension {
             const modes = Motion.screenModes(state, this._covered());
             this._layers.forEach((l, i) => (l.mode = modes[i] ?? 'stopped'));
             this._setRate(Motion.rateWith(modes, this._event?.kind));
+            this._checkDue(this._rate === Motion.FPS && !this._event);
         });
+    }
+
+    // ---- the Wallpaper tile and the cost check (spec 030) --------------------
+    // The user's step, or null when they never picked one.
+    _chosen() {
+        return this._settings.get_user_value('mode') === null ? null : this._settings.get_string('mode');
+    }
+
+    _mode() {
+        return Motion.effectiveMode(this._chosen(), this._heavy);
+    }
+
+    // After every check of the state: start the cost check after a minute of
+    // running at full rate, if nothing decided yet; drop a running check when
+    // the wallpaper no longer runs at full rate (a window, an event, a step
+    // picked). `full`: running at the full rate, no event.
+    _checkDue(full) {
+        if (this._chosen() !== null || this._heavy !== null || this._tries >= CHECK_TRIES) {
+            if (this._cost || this._checkTimer)
+                this._dropCheck(false);
+            return;
+        }
+        if (this._cost) {
+            if (!this._cost.paused && !full)
+                this._dropCheck(true);
+            return;
+        }
+        if (!full) {
+            this._clearCheckTimer();
+        } else if (!this._checkTimer) {
+            this._checkTimer = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, CHECK_AFTER, () => {
+                this._checkTimer = 0;
+                this._guard(() => this._startCheck());
+                return GLib.SOURCE_REMOVE;
+            });
+        }
+    }
+
+    _clearCheckTimer() {
+        if (this._checkTimer)
+            GLib.source_remove(this._checkTimer);
+        this._checkTimer = 0;
+    }
+
+    _later(seconds, fn) {
+        this._clearCheckTimer();
+        this._checkTimer = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, seconds, () => {
+            this._checkTimer = 0;
+            this._guard(fn);
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _startCheck() {
+        if (this._rate !== Motion.FPS || this._event)
+            return;   // _sync starts the minute again when it runs
+        if (idleMs() < CHECK_IDLE) {
+            this._later(CHECK_RETRY, () => this._startCheck());
+            return;
+        }
+        this._cost = {ticks: shellTicks(), idle: idleMs(), paused: false};
+        this._later(Motion.CHECK_SECONDS, () => this._pauseCheck());
+    }
+
+    _pauseCheck() {
+        const c = this._cost;
+        if (!c || this._rate !== Motion.FPS || this._event || idleMs() < c.idle + Motion.CHECK_SECONDS * 1000 - 1000) {
+            this._dropCheck(true);
+            return;
+        }
+        const now = shellTicks();
+        c.running = now - c.ticks;
+        c.ticks = now;
+        c.paused = true;
+        this._sync();
+        this._later(Motion.CHECK_SECONDS, () => this._endCheck());
+    }
+
+    _endCheck() {
+        const c = this._cost;
+        if (!c)
+            return;
+        const pausedTicks = shellTicks() - c.ticks;
+        // still nobody at the PC, and it would still run at full rate
+        const state = {...this._state(), measuring: false};
+        const modes = Motion.screenModes(state, this._covered());
+        const ok = idleMs() >= c.idle + 2 * Motion.CHECK_SECONDS * 1000 - 1000 &&
+            Motion.rate(modes) === Motion.FPS;
+        this._cost = null;
+        if (!ok) {
+            this._tries++;
+            this._sync();
+            return;
+        }
+        const cost = Motion.cost(c.running, pausedTicks, Motion.CHECK_SECONDS);
+        this._heavy = Motion.tooHeavy(cost);
+        console.log(`living-wallpaper: costs ${Math.round(cost * 100)} % of a core here` +
+            (this._heavy ? ', turned off' : ', keeps running'));
+        this._sync();
+    }
+
+    // `retry`: count it as a dropped try (someone used the PC, a window
+    // covered it); otherwise the check is no longer wanted.
+    _dropCheck(retry) {
+        this._clearCheckTimer();
+        const wasPaused = this._cost?.paused;
+        this._cost = null;
+        if (retry)
+            this._tries++;
+        if (wasPaused)
+            this._sync();
     }
 
     _rebuild() {
         this._guard(() => {
+            // the cost depends on the screens: check again
+            this._dropCheck(false);
+            this._heavy = null;
+            this._tries = 0;
             this._clear();
             this._sync();
         });
@@ -565,9 +741,10 @@ export default class LivingWallpaper extends Extension {
     _frame() {
         const now = GLib.get_monotonic_time() / 1000, dt = now - this._last;
         this._last = now;
+        const pace = Motion.pace(this._mode());
         for (const l of this._layers) {
             if (l.mode !== 'stopped')
-                l.t = Motion.advance(l.t, dt);
+                l.t = Motion.advance(l.t, dt, pace.clock);
         }
         this._draw(true);
         this._events(dt);
@@ -584,10 +761,14 @@ export default class LivingWallpaper extends Extension {
 
     _events(dt) {
         const modes = this._layers.map(l => l.mode);
-        const out = Motion.schedulerTick(this._sched, dt, modes, Math.random, Object.keys(LivingWallpaper.EVENTS));
-        this._sched = out.s;
-        if (out.event && !this._begin(out.event.kind, out.event.screen))
-            this._sched = Motion.eventDone(this._sched);
+        // no new event while the cost check measures (it would cost more)
+        if (!this._cost) {
+            const out = Motion.schedulerTick(this._sched, dt, modes, Math.random,
+                Object.keys(LivingWallpaper.EVENTS), Motion.pace(this._mode()).events);
+            this._sched = out.s;
+            if (out.event && !this._begin(out.event.kind, out.event.screen))
+                this._sched = Motion.eventDone(this._sched);
+        }
         const ev = this._event;
         if (!ev)
             return;
@@ -988,9 +1169,14 @@ export default class LivingWallpaper extends Extension {
         this._proxies = [];
         this._stop();
         this._clear();
+        this._clearCheckTimer();
+        this._cost = null;
         for (const [obj, id] of this._signals)
             obj.disconnect(id);
         this._signals = [];
+        this._indicator?.quickSettingsItems.forEach(i => i.destroy());
+        this._indicator?.destroy();
+        this._indicator = this._toggle = this._settings = null;
         this._bg = this._iface = this._info = null;
         for (const [proto, name, orig] of this._patches)
             proto[name] = orig;

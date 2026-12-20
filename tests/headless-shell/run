@@ -71,7 +71,9 @@
 #             matches the still picture, the corona moves, the stars twinkle
 #             without moving, nothing else changes, the black disc stays black; another wallpaper
 #             removes the layer, a copy of the eclipse in another file and
-#             the eclipse itself bring it back. A maximized window and the
+#             the eclipse itself bring it back. The Wallpaper tile (spec 030):
+#             Normal before a choice, Off removes the layer, Fast brings it
+#             back. A maximized window and the
 #             lock screen stop it (no timer, nothing moves); it runs again
 #             after each, without a jump. The overview and a workspace swipe
 #             show a live copy of it and keep it running; the swipe's first
@@ -311,6 +313,9 @@ EOS
                grep -qx "outside the sun and the stars unchanged: true" "$OUT/helper.txt" && grep -qx "disc stays black: true" "$OUT/helper.txt" &&
                grep -qx "other wallpaper, layers: 0" "$OUT/helper.txt" && grep -qx "eclipse again, layers: [1-9]" "$OUT/helper.txt" &&
                grep -qx "same picture in another file, layers: [1-9]" "$OUT/helper.txt" &&
+               grep -qx "tile before a choice: shown, lit, Normal" "$OUT/helper.txt" &&
+               grep -qx "tile Off: shown, dark, Off, layers: 0" "$OUT/helper.txt" &&
+               grep -qx "tile Fast: shown, lit, Fast, layers: [1-9]" "$OUT/helper.txt" &&
                grep -qE "^shooting star seen: true" "$OUT/helper.txt" &&
                grep -qE "^ship seen: true" "$OUT/helper.txt" && grep -qE "^ship steady \(no blinking\): true" "$OUT/helper.txt" &&
                grep -qE "^nova seen: true" "$OUT/helper.txt" &&

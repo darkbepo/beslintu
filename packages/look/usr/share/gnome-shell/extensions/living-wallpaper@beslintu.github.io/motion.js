@@ -67,8 +67,56 @@ export function matchesFingerprint(grey, fingerprint) {
 // Whether the layer exists at all: only on Beslintu's eclipse (or a file
 // found to hold the same picture: `lookalike`), shown as GNOME's "zoom" (the
 // only layout the animation can line up with), and not turned off.
-export function shows({enabled = true, wallpaper, options, lookalike = false}) {
-    return !!enabled && options === 'zoom' && (isEclipse(wallpaper) || lookalike);
+// `wallpaperMode` is the Wallpaper tile's step in effect (spec 030).
+export function shows({enabled = true, wallpaperMode = 'normal', wallpaper, options, lookalike = false}) {
+    return !!enabled && wallpaperMode !== 'off' && options === 'zoom' && (isEclipse(wallpaper) || lookalike);
+}
+
+// ---- The Wallpaper tile and the cost check (spec 030) ------------------------
+// The tile in the top-right menu cycles Off, Normal, Fast. Until the user has
+// picked a step (`chosen` null), the cost check decides: Off where the
+// wallpaper is too heavy for the PC, else Normal.
+export const MODES = ['off', 'normal', 'fast'];
+export function nextMode(m) {
+    const i = MODES.indexOf(m);
+    return i < 0 ? 'normal' : MODES[(i + 1) % MODES.length];
+}
+
+export function effectiveMode(chosen, tooHeavyHere) {
+    if (MODES.includes(chosen))
+        return chosen;
+    return tooHeavyHere ? 'off' : 'normal';
+}
+
+// The tile: lit unless Off; the subtitle says the step, and why when the
+// check turned it off.
+export function tile(m, byCheck) {
+    if (m === 'off')
+        return {checked: false, subtitle: byCheck ? 'Off (too heavy)' : 'Off'};
+    return {checked: true, subtitle: m === 'fast' ? 'Fast' : 'Normal'};
+}
+
+// Fast: every movement 1.5 x as fast and the events twice as often; the
+// frame rate stays, so it costs about the same as Normal.
+export function pace(m) {
+    return m === 'fast' ? {clock: 1.5, events: 2} : {clock: 1, events: 1};
+}
+
+// The cost check: gnome-shell's own CPU time (ticks at `hz`) over `seconds`
+// with the wallpaper running, then as long paused. The difference, as a
+// share of one core, is what the wallpaper costs here. Above MAX_COST it is
+// too heavy: at 20 frames a second that is 7.5 ms of the Shell's time a
+// frame (the NUC: about 32 %).
+export const MAX_COST = 0.15;
+export const CHECK_SECONDS = 15;
+export function cost(runningTicks, pausedTicks, seconds, hz = 100) {
+    if (!(seconds > 0))
+        return 0;
+    return Math.max(0, runningTicks - pausedTicks) / hz / seconds;
+}
+
+export function tooHeavy(c) {
+    return c > MAX_COST;
 }
 
 // One screen's mode: 'stopped', 'slow' or 'full'. Stopped whenever nobody can
@@ -78,8 +126,8 @@ export function shows({enabled = true, wallpaper, options, lookalike = false}) {
 // workspace switch (`overview`) show every workspace's wallpaper, with a copy
 // of the layer, so then a covered screen runs too.
 export function mode({covered = false, overview = false, locked = false, blanked = false,
-    onBattery = false, profile = null, ...wallpaper}) {
-    if (!shows(wallpaper) || (covered && !overview) || locked || blanked || profile === 'power-saver')
+    onBattery = false, profile = null, measuring = false, ...wallpaper}) {
+    if (!shows(wallpaper) || (covered && !overview) || locked || blanked || profile === 'power-saver' || measuring)
         return 'stopped';
     return onBattery ? 'slow' : 'full';
 }
@@ -126,8 +174,9 @@ export function coveredScreens(screens, windows) {
 // between frames but never more than MAX_STEP: after a pause (a window
 // covered it, the laptop slept) it carries on from where it stopped.
 export const MAX_STEP = 250;
-export function advance(t, dt) {
-    return t + Math.min(Math.max(dt, 0), MAX_STEP);
+// `speed`: Fast's clock (pace()).
+export function advance(t, dt, speed = 1) {
+    return t + Math.min(Math.max(dt, 0), MAX_STEP) * speed;
 }
 
 // A wallpaper setting's local file path, or null (not a local file).
@@ -382,11 +431,12 @@ export function scheduler(rand) {
     return {wait: nextWait(rand), busy: false};
 }
 
-export function schedulerTick(s, dt, modes, rand, available) {
+// `speed`: Fast's events factor (pace()).
+export function schedulerTick(s, dt, modes, rand, available, speed = 1) {
     const running = modes.map((m, i) => [m, i]).filter(([m]) => m !== 'stopped');
     if (s.busy || !running.length)
         return {s, event: null};
-    const wait = s.wait - Math.max(0, dt) * Math.max(...running.map(([m]) => eventRate(m)));
+    const wait = s.wait - Math.max(0, dt) * speed * Math.max(...running.map(([m]) => eventRate(m)));
     if (wait > 0)
         return {s: {...s, wait}, event: null};
     const kind = pickEvent(rand, available);

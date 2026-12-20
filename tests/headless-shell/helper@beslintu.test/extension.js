@@ -1235,6 +1235,19 @@ export default class X {
             bg.reset('picture-uri-dark');
         });
         at(15500, () => note(`eclipse again, layers: ${layers().length}`));
+        // spec 030: the Wallpaper tile. Off removes the layer, Fast brings it
+        // back; a step picked by the user also ends the cost check.
+        const ws = new Gio.Settings({schema_id: 'org.gnome.shell.extensions.beslintu-wallpaper'});
+        const tileText = () => {
+            const t = Main.extensionManager.lookup(UUID)?.stateObj?._toggle;
+            return t ? `${t.visible ? 'shown' : 'hidden'}, ${t.checked ? 'lit' : 'dark'}, ${t.subtitle}` : 'none';
+        };
+        at(15550, () => note(`tile before a choice: ${tileText()}`));
+        at(15560, () => ws.set_string('mode', 'off'));
+        at(15700, () => note(`tile Off: ${tileText()}, layers: ${layers().length}`));
+        at(15710, () => ws.set_string('mode', 'fast'));
+        at(15850, () => note(`tile Fast: ${tileText()}, layers: ${layers().length}`));
+        at(15860, () => ws.set_string('mode', 'normal'));
         // Nobody can see it: a maximized window, the overview, the lock screen
         // stop it (no timer, the corona stands still); afterwards it runs again,
         // carrying on from where it stopped.

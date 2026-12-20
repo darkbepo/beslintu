@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Living wallpaper (spec 030): the Wallpaper tile's step. Until the user
+     picks one (no user value), the wallpaper's cost check decides. -->
+<schemalist>
+  <schema id="org.gnome.shell.extensions.beslintu-wallpaper" path="/org/gnome/shell/extensions/beslintu-wallpaper/">
+    <key name="mode" type="s">
+      <choices>
+        <choice value="off"/>
+        <choice value="normal"/>
+        <choice value="fast"/>
+      </choices>
+      <default>'normal'</default>
+      <summary>Living wallpaper: off, normal or fast</summary>
+    </key>
+  </schema>
+</schemalist>

@@ -500,6 +500,35 @@ if (jpg) {
     check('... not those ahead of it', M.reaction(sh, 30000, [980 + 20, 200]), null);
 }
 
+// spec 030: the Wallpaper tile (Off / Normal / Fast) and the cost check
+check('tile cycles Off, Normal, Fast, Off', [M.nextMode('off'), M.nextMode('normal'), M.nextMode('fast')], ['normal', 'fast', 'off']);
+check('an unknown step goes to Normal', M.nextMode('weird'), 'normal');
+check('the user\'s step wins', [M.effectiveMode('fast', true), M.effectiveMode('normal', true), M.effectiveMode('off', false)], ['fast', 'normal', 'off']);
+check('no step: Normal, unless too heavy', [M.effectiveMode(null, false), M.effectiveMode(null, null), M.effectiveMode(null, true)], ['normal', 'normal', 'off']);
+check('tile shows the step', [M.tile('off', false), M.tile('normal', false), M.tile('fast', false)],
+    [{checked: false, subtitle: 'Off'}, {checked: true, subtitle: 'Normal'}, {checked: true, subtitle: 'Fast'}]);
+check('tile says when the check turned it off', M.tile('off', true), {checked: false, subtitle: 'Off (too heavy)'});
+check('Off: no layer', M.shows({...ON, wallpaperMode: 'off'}), false);
+check('Normal and Fast: layer', [M.shows({...ON, wallpaperMode: 'normal'}), M.shows({...ON, wallpaperMode: 'fast'})], [true, true]);
+check('Off stops every screen', M.mode({...ON, wallpaperMode: 'off'}), 'stopped');
+check('the cost check\'s pause stops', M.mode({...ON, measuring: true}), 'stopped');
+check('Normal speeds', M.pace('normal'), {clock: 1, events: 1});
+check('Fast: 1.5 x as fast, events twice as often', M.pace('fast'), {clock: 1.5, events: 2});
+check('Fast clock moves 1.5 x', M.advance(1000, 100, 1.5), 1150);
+check('... still capped after a pause', M.advance(1000, 60000, 1.5), 1000 + 1.5 * M.MAX_STEP);
+{
+    const s = {wait: 1000, busy: false};
+    const n = M.schedulerTick(s, 300, ['full'], () => 0.5, ['meteor'], 1).s.wait;
+    const f = M.schedulerTick(s, 300, ['full'], () => 0.5, ['meteor'], 2).s.wait;
+    check('Fast: the wait for an event runs down twice as fast', [n, f], [700, 400]);
+}
+// cost: share of one core, CPU ticks at 100 Hz over `seconds`
+check('cost = running minus paused', near(M.cost(450, 270, 15), 0.12), true);
+check('NUC (59 % vs 27 %) is too heavy', M.tooHeavy(M.cost(885, 405, 15)), true);
+check('at the limit is fine, just above is not', [M.tooHeavy(M.MAX_COST), M.tooHeavy(M.MAX_COST + 0.001)], [false, true]);
+check('no time or less when running: not heavy', [M.cost(100, 200, 15), M.tooHeavy(M.cost(100, 200, 15)), M.cost(100, 50, 0)], [0, false, 0]);
+check('limit is 15 % of a core', M.MAX_COST, 0.15);
+
 if (failed) {
     print(`${failed} failed`);
     system.exit(1);
