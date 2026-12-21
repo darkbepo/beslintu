@@ -1,0 +1,13 @@
+/* A plain on/off toggle as a round icon button (quick-menu extension). Its
+   size comes from the menu's grid, so drop GNOME's 12em tile width. */
+.quick-toggle.beslintu-compact {
+  min-width: 0;
+  max-width: none;
+  min-height: 0;
+}
+.quick-toggle.beslintu-compact > StBoxLayout,
+.quick-toggle.beslintu-compact:ltr > StBoxLayout,
+.quick-toggle.beslintu-compact:rtl > StBoxLayout {
+  padding: 0;
+  spacing: 0;
+}
