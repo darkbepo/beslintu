@@ -817,19 +817,32 @@ export default class X {
             note(`width kept: ${Math.abs(grid.width - width0) <= 1} shorter: ${grid.height < height0}`);
             note(`GSConnect: title=${gsc()?.title} header=${gsc()?.menu._headerTitle.text}`);
             shot('after');
+            // One more tile (the Fans menu on a desktop), so the count of
+            // tiles is odd here or before: the icons stay on rows of their own.
+            const fans = new SystemIndicator();
+            fans.quickSettingsItems.push(new QuickMenuToggle({title: 'Fans', iconName: 'emblem-system-symbolic'}));
+            qs.addExternalIndicator(fans);
+            at(800, () => {
+                const ic5 = icons(), last5 = Math.max(...tiles().map(c => y(c) + c.height));
+                note(`one more tile: ${tiles().length === tl.length + 1} round: ${ic5.every(c => Math.abs(c.width - c.height) <= 1)} ` +
+                    `one row: ${new Set(ic5.map(y)).size === 1} under the tiles: ${ic5.every(c => y(c) >= last5)}`);
+                shot('odd');
+                fans.quickSettingsItems.forEach(i => i.destroy());
+                fans.destroy();
+            });
             const b = ic.find(c => c.title === 'Keep awake') ?? ic[0];
             const [x, yy] = b.get_transformed_position();
             const dev = Clutter.get_default_backend().get_default_seat()
                 .create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
-            at(400, () => dev.notify_absolute_motion(GLib.get_monotonic_time(), x + b.width / 2, yy + b.height / 2));
-            at(1400, () => {
+            at(1400, () => dev.notify_absolute_motion(GLib.get_monotonic_time(), x + b.width / 2, yy + b.height / 2));
+            at(2400, () => {
                 const ext = Main.extensionManager.lookup(UUID)?.stateObj;
                 const l = ext?._label, [lx, ly] = l?.get_transformed_position() ?? [0, 0];
                 note(`hover: label=${l?.visible && l.text} above it: ${ly + l.height <= yy && lx <= x + b.width && lx + l.width >= x}`);
                 shot('hover');
             });
-            at(1800, () => Main.extensionManager.disableExtension(UUID));
-            at(3000, () => {
+            at(2800, () => Main.extensionManager.disableExtension(UUID));
+            at(4000, () => {
                 note(`off: icons=${icons().length} titles shown=${items().every(c => c._title?.get_parent().visible ?? true)} ` +
                     `GSConnect=${gsc()?.title} width kept=${Math.abs(grid.width - width0) <= 1} height back=${Math.abs(grid.height - height0) <= 1}`);
                 shot('done');

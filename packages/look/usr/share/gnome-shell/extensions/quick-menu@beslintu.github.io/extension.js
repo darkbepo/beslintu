@@ -6,11 +6,13 @@
 // it with the keyboard, shows its name and subtitle in a small label. Tiles
 // with a menu arrow (Wi-Fi, Bluetooth, Power Mode, ...) stay as they are.
 //
-// How: GNOME lays the menu out in a 2-column grid. This turns it into an
-// 8-column grid where everything GNOME placed keeps its width (a 1-column
-// tile spans 4, a full row spans 8) and a plain toggle spans 1. The toggles
-// are moved, in their own order, to just after the last tile, so they share
-// rows. The grid's width is kept as it was, so the menu doesn't grow.
+// How: GNOME lays the menu out in a 2-column grid. This makes it an 8-column
+// grid where everything GNOME placed keeps its width (a 1-column tile spans
+// 4, a full row spans 8) and a plain toggle spans 1. The layout's rows are
+// built with the toggles, in their own order, on rows of their own right
+// after the last tile; the actors themselves aren't moved. Their rows are as
+// tall as one column is wide, so they're round. The grid's width stays as it
+// was, so the menu doesn't grow.
 //
 // It also calls GSConnect's tile and menu "Devices".
 import Clutter from 'gi://Clutter';
@@ -24,6 +26,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 const SCALE = 4; // grid columns per original column
 const GSCONNECT = 'GSConnectServiceIndicator';
 const DEVICES = 'Devices';
+const OVERRIDES = ['_getColSpan', '_getMaxChildWidth', '_getRows', '_getRowHeight'];
 
 export default class QuickMenuExtension extends Extension {
     enable() {
@@ -34,17 +37,21 @@ export default class QuickMenuExtension extends Extension {
         this._compact = new Set();
         this._renamed = new Set();
 
-        const layout = this._layout, cols = this._cols;
+        const layout = this._layout, cols = this._cols, grid = this._grid;
+        const compact = c => this._isCompact(c);
         const span = (container, child) =>
             layout.get_child_meta(container, child).columnSpan;
-        layout._getColSpan = (container, child) => this._isCompact(child)
+        const gnomeRowHeight = layout._getRowHeight;
+
+        layout._getColSpan = (container, child) => compact(child)
             ? 1 : Math.clamp(span(container, child) * SCALE, 1, layout.nColumns);
+
         // GNOME's width: widest item per original column, times the original
         // columns. Spread over the new columns so the menu keeps that width.
         layout._getMaxChildWidth = container => {
             let [min, nat] = [0, 0];
             for (const child of container) {
-                if (child === layout._overlay || this._isCompact(child))
+                if (child === layout._overlay || compact(child))
                     continue;
                 const [cMin, cNat] = child.get_preferred_width(-1);
                 const s = Math.clamp(span(container, child), 1, cols);
@@ -55,6 +62,43 @@ export default class QuickMenuExtension extends Extension {
             const spread = w => Math.max(0, (cols * w - (n - cols) * gap) / n);
             return [spread(min), spread(nat)];
         };
+
+        // GNOME's rows (fill a row, wrap when the next item doesn't fit), with
+        // the toggles taken out and put on rows of their own after the last
+        // tile (an item GNOME placed in one column).
+        layout._getRows = container => {
+            const items = [...container].filter(c => c.visible && c !== layout._overlay);
+            const toggles = items.filter(compact);
+            const rest = items.filter(c => !compact(c));
+            const lastTile = rest.findLastIndex(c => span(container, c) < cols);
+            const order = [...rest.slice(0, lastTile + 1), ...toggles, ...rest.slice(lastTile + 1)];
+
+            const rows = [];
+            let row = null, used = 0, prev = null;
+            for (const child of order) {
+                const s = layout._getColSpan(container, child);
+                if (!row || used + s > layout.nColumns || compact(child) !== compact(prev)) {
+                    row = [];
+                    rows.push(row);
+                    used = 0;
+                }
+                row.push(child);
+                used += s;
+                prev = child;
+            }
+            return rows;
+        };
+
+        // A row of toggles is as tall as a column is wide.
+        layout._getRowHeight = children => {
+            if (children.length && children.every(compact) && grid.width > 0) {
+                const n = layout.nColumns;
+                const w = Math.floor((grid.width - (n - 1) * layout.column_spacing) / n);
+                return [w, w];
+            }
+            return gnomeRowHeight.call(layout, children);
+        };
+
         layout.nColumns = cols * SCALE;
 
         this._label = new St.Label({style_class: 'dash-label', visible: false});
@@ -62,10 +106,13 @@ export default class QuickMenuExtension extends Extension {
         this._menu.connectObject('open-state-changed', () => this._hideLabel(), this);
 
         // Items come and go as other extensions start; GNOME sets an item's
-        // span just after adding it, so look at it once that's done.
-        this._grid.connectObject('child-added', () => this._queueSync(), this);
+        // span just after adding it, so look at it once that's done. The
+        // toggles' row height follows the grid's width.
+        grid.connectObject(
+            'child-added', () => this._queueSync(),
+            'notify::width', () => layout.layout_changed(),
+            this);
         this._sync();
-        layout.layout_changed();
     }
 
     disable() {
@@ -76,10 +123,12 @@ export default class QuickMenuExtension extends Extension {
         this._menu.disconnectObject(this);
         for (const toggle of this._compact)
             this._uncompact(toggle);
-        for (const toggle of this._renamed)
+        for (const toggle of this._renamed) {
+            toggle.disconnectObject(this);
             this._rename(toggle, 'GSConnect');
-        delete this._layout._getColSpan;
-        delete this._layout._getMaxChildWidth;
+        }
+        for (const name of OVERRIDES)
+            delete this._layout[name];
         this._layout.nColumns = this._cols;
         this._layout.layout_changed();
         this._label.destroy();
@@ -95,7 +144,7 @@ export default class QuickMenuExtension extends Extension {
     // a GSConnect version names its class differently.
     _isGSConnect(child) {
         return child.constructor.$gtype.name === GSCONNECT ||
-            (child.menu && child.title === 'GSConnect');
+            (!!child.menu && child.title === 'GSConnect');
     }
 
     _queueSync() {
@@ -107,9 +156,7 @@ export default class QuickMenuExtension extends Extension {
     }
 
     _sync() {
-        const children = this._grid.get_children()
-            .filter(c => c !== this._layout._overlay);
-        for (const child of children) {
+        for (const child of this._grid.get_children()) {
             if (this._isCompact(child) && !this._compact.has(child))
                 this._makeCompact(child);
             if (this._isGSConnect(child) && !this._renamed.has(child)) {
@@ -118,19 +165,7 @@ export default class QuickMenuExtension extends Extension {
                 this._rename(child, DEVICES);
             }
         }
-
-        // The toggles go right after the last tile (an item GNOME placed in
-        // one column), keeping their order.
-        const tiles = children.filter(c => !this._isCompact(c) &&
-            this._layout.get_child_meta(this._grid, c).columnSpan < this._cols);
-        let after = tiles.at(-1);
-        if (!after)
-            return;
-        for (const child of children.filter(c => this._compact.has(c))) {
-            if (child.get_previous_sibling() !== after)
-                this._grid.set_child_above_sibling(child, after);
-            after = child;
-        }
+        this._layout.layout_changed();
     }
 
     _rename(toggle, title) {
@@ -146,14 +181,9 @@ export default class QuickMenuExtension extends Extension {
         toggle._box?.set({x_align: Clutter.ActorAlign.CENTER});
         toggle._icon?.set({x_align: Clutter.ActorAlign.CENTER, x_expand: true});
         // Its title is hidden now; screen readers still read it.
-        toggle._beslintuName ??= toggle.bind_property('title', toggle,
+        toggle._beslintuName = toggle.bind_property('title', toggle,
             'accessible-name', GObject.BindingFlags.SYNC_CREATE);
-        // As tall as it is wide, so it's round.
         toggle.connectObject(
-            'notify::width', () => {
-                if (Math.abs(toggle.height - toggle.width) > 0.5)
-                    toggle.height = toggle.width;
-            },
             'notify::hover', () => this._syncLabel(toggle),
             'key-focus-in', () => this._syncLabel(toggle),
             'key-focus-out', () => this._syncLabel(toggle),
@@ -169,11 +199,12 @@ export default class QuickMenuExtension extends Extension {
 
     _uncompact(toggle) {
         toggle.disconnectObject(this);
+        toggle._beslintuName?.unbind();
+        delete toggle._beslintuName;
         toggle.remove_style_class_name('beslintu-compact');
         toggle._title?.get_parent()?.show();
         toggle._box?.set({x_align: Clutter.ActorAlign.FILL});
         toggle._icon?.set({x_align: Clutter.ActorAlign.FILL, x_expand: false});
-        toggle.height = -1;
     }
 
     _syncLabel(toggle) {
@@ -188,18 +219,18 @@ export default class QuickMenuExtension extends Extension {
         label.show();
         Main.layoutManager.uiGroup.set_child_above_sibling(label, null);
 
-        // Centred above the button, kept on its monitor.
+        // Centred above the button (below it if there's no room), kept on
+        // its monitor.
         const [x, y] = toggle.get_transformed_position();
-        const [w] = toggle.get_transformed_size();
+        const [w, h] = toggle.get_transformed_size();
         const [, lw] = label.get_preferred_width(-1);
         const [, lh] = label.get_preferred_height(-1);
         const mon = Main.layoutManager.findMonitorForActor(toggle) ?? Main.layoutManager.primaryMonitor;
         const gap = 6;
-        let lx = Math.round(x + (w - lw) / 2);
-        lx = Math.clamp(lx, mon.x, mon.x + mon.width - lw);
+        const lx = Math.clamp(Math.round(x + (w - lw) / 2), mon.x, mon.x + mon.width - lw);
         let ly = Math.round(y - lh - gap);
         if (ly < mon.y)
-            ly = Math.round(y + toggle.get_transformed_size()[1] + gap);
+            ly = Math.round(y + h + gap);
         label.set_position(lx, ly);
     }
 
