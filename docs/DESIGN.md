@@ -471,6 +471,13 @@ receives them as ordinary system updates.
   itself. Off by default. Switching it off brings a volume above 100 % back to
   100 % (GNOME would leave it that loud). `tests/headless-shell/run volume`
   tests it with a private sound server and a fake speaker.
+- Keep awake (`keep-awake@beslintu.github.io`, `beslintu-look`): a button in
+  the system menu that holds an idle inhibitor from GNOME's session manager
+  while it is on, so the screen doesn't dim or lock and the PC doesn't suspend
+  by itself; a cup in the top bar shows it is on. Suspending by hand and the
+  laptop lid still work. Off at every login; runs on the lock screen too, so
+  Super+L doesn't end it (decision 0084). `tests/headless-shell/run awake`
+  tests it with a stand-in session manager.
 - `beslintu-hardware` (desktops, spec 013) carries the **Fans menu**
   (`fans@beslintu.github.io`): a "Fans" toggle in the system menu (Quick
   Settings, top right) with the active mode as subtitle; its menu switches

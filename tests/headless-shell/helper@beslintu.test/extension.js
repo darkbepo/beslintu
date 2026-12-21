@@ -393,6 +393,11 @@ export default class X {
             return;
         }
 
+        if (GLib.getenv('SCENARIO') === 'awake') {
+            at(3000, () => this._awake(at, click, shot));
+            return;
+        }
+
         if (GLib.getenv('SCENARIO') === 'volume') {
             at(3000, () => this._volume(at, click, shot));
             return;
@@ -754,6 +759,71 @@ export default class X {
         at(5400, () => { describe('off'); shot('off'); });
         at(5800, () => settings.set_boolean(KEY, true));
         at(6600, () => { describe('from Settings'); shot('done'); });
+    }
+
+    // Keep awake: a stand-in session manager on the test's bus records the
+    // inhibitors. On, through a lock and unlock, off; quick on-off-on clicks
+    // end with one inhibitor; with no session manager the button goes back off.
+    _awake(at, click, shot) {
+        const qs = Main.panel.statusArea.quickSettings;
+        const held = new Set();
+        let next = 1;
+        const xml = '<node><interface name="org.gnome.SessionManager">' +
+            '<method name="Inhibit"><arg type="s" direction="in"/><arg type="u" direction="in"/>' +
+            '<arg type="s" direction="in"/><arg type="u" direction="in"/><arg type="u" direction="out"/></method>' +
+            '<method name="Uninhibit"><arg type="u" direction="in"/></method></interface></node>';
+        const sm = Gio.DBusExportedObject.wrapJSObject(xml, {
+            Inhibit(app, xid, reason, flags) {
+                note(`Inhibit app=${app} flags=${flags}`);
+                held.add(next);
+                return next++;
+            },
+            Uninhibit(cookie) {
+                note(`Uninhibit known=${held.delete(cookie)}`);
+            },
+        });
+        sm.export(Gio.DBus.session, '/org/gnome/SessionManager');
+        const name = Gio.bus_own_name_on_connection(Gio.DBus.session, 'org.gnome.SessionManager',
+            Gio.BusNameOwnerFlags.REPLACE, null, null);
+        const find = (a, test) => {
+            if (test(a))
+                return a;
+            for (const c of a.get_children()) {
+                const r = find(c, test);
+                if (r)
+                    return r;
+            }
+            return null;
+        };
+        const button = () => find(qs.menu.actor, a => a.has_style_class_name?.('beslintu-keep-awake'));
+        const icon = () => find(Main.panel, a => a.has_style_class_name?.('beslintu-keep-awake-icon'));
+        const describe = step => {
+            const b = button(), i = icon();
+            note(`${step}: button=${!!b} checked=${b?.checked} icon=${!!(i?.visible && i.is_mapped())} held=${held.size}`);
+        };
+        const press = () => {
+            const b = button(), [x, y] = b.get_transformed_position(), [w, h] = b.get_transformed_size();
+            click(0, Math.round(x + w / 2), Math.round(y + h / 2), Clutter.BUTTON_PRIMARY);
+        };
+        at(0, () => qs.menu.open());
+        at(1200, () => { describe('start'); shot('before'); });
+        at(1500, press);
+        at(2500, () => { describe('on'); shot('after'); });
+        at(2700, () => qs.menu.close());
+        at(3000, () => Main.screenShield.lock(false));
+        at(5000, () => describe(`locked active=${Main.screenShield.locked}`));
+        at(5500, () => Main.screenShield.deactivate(false));
+        at(7500, () => describe(`unlocked active=${Main.screenShield.locked}`));
+        at(8000, () => qs.menu.open());
+        at(9000, press);
+        at(10000, () => { describe('off'); shot('off'); });
+        at(10500, () => { const b = button(); b.checked = true; b.checked = false; b.checked = true; });
+        at(11500, () => describe('on-off-on'));
+        at(11700, () => { button().checked = false; });
+        at(12500, () => describe('off again'));
+        at(12700, () => { Gio.bus_unown_name(name); sm.unexport(); });
+        at(13200, press);
+        at(14500, () => { describe('no session manager'); shot('done'); });
     }
 
     // Clipboard history: a picture and three texts copied, then a password
