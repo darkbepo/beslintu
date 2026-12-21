@@ -2,6 +2,13 @@
 
 Newest at the top.
 
+## 2026-12-21: Keep awake button
+- By: Claude Code · cloud
+- Done: A Keep awake button in the system menu keeps the screen on and the PC from sleeping by itself until switched off or logout, with a cup in the top bar while on (decision 0084). It survives Super+L. Acceptance checks and a headless scenario (`awake`) added; fixed the Volume boost acceptance check, which always passed.
+- Next: Run `tests/headless-shell/run awake` and the acceptance test on the dev disk (this cloud session has no GNOME Shell), then release.
+- Blockers: None
+- Spec status: no spec (small change)
+
 ## 2026-12-17: Living wallpaper in swipes and the overview
 - By: Claude Code · manly-nvme
 - Done: A three-finger swipe (sideways or up) showed GNOME's plain picture instead of the moving wallpaper. Its swipe and overview backgrounds now carry a live copy of the layer, which keeps running there (decision 0072). Unit and headless wallpaper tests cover it.
