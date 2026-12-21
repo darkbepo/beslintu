@@ -10,7 +10,7 @@ import GdkPixbuf from 'gi://GdkPixbuf';
 import {getMixerControl} from 'resource:///org/gnome/shell/ui/status/volume.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
-import {QuickToggle, QuickSlider, SystemIndicator} from 'resource:///org/gnome/shell/ui/quickSettings.js';
+import {QuickToggle, QuickMenuToggle, QuickSlider, SystemIndicator} from 'resource:///org/gnome/shell/ui/quickSettings.js';
 
 const OUT = GLib.getenv('SHOTDIR');
 const log_ = [];
@@ -406,6 +406,11 @@ export default class X {
             return;
         }
 
+        if (GLib.getenv('SCENARIO') === 'compact') {
+            at(3000, () => this._compact(at, shot));
+            return;
+        }
+
         if (GLib.getenv('SCENARIO') === 'volume') {
             at(3000, () => this._volume(at, click, shot));
             return;
@@ -767,6 +772,69 @@ export default class X {
         at(5400, () => { describe('off'); shot('off'); });
         at(5800, () => settings.set_boolean(KEY, true));
         at(6600, () => { describe('from Settings'); shot('done'); });
+    }
+
+    // The Quick Menu extension: menu tiles (with an arrow) stay, plain
+    // toggles become one row of round icons under them with a hover label,
+    // the menu keeps its width and gets shorter, GSConnect is called Devices;
+    // turned off, all of it goes back.
+    _compact(at, shot) {
+        const UUID = 'quick-menu@beslintu.github.io';
+        const qs = Main.panel.statusArea.quickSettings;
+        const grid = qs.menu._grid;
+        // What a desktop has and this session lacks.
+        const ind = new SystemIndicator();
+        for (const title of ['Wi-Fi', 'Bluetooth', 'Power Mode', 'GSConnect']) {
+            const t = new QuickMenuToggle({title, iconName: 'emblem-system-symbolic'});
+            t.menu.setHeader('emblem-system-symbolic', title);
+            ind.quickSettingsItems.push(t);
+        }
+        for (const title of ['Night Light', 'Dark Style', 'Airplane Mode'])
+            ind.quickSettingsItems.push(new QuickToggle({title, iconName: 'emblem-system-symbolic'}));
+        qs.addExternalIndicator(ind);
+        const items = () => grid.get_children().filter(c => c.visible && (c instanceof QuickToggle || c instanceof QuickMenuToggle));
+        const tiles = () => items().filter(c => c instanceof QuickMenuToggle);
+        const icons = () => items().filter(c => c.has_style_class_name('beslintu-compact'));
+        const gsc = () => tiles().find(c => c.menu._headerTitle.text === c.title && ['GSConnect', 'Devices'].includes(c.title));
+        let width0, height0;
+        at(0, () => qs.menu.open());
+        at(1200, () => {
+            [width0, height0] = [grid.width, grid.height];
+            note(`before: tiles=${tiles().length} icons=${icons().length} plain=${items().length - tiles().length}`);
+            shot('before');
+            Main.extensionManager.enableExtension(UUID);
+        });
+        at(3000, () => {
+            const ic = icons(), tl = tiles();
+            note(`compact: ${ic.map(c => c.title).join(', ')}`);
+            note(`tiles kept: ${tl.map(c => c.title).join(', ')}`);
+            const y = c => Math.round(c.get_transformed_position()[1]);
+            const lastTile = Math.max(...tl.map(c => y(c) + c.height));
+            note(`round: ${ic.every(c => c.width > 20 && Math.abs(c.width - c.height) <= 1)}`);
+            note(`one row: ${new Set(ic.map(y)).size === 1}`);
+            note(`under the tiles: ${ic.every(c => y(c) >= lastTile)}`);
+            note(`titles hidden: ${ic.every(c => !c._title.get_parent().visible)}`);
+            note(`width kept: ${Math.abs(grid.width - width0) <= 1} shorter: ${grid.height < height0}`);
+            note(`GSConnect: title=${gsc()?.title} header=${gsc()?.menu._headerTitle.text}`);
+            shot('after');
+            const b = ic.find(c => c.title === 'Keep awake') ?? ic[0];
+            const [x, yy] = b.get_transformed_position();
+            const dev = Clutter.get_default_backend().get_default_seat()
+                .create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
+            at(400, () => dev.notify_absolute_motion(GLib.get_monotonic_time(), x + b.width / 2, yy + b.height / 2));
+            at(1400, () => {
+                const ext = Main.extensionManager.lookup(UUID)?.stateObj;
+                const l = ext?._label, [lx, ly] = l?.get_transformed_position() ?? [0, 0];
+                note(`hover: label=${l?.visible && l.text} above it: ${ly + l.height <= yy && lx <= x + b.width && lx + l.width >= x}`);
+                shot('hover');
+            });
+            at(1800, () => Main.extensionManager.disableExtension(UUID));
+            at(3000, () => {
+                note(`off: icons=${icons().length} titles shown=${items().every(c => c._title?.get_parent().visible ?? true)} ` +
+                    `GSConnect=${gsc()?.title} width kept=${Math.abs(grid.width - width0) <= 1} height back=${Math.abs(grid.height - height0) <= 1}`);
+                shot('done');
+            });
+        });
     }
 
     // Keep awake: a stand-in session manager on the test's bus records the
