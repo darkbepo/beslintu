@@ -1,0 +1,7 @@
+{
+  "uuid": "quick-menu@beslintu.github.io",
+  "name": "Beslintu Quick Menu",
+  "description": "A tidier system menu: plain on/off buttons become a row of round icons that show their name on hover, and GSConnect is called Devices.",
+  "shell-version": ["50"],
+  "url": "https://github.com/darkbepo/beslintu"
+}

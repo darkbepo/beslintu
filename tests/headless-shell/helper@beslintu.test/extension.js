@@ -10,14 +10,22 @@ import GdkPixbuf from 'gi://GdkPixbuf';
 import {getMixerControl} from 'resource:///org/gnome/shell/ui/status/volume.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
-import {QuickToggle, QuickSlider, SystemIndicator} from 'resource:///org/gnome/shell/ui/quickSettings.js';
+import {QuickToggle, QuickMenuToggle, QuickSlider, SystemIndicator} from 'resource:///org/gnome/shell/ui/quickSettings.js';
 
 const OUT = GLib.getenv('SHOTDIR');
 const log_ = [];
 const note = s => { log_.push(s); GLib.file_set_contents(`${OUT}/helper.txt`, log_.join('\n') + '\n'); };
 
+// Set once the scenario has started. In 'awake' an extension before this one
+// has no lock-screen mode, so GNOME disables and re-enables this helper at the
+// lock too; the scenario must not start a second time.
+let started = false;
+
 export default class X {
     enable() {
+        if (started && GLib.getenv('SCENARIO') === 'awake')
+            return;
+        started = true;
         const at = (ms, f) => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
             try { f(); } catch (e) { note(`ERROR ${e}`); }
             return false;
@@ -393,6 +401,16 @@ export default class X {
             return;
         }
 
+        if (GLib.getenv('SCENARIO') === 'awake') {
+            at(3000, () => this._awake(at, click, shot));
+            return;
+        }
+
+        if (GLib.getenv('SCENARIO') === 'compact') {
+            at(3000, () => this._compact(at, shot));
+            return;
+        }
+
         if (GLib.getenv('SCENARIO') === 'volume') {
             at(3000, () => this._volume(at, click, shot));
             return;
@@ -754,6 +772,147 @@ export default class X {
         at(5400, () => { describe('off'); shot('off'); });
         at(5800, () => settings.set_boolean(KEY, true));
         at(6600, () => { describe('from Settings'); shot('done'); });
+    }
+
+    // The Quick Menu extension: menu tiles (with an arrow) stay, plain
+    // toggles become one row of round icons under them with a hover label,
+    // the menu keeps its width and gets shorter, GSConnect is called Devices;
+    // turned off, all of it goes back.
+    _compact(at, shot) {
+        const UUID = 'quick-menu@beslintu.github.io';
+        const qs = Main.panel.statusArea.quickSettings;
+        const grid = qs.menu._grid;
+        // What a desktop has and this session lacks.
+        const ind = new SystemIndicator();
+        for (const title of ['Wi-Fi', 'Bluetooth', 'Power Mode', 'GSConnect']) {
+            const t = new QuickMenuToggle({title, iconName: 'emblem-system-symbolic'});
+            t.menu.setHeader('emblem-system-symbolic', title);
+            ind.quickSettingsItems.push(t);
+        }
+        for (const title of ['Night Light', 'Dark Style', 'Airplane Mode'])
+            ind.quickSettingsItems.push(new QuickToggle({title, iconName: 'emblem-system-symbolic'}));
+        qs.addExternalIndicator(ind);
+        const items = () => grid.get_children().filter(c => c.visible && (c instanceof QuickToggle || c instanceof QuickMenuToggle));
+        const tiles = () => items().filter(c => c instanceof QuickMenuToggle);
+        const icons = () => items().filter(c => c.has_style_class_name('beslintu-compact'));
+        const gsc = () => tiles().find(c => c.menu._headerTitle.text === c.title && ['GSConnect', 'Devices'].includes(c.title));
+        let width0, height0;
+        at(0, () => qs.menu.open());
+        at(1200, () => {
+            [width0, height0] = [grid.width, grid.height];
+            note(`before: tiles=${tiles().length} icons=${icons().length} plain=${items().length - tiles().length}`);
+            shot('before');
+            Main.extensionManager.enableExtension(UUID);
+        });
+        at(3000, () => {
+            const ic = icons(), tl = tiles();
+            note(`compact: ${ic.map(c => c.title).join(', ')}`);
+            note(`tiles kept: ${tl.map(c => c.title).join(', ')}`);
+            const y = c => Math.round(c.get_transformed_position()[1]);
+            const lastTile = Math.max(...tl.map(c => y(c) + c.height));
+            note(`round: ${ic.every(c => c.width > 20 && Math.abs(c.width - c.height) <= 1)}`);
+            note(`one row: ${new Set(ic.map(y)).size === 1}`);
+            note(`under the tiles: ${ic.every(c => y(c) >= lastTile)}`);
+            note(`titles hidden: ${ic.every(c => !c._title.get_parent().visible)}`);
+            note(`width kept: ${Math.abs(grid.width - width0) <= 1} shorter: ${grid.height < height0}`);
+            note(`GSConnect: title=${gsc()?.title} header=${gsc()?.menu._headerTitle.text}`);
+            shot('after');
+            // One more tile (the Fans menu on a desktop), so the count of
+            // tiles is odd here or before: the icons stay on rows of their own.
+            const fans = new SystemIndicator();
+            fans.quickSettingsItems.push(new QuickMenuToggle({title: 'Fans', iconName: 'emblem-system-symbolic'}));
+            qs.addExternalIndicator(fans);
+            at(800, () => {
+                const ic5 = icons(), last5 = Math.max(...tiles().map(c => y(c) + c.height));
+                note(`one more tile: ${tiles().length === tl.length + 1} round: ${ic5.every(c => Math.abs(c.width - c.height) <= 1)} ` +
+                    `one row: ${new Set(ic5.map(y)).size === 1} under the tiles: ${ic5.every(c => y(c) >= last5)}`);
+                shot('odd');
+                fans.quickSettingsItems.forEach(i => i.destroy());
+                fans.destroy();
+            });
+            const b = ic.find(c => c.title === 'Keep awake') ?? ic[0];
+            const [x, yy] = b.get_transformed_position();
+            const dev = Clutter.get_default_backend().get_default_seat()
+                .create_virtual_device(Clutter.InputDeviceType.POINTER_DEVICE);
+            at(1400, () => dev.notify_absolute_motion(GLib.get_monotonic_time(), x + b.width / 2, yy + b.height / 2));
+            at(2400, () => {
+                const ext = Main.extensionManager.lookup(UUID)?.stateObj;
+                const l = ext?._label, [lx, ly] = l?.get_transformed_position() ?? [0, 0];
+                note(`hover: label=${l?.visible && l.text} above it: ${ly + l.height <= yy && lx <= x + b.width && lx + l.width >= x}`);
+                shot('hover');
+            });
+            at(2800, () => Main.extensionManager.disableExtension(UUID));
+            at(4000, () => {
+                note(`off: icons=${icons().length} titles shown=${items().every(c => c._title?.get_parent().visible ?? true)} ` +
+                    `GSConnect=${gsc()?.title} width kept=${Math.abs(grid.width - width0) <= 1} height back=${Math.abs(grid.height - height0) <= 1}`);
+                shot('done');
+            });
+        });
+    }
+
+    // Keep awake: a stand-in session manager on the test's bus records the
+    // inhibitors. On, through a lock and unlock, off; quick on-off-on clicks
+    // end with one inhibitor; with no session manager the button goes back off.
+    _awake(at, click, shot) {
+        const qs = Main.panel.statusArea.quickSettings;
+        const held = new Set();
+        let next = 1;
+        const xml = '<node><interface name="org.gnome.SessionManager">' +
+            '<method name="Inhibit"><arg type="s" direction="in"/><arg type="u" direction="in"/>' +
+            '<arg type="s" direction="in"/><arg type="u" direction="in"/><arg type="u" direction="out"/></method>' +
+            '<method name="Uninhibit"><arg type="u" direction="in"/></method></interface></node>';
+        const sm = Gio.DBusExportedObject.wrapJSObject(xml, {
+            Inhibit(app, xid, reason, flags) {
+                note(`Inhibit app=${app} flags=${flags}`);
+                held.add(next);
+                return next++;
+            },
+            Uninhibit(cookie) {
+                note(`Uninhibit known=${held.delete(cookie)}`);
+            },
+        });
+        sm.export(Gio.DBus.session, '/org/gnome/SessionManager');
+        const name = Gio.bus_own_name_on_connection(Gio.DBus.session, 'org.gnome.SessionManager',
+            Gio.BusNameOwnerFlags.REPLACE, null, null);
+        const find = (a, test) => {
+            if (test(a))
+                return a;
+            for (const c of a.get_children()) {
+                const r = find(c, test);
+                if (r)
+                    return r;
+            }
+            return null;
+        };
+        const button = () => find(qs.menu.actor, a => a.has_style_class_name?.('beslintu-keep-awake'));
+        const icon = () => find(Main.panel, a => a.has_style_class_name?.('beslintu-keep-awake-icon'));
+        const describe = step => {
+            const b = button(), i = icon();
+            note(`${step}: button=${!!b} checked=${b?.checked} icon=${!!(i?.visible && i.is_mapped())} held=${held.size}`);
+        };
+        const press = () => {
+            const b = button(), [x, y] = b.get_transformed_position(), [w, h] = b.get_transformed_size();
+            click(0, Math.round(x + w / 2), Math.round(y + h / 2), Clutter.BUTTON_PRIMARY);
+        };
+        at(0, () => qs.menu.open());
+        at(1200, () => { describe('start'); shot('before'); });
+        at(1500, press);
+        at(2500, () => { describe('on'); shot('after'); });
+        at(2700, () => qs.menu.close());
+        at(3000, () => Main.screenShield.lock(false));
+        at(5000, () => describe(`locked active=${Main.screenShield.locked}`));
+        at(5500, () => Main.screenShield.deactivate(false));
+        at(7500, () => describe(`unlocked active=${Main.screenShield.locked}`));
+        at(8000, () => qs.menu.open());
+        at(9000, press);
+        at(10000, () => { describe('off'); shot('off'); });
+        at(10500, () => { const b = button(); b.checked = true; b.checked = false; b.checked = true; });
+        at(11500, () => describe('on-off-on'));
+        at(11700, () => { button().checked = false; });
+        at(12500, () => describe('off again'));
+        at(12700, () => { Gio.bus_unown_name(name); sm.unexport(); });
+        at(13200, press);
+        at(14500, () => { describe('no session manager'); shot('done'); });
     }
 
     // Clipboard history: a picture and three texts copied, then a password

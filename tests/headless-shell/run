@@ -1,5 +1,5 @@
 #!/bin/bash
-# tests/headless-shell/run [keyboard|lock|brave|osk-apps|ssh|rename|desktop|fans|fans-bios|volume|names|clipboard|wallpaper|handheld|ally-app|buttons|quick|controller|watch|pointer|starting] [OUTDIR]: starts a throwaway
+# tests/headless-shell/run [keyboard|lock|brave|osk-apps|ssh|rename|desktop|fans|fans-bios|volume|awake|compact|names|clipboard|wallpaper|handheld|ally-app|buttons|quick|controller|watch|pointer|starting] [OUTDIR]: starts a throwaway
 # headless GNOME Shell (1280x800) with Beslintu's extensions and settings
 # straight from packages/, drives it with a helper extension and saves
 # before.png / after.png (and helper.txt) in OUTDIR. Needs gnome-shell on
@@ -40,6 +40,17 @@
 #   volume:   the Volume boost button, with a private sound server that has
 #             one fake speaker (no real sound device is opened): on, up to
 #             140 %, off again (back to 100 %).
+#   compact:  the Quick Menu extension, turned on with the menu open: tiles
+#             with an arrow stay, plain toggles become one row of round icons
+#             under them, the menu keeps its width and gets shorter, GSConnect
+#             is called Devices, also with an odd number of tiles; hovering an
+#             icon shows its name; turned off,
+#             it all goes back.
+#   awake:    the Keep awake button with a stand-in session manager (in the
+#             helper, status card before it as on a real desktop): on holds
+#             one idle inhibitor and shows the panel icon, a lock and unlock
+#             keep it (GNOME re-enables it at the lock), off lets go; quick on-off-on ends
+#             with one; with no session manager the button goes back off.
 #   names:    Show Apps with Beslintu's names (SCREEN=1366x768, TEXT=1.25 and
 #             LANGUAGE=da change screen, text size and language): no name may be cut off or run into the next row,
 #             in the grid, the System Tools folder and search.
@@ -290,6 +301,28 @@ EOS
            grep -qx "red: dot=red icon off centre by at most 1 px" "$OUT/helper.txt" &&
            grep -qx "amber: dot=amber icon off centre by at most 1 px" "$OUT/helper.txt" &&
            ! grep -q "JS ERROR" "$OUT/shell.log" ;;
+    compact) ( for n in "Keep awake" "Night Light" "Dark Style" "Airplane Mode"; do grep -q "^compact: .*$n" "$OUT/helper.txt" || exit 1; done ) &&
+             ( for n in Wi-Fi Bluetooth "Power Mode" Devices; do grep -q "^tiles kept: .*$n" "$OUT/helper.txt" || exit 1; done ) &&
+             ! grep -q "^tiles kept: .*GSConnect" "$OUT/helper.txt" &&
+             grep -qx "round: true" "$OUT/helper.txt" && grep -qx "one row: true" "$OUT/helper.txt" &&
+             grep -qx "under the tiles: true" "$OUT/helper.txt" && grep -qx "titles hidden: true" "$OUT/helper.txt" &&
+             grep -qx "width kept: true shorter: true" "$OUT/helper.txt" &&
+             grep -qx "one more tile: true round: true one row: true under the tiles: true" "$OUT/helper.txt" &&
+             grep -qx "GSConnect: title=Devices header=Devices" "$OUT/helper.txt" &&
+             grep -qx "hover: label=Keep awake · No sleep or screen lock above it: true" "$OUT/helper.txt" &&
+             grep -qx "off: icons=0 titles shown=true GSConnect=GSConnect width kept=true height back=true" "$OUT/helper.txt" &&
+             ! grep -q "JS ERROR" "$OUT/shell.log" ;;
+    awake) grep -qx "start: button=true checked=false icon=false held=0" "$OUT/helper.txt" &&
+           grep -qx "on: button=true checked=true icon=true held=1" "$OUT/helper.txt" &&
+           grep -qx "Inhibit app=beslintu-keep-awake flags=8" "$OUT/helper.txt" &&
+           grep -qx "locked active=true: button=true checked=true icon=true held=1" "$OUT/helper.txt" &&
+           grep -qx "unlocked active=false: button=true checked=true icon=true held=1" "$OUT/helper.txt" &&
+           grep -qx "off: button=true checked=false icon=false held=0" "$OUT/helper.txt" &&
+           grep -qx "on-off-on: button=true checked=true icon=true held=1" "$OUT/helper.txt" &&
+           grep -qx "off again: button=true checked=false icon=false held=0" "$OUT/helper.txt" &&
+           grep -qx "no session manager: button=true checked=false icon=false held=0" "$OUT/helper.txt" &&
+           ! grep -q "known=false" "$OUT/helper.txt" &&
+           ! { grep -h "JS ERROR" -A3 "$OUT/shell.log" | grep -q keep-awake; } ;;
     volume) grep -qx "start: shown=true checked=false setting=false slider max=1.00 volume=0.50" "$OUT/helper.txt" &&
             grep -qx "on: shown=true checked=true setting=true slider max=1.5[0-9] volume=0.50" "$OUT/helper.txt" &&
             grep -qx "dragged: shown=true checked=true setting=true slider max=1.5[0-9] volume=1.40" "$OUT/helper.txt" &&
@@ -360,6 +393,10 @@ case $SCENARIO in
   watch) EXT="'proton-watch@beslintu.github.io'" ;;
   starting) EXT="'windows-starting@beslintu.github.io'" ;;
   pointer) EXT="'handheld@beslintu.github.io'" ;;
+  # The status card first: it has no lock-screen mode, so GNOME disables and
+  # re-enables keep-awake at the lock, as on a real desktop.
+  awake) EXT="'status-card@beslintu.github.io','keep-awake@beslintu.github.io'" ;;
+  compact) EXT="'keep-awake@beslintu.github.io'" ;;
   volume) EXT="'volume-boost@beslintu.github.io'"
     # A private sound server: no real devices, one fake speaker at 50 %.
     mkdir -p "$XDG_CONFIG_HOME/wireplumber/wireplumber.conf.d" "$XDG_CONFIG_HOME/pipewire/pipewire.conf.d"

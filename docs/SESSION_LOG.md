@@ -4,10 +4,23 @@ Newest at the top.
 
 ## 2026-12-22: Wallpaper tile, and the wallpaper turns off on weak PCs
 - By: Claude Code · manly-nvme
-- Done: The owner's NUC felt sluggish: the living wallpaper cost it about 32-42 % of a core on a 2-core i3 with a 4K screen. Spec 030 adds a Wallpaper tile (Off / Normal / Fast) and a once-per-login cost check that turns it off above 15 % of a core unless the user picked a step (decision 0084). Checked on the NUC (42 %, turned off) and this laptop (about 3 %). The headless wallpaper test now expects 20 fps on mains and 12 on battery.
+- Done: The owner's NUC felt sluggish: the living wallpaper cost it about 32-42 % of a core on a 2-core i3 with a 4K screen. Spec 030 adds a Wallpaper tile (Off / Normal / Fast) and a once-per-login cost check that turns it off above 15 % of a core unless the user picked a step (decision 0086). Checked on the NUC (42 %, turned off) and this laptop (about 3 %). The headless wallpaper test now expects 20 fps on mains and 12 on battery.
 - Next: Release it, then delete the test copy in ~/.local/share/gnome-shell/extensions/living-wallpaper@beslintu.github.io on the NUC. Other NUC findings, not done: apparmor.service fails, boot waits 15.6 s in the loader and 14 s for network and splash, and the BIOS (0077, 2019) and dbx update are old.
 - Blockers: None
 - Spec status: 030 done
+## 2026-12-21: Compact system menu; GSConnect called Devices
+- By: Claude Code · cloud
+- Done: New Quick Menu extension (decision 0085): toggles without a menu arrow are round icons in rows under the tiles, with their name on hover, and GSConnect's tile is called Devices. Headless `compact`, `awake`, `quick`, `volume` and the acceptance test (399) passed on manly-nvme. Released with Keep awake and promoted to stable.
+- Next: Check that the real GSConnect tile says Devices after the update.
+- Blockers: None
+- Spec status: no spec (small change)
+
+## 2026-12-21: Keep awake button
+- By: Claude Code · cloud
+- Done: A Keep awake button in the system menu keeps the screen on and the PC from sleeping by itself until switched off or logout, with a cup in the top bar while on (decision 0084). It survives Super+L. Acceptance checks and a headless scenario (`awake`) added; fixed the Volume boost acceptance check, which always passed.
+- Next: Run `tests/headless-shell/run awake` and the acceptance test on the dev disk (this cloud session has no GNOME Shell), then release.
+- Blockers: None
+- Spec status: no spec (small change)
 
 ## 2026-12-17: Living wallpaper in swipes and the overview
 - By: Claude Code · manly-nvme

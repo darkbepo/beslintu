@@ -1,0 +1,8 @@
+{
+  "uuid": "keep-awake@beslintu.github.io",
+  "name": "Beslintu Keep Awake",
+  "description": "A button in the system menu that keeps the PC from dimming, locking or sleeping by itself until you switch it off or log out.",
+  "shell-version": ["50"],
+  "session-modes": ["user", "unlock-dialog"],
+  "url": "https://github.com/darkbepo/beslintu"
+}
