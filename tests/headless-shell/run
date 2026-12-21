@@ -41,8 +41,9 @@
 #             one fake speaker (no real sound device is opened): on, up to
 #             140 %, off again (back to 100 %).
 #   awake:    the Keep awake button with a stand-in session manager (in the
-#             helper): on holds one idle inhibitor and shows the panel icon,
-#             a lock and unlock keep it, off lets go; quick on-off-on ends
+#             helper, status card before it as on a real desktop): on holds
+#             one idle inhibitor and shows the panel icon, a lock and unlock
+#             keep it (GNOME re-enables it at the lock), off lets go; quick on-off-on ends
 #             with one; with no session manager the button goes back off.
 #   names:    Show Apps with Beslintu's names (SCREEN=1366x768, TEXT=1.25 and
 #             LANGUAGE=da change screen, text size and language): no name may be cut off or run into the next row,
@@ -301,7 +302,8 @@ EOS
            grep -qx "on-off-on: button=true checked=true icon=true held=1" "$OUT/helper.txt" &&
            grep -qx "off again: button=true checked=false icon=false held=0" "$OUT/helper.txt" &&
            grep -qx "no session manager: button=true checked=false icon=false held=0" "$OUT/helper.txt" &&
-           ! grep -q "known=false" "$OUT/helper.txt" ;;
+           ! grep -q "known=false" "$OUT/helper.txt" &&
+           ! { grep -h "JS ERROR" -A3 "$OUT/shell.log" | grep -q keep-awake; } ;;
     volume) grep -qx "start: shown=true checked=false setting=false slider max=1.00 volume=0.50" "$OUT/helper.txt" &&
             grep -qx "on: shown=true checked=true setting=true slider max=1.5[0-9] volume=0.50" "$OUT/helper.txt" &&
             grep -qx "dragged: shown=true checked=true setting=true slider max=1.5[0-9] volume=1.40" "$OUT/helper.txt" &&
@@ -367,7 +369,9 @@ case $SCENARIO in
   watch) EXT="'proton-watch@beslintu.github.io'" ;;
   starting) EXT="'windows-starting@beslintu.github.io'" ;;
   pointer) EXT="'handheld@beslintu.github.io'" ;;
-  awake) EXT="'keep-awake@beslintu.github.io'" ;;
+  # The status card first: it has no lock-screen mode, so GNOME disables and
+  # re-enables keep-awake at the lock, as on a real desktop.
+  awake) EXT="'status-card@beslintu.github.io','keep-awake@beslintu.github.io'" ;;
   volume) EXT="'volume-boost@beslintu.github.io'"
     # A private sound server: no real devices, one fake speaker at 50 %.
     mkdir -p "$XDG_CONFIG_HOME/wireplumber/wireplumber.conf.d" "$XDG_CONFIG_HOME/pipewire/pipewire.conf.d"

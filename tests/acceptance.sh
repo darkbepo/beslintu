@@ -934,7 +934,7 @@ w,h=struct.unpack('>II',d[16:24]); sys.exit(not (d[:8]==b'\\x89PNG\\r\\n\\x1a\\n
 # Floating on-screen keyboard (GJS OSK), opened from Show Apps or its panel button.
 KBD=/usr/share/applications/beslintu-keyboard.desktop
 VB=/usr/share/gnome-shell/extensions/volume-boost@beslintu.github.io
-check "Volume boost button installed, supports GNOME Shell 50" python3 -c "import json,os,sys; m=json.load(open('$VB/metadata.json')); sys.exit(not (m['uuid']=='volume-boost@beslintu.github.io', 'keep-awake@beslintu.github.io', 'full-names@beslintu.github.io' and '50' in m['shell-version'] and os.path.getsize('$VB/extension.js')))"
+check "Volume boost button installed, supports GNOME Shell 50" python3 -c "import json,os,sys; m=json.load(open('$VB/metadata.json')); sys.exit(not (m['uuid']=='volume-boost@beslintu.github.io' and '50' in m['shell-version'] and os.path.getsize('$VB/extension.js')))"
 KA=/usr/share/gnome-shell/extensions/keep-awake@beslintu.github.io
 check "Keep awake button installed, GNOME Shell 50, also on the lock screen, holds an idle inhibitor" python3 -c "import json,os,sys; m=json.load(open('$KA/metadata.json')); js=open('$KA/extension.js').read(); sys.exit(not (m['uuid']=='keep-awake@beslintu.github.io' and '50' in m['shell-version'] and m.get('session-modes')==['user', 'unlock-dialog'] and os.path.getsize('$KA/icons/keep-awake-symbolic.svg') and \"'Inhibit'\" in js and 'INHIBIT_IDLE = 8;' in js))"
 FN=/usr/share/gnome-shell/extensions/full-names@beslintu.github.io

@@ -16,8 +16,16 @@ const OUT = GLib.getenv('SHOTDIR');
 const log_ = [];
 const note = s => { log_.push(s); GLib.file_set_contents(`${OUT}/helper.txt`, log_.join('\n') + '\n'); };
 
+// Set once the scenario has started. In 'awake' an extension before this one
+// has no lock-screen mode, so GNOME disables and re-enables this helper at the
+// lock too; the scenario must not start a second time.
+let started = false;
+
 export default class X {
     enable() {
+        if (started && GLib.getenv('SCENARIO') === 'awake')
+            return;
+        started = true;
         const at = (ms, f) => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
             try { f(); } catch (e) { note(`ERROR ${e}`); }
             return false;
