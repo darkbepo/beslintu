@@ -320,12 +320,14 @@ EOS
                grep -qE "^ship seen: true" "$OUT/helper.txt" && grep -qE "^ship steady \(no blinking\): true" "$OUT/helper.txt" &&
                grep -qE "^nova seen: true" "$OUT/helper.txt" &&
                grep -qE "^stars round a nova brighten after its flash: true" "$OUT/helper.txt" &&
-               ( for w in "empty desktop: runs" "cover window: true" "normal-size window: runs" "maximized window: stopped" \
+               ( BASE=20   # the wallpaper's frame rate: 12 on battery
+                 busctl get-property org.freedesktop.UPower /org/freedesktop/UPower org.freedesktop.UPower OnBattery 2>/dev/null | grep -q true && BASE=12
+                 for w in "empty desktop: runs" "cover window: true" "normal-size window: runs" "maximized window: stopped" \
                  "resumes without a jump: true" "window back to normal size: runs" "overview: runs" "overview has a live copy: true" "overview closed: runs" "swipe has a live copy: true" "swipe: runs" "swipe looks like the desktop: true" "swipe over, copies gone: true" \
                  "lock screen: stopped" "unlocked: runs" "stars twinkle: true" "ring bends: true" "the disc stays a circle: true" "stars are drawn where they drift to: true" "stars drift at their speed: true" "drifting stars stay in the sky: true" "drifted stars are drawn there: true" \
                  "debug hook starts a shooting star: true" "frame rate while it flies: 30" "shooting star only in open sky: true" \
-                 "after it: event gone, frame rate 12" "debug hook starts a ship: true" "frame rate while it drifts: 30" \
-                 "ship only in open sky: true" "debug hook starts a nova: true" "frame rate during the nova: 12" \
+                 "after it: event gone, frame rate $BASE" "debug hook starts a ship: true" "frame rate while it drifts: 30" \
+                 "ship only in open sky: true" "debug hook starts a nova: true" "frame rate during the nova: $BASE" \
                  "nova only in open sky: true" "debug hook starts a black hole: true" "black hole forms: true" \
                  "black hole full: true" "black hole shows without the lens: true" "black hole only in open sky: true" \
                  "black hole gone after its end: true" "stars back on their paths after a black hole: true" \
