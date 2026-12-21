@@ -5,7 +5,7 @@ Newest at the top.
 ## 2026-12-22: Wallpaper tile, and the wallpaper turns off on weak PCs
 - By: Claude Code · manly-nvme
 - Done: The owner's NUC felt sluggish: the living wallpaper cost it about 32-42 % of a core on a 2-core i3 with a 4K screen. Spec 030 adds a Wallpaper tile (Off / Normal / Fast) and a once-per-login cost check that turns it off above 15 % of a core unless the user picked a step (decision 0086). Checked on the NUC (42 %, turned off) and this laptop (about 3 %). The headless wallpaper test now expects 20 fps on mains and 12 on battery.
-- Next: Release it, then delete the test copy in ~/.local/share/gnome-shell/extensions/living-wallpaper@beslintu.github.io on the NUC. Other NUC findings, not done: apparmor.service fails, boot waits 15.6 s in the loader and 14 s for network and splash, and the BIOS (0077, 2019) and dbx update are old.
+- Next: Released as 2026.12.22.1 to testing and stable. Once the NUC has it, delete the test copy in ~/.local/share/gnome-shell/extensions/living-wallpaper@beslintu.github.io on the NUC. Other NUC findings, not done: apparmor.service fails, boot waits 15.6 s in the loader and 14 s for network and splash, and the BIOS (0077, 2019) and dbx update are old.
 - Blockers: None
 - Spec status: 030 done
 ## 2026-12-21: Compact system menu; GSConnect called Devices
