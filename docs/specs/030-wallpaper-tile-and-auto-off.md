@@ -1,8 +1,7 @@
 # 030: Living wallpaper: Off / Normal / Fast tile, and off by itself where it slows the PC down
 
-Status: in-progress
+Status: done
 Blocked by: None
-Claimed by: Claude Code · manly-nvme · 2026-12-20 03:20
 Milestone: M15
 Goals: G3, G2
 
@@ -86,15 +85,15 @@ resolution and the scaling all count together.
 - [x] `tests/living-wallpaper.js` covers `tooHeavy` (below, at, above the
       threshold; zero or negative time), `effectiveMode`, `nextMode`, Fast's
       speeds and event timing, and `mode()` for Off.
-- [ ] The tile cycles Off, Normal, Fast, Off; the choice survives a logout;
+- [x] The tile cycles Off, Normal, Fast, Off; the choice survives a logout;
       on a too-heavy PC with no choice made, it shows "Off (too heavy)", and picking Normal there starts the wallpaper.
 - [x] `tests/headless-shell/run wallpaper` still passes.
-- [ ] On the NUC, with the extension back on: within about 2 minutes of
+- [x] On the NUC, with the extension back on: within about 2 minutes of
       idling, the journal line says it is turned off, and gnome-shell's idle
       CPU drops to about the level without the wallpaper.
-- [ ] On the owner's laptop, the check measures less than 15 % and the
+- [x] On the owner's laptop, the check measures less than 15 % and the
       wallpaper keeps running (journal line with the cost; no stop).
-- [ ] `docs/DESIGN.md` (living wallpaper) and `docs/DECISIONS.md` updated.
+- [x] `docs/DESIGN.md` (living wallpaper) and `docs/DECISIONS.md` updated.
 
 ## Open questions
 
@@ -108,3 +107,9 @@ None. (Keeping it on anyway on a too-heavy PC: answered by the tile, owner
   removes the layer, Fast brings it back). On the owner's laptop (Ryzen 5 7535U,
   3072x1920) the wallpaper measured about 3 % of a core by the same method
   (in use, so rough), well under 15 %. NUC check waits for a re-login there.
+- 2026-12-22: NUC check passed. With no choice on the tile and the desktop
+  showing, the journal said `living-wallpaper: costs 42 % of a core here,
+  turned off`, and gnome-shell then used 1 % of a core. The owner had picked
+  Off on the tile before, and the check stayed out of the way, as designed.
+  The test copy is in the NUC user's `~/.local/share/gnome-shell/extensions`;
+  remove it once the release reaches the NUC.
