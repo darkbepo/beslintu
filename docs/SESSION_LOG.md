@@ -2,6 +2,13 @@
 
 Newest at the top.
 
+## 2026-12-21: Compact system menu; GSConnect called Devices
+- By: Claude Code · cloud
+- Done: New Quick Menu extension (decision 0085): toggles without a menu arrow are round icons in rows under the tiles, with their name on hover, and GSConnect's tile is called Devices. Headless `compact`, `awake`, `quick`, `volume` and the acceptance test (399) passed on manly-nvme. Released with Keep awake and promoted to stable.
+- Next: Check that the real GSConnect tile says Devices after the update.
+- Blockers: None
+- Spec status: no spec (small change)
+
 ## 2026-12-21: Keep awake button
 - By: Claude Code · cloud
 - Done: A Keep awake button in the system menu keeps the screen on and the PC from sleeping by itself until switched off or logout, with a cup in the top bar while on (decision 0084). It survives Super+L. Acceptance checks and a headless scenario (`awake`) added; fixed the Volume boost acceptance check, which always passed.
