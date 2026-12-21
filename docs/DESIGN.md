@@ -478,6 +478,14 @@ receives them as ordinary system updates.
   laptop lid still work. Off at every login; runs on the lock screen too, so
   Super+L doesn't end it (decision 0084). `tests/headless-shell/run awake`
   tests it with a stand-in session manager.
+- Quick Menu (`quick-menu@beslintu.github.io`, `beslintu-look`): tidies the
+  system menu. Plain on/off toggles (no menu arrow: Dark Style, Night Light,
+  Do Not Disturb, Airplane Mode, Keep awake, Volume boost, Desktop Items, and
+  any later one) become round icon buttons in a row under the tiles; hover or
+  keyboard focus shows their name and subtitle. Tiles with an arrow keep
+  their size. It makes GNOME's 2-column grid 8 columns (tiles span 4, icons
+  1) without changing the menu's width, and calls GSConnect "Devices"
+  (decision 0085). `tests/headless-shell/run compact` tests it.
 - `beslintu-hardware` (desktops, spec 013) carries the **Fans menu**
   (`fans@beslintu.github.io`): a "Fans" toggle in the system menu (Quick
   Settings, top right) with the active mode as subtitle; its menu switches

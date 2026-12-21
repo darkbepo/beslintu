@@ -503,3 +503,6 @@ Some Windows programs show nothing for minutes (an installer unpacking a 400 MB 
 
 ## 0084: Keep awake holds an idle inhibitor and starts off at each login
 The owner wanted a quick way to keep a PC awake. The button asks GNOME's session manager for an idle inhibitor (the standard way, like Caffeine), not a suspend one, so the screen stays on and nothing suspends by itself, while suspending by hand and closing a lid still work. It isn't remembered across logins, so a laptop isn't left awake by mistake, and it keeps running on the lock screen so locking doesn't end it.
+
+## 0085: Plain toggles as round icons; GSConnect called Devices
+The system menu had grown to seven rows of tiles. The owner asked for small on/off icons with the name on hover, and for GSConnect to be called Devices. Only toggles without a menu arrow become icons, because the tiles with one (Wi-Fi, Bluetooth, Power Mode, Devices) show useful subtitles at a glance. An extension widens GNOME's grid to 8 columns rather than adding its own row, so GNOME's menus, ordering and keyboard navigation keep working, and it renames GSConnect's tile at runtime since GSConnect is Ubuntu's package.
