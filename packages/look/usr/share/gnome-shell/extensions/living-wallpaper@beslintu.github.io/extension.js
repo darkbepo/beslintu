@@ -241,6 +241,8 @@ export default class LivingWallpaper extends Extension {
         this._toggle = new WallpaperToggle(() => {
             this._settings.set_string('mode', Motion.nextMode(this._mode()));
         });
+        // the Shell may destroy the tile itself (at logout) before disable()
+        this._toggle.connect('destroy', () => (this._toggle = null));
         this._indicator = new SystemIndicator();
         this._indicator.quickSettingsItems.push(this._toggle);
         Main.panel.statusArea.quickSettings.addExternalIndicator(this._indicator);
@@ -465,7 +467,7 @@ export default class LivingWallpaper extends Extension {
         this._guard(() => {
             const state = this._state();
             const m = state.wallpaperMode;
-            this._toggle.show(Motion.tile(m, m === 'off' && this._chosen() === null),
+            this._toggle?.show(Motion.tile(m, m === 'off' && this._chosen() === null),
                 Motion.shows({...state, wallpaperMode: 'normal'}));
             if (!Motion.shows(state)) {
                 this._stop();
